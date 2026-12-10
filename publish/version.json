@@ -1,7 +1,11 @@
 {
-  "version": "1.9.4-b3",
-  "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 226a2f99 fix(ci): README 发布序列同步正则与实际文案对齐（R-01-S3 防漂移）\n- bf53ae36 docs(source-guide): 修正 v9.6.1 口径（产物 408960 bytes、过长护栏 180s）\n- 1275f798 docs(source-guide): 内置音源升 v9.6.1（m4a 真时长 + 过长护栏 R88）",
+  "version": "1.9.4-b4",
+  "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 4f7e9c7f docs(source-guide): 内置音源升 v9.7.0（m4a 码率分档 K48 结案 R92）",
   "history": [
+    {
+      "version": "1.9.4-b3",
+      "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 226a2f99 fix(ci): README 发布序列同步正则与实际文案对齐（R-01-S3 防漂移）\n- bf53ae36 docs(source-guide): 修正 v9.6.1 口径（产物 408960 bytes、过长护栏 180s）\n- 1275f798 docs(source-guide): 内置音源升 v9.6.1（m4a 真时长 + 过长护栏 R88）"
+    },
     {
       "version": "1.9.4-b2",
       "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 5db0015b docs(source-guide): 内置音源升 v9.6.0（juheTx 关源 + 晴亮 TX 备用线路 R87）\n- 88ceb37a docs(source-guide): 内置音源升 v9.5.0（ikun 关源 R86）\n- f1138db5 docs(source-guide): 内置音源升 v9.4.0（星海域名迁移 R85）\n- 20c9597f docs: R91 记录 v1.9.4-b1 发布"
@@ -21,10 +25,6 @@
     {
       "version": "1.9.2-b211",
       "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 8a84dc43 fix(app): R88 恢复 R86 榜单并仅隐藏 Audius 平台入口"
-    },
-    {
-      "version": "1.9.2-b210",
-      "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 27402e35 feat(app): R87 撤回 Audius 18 榜并下线首页平台切换"
     }
   ]
 }
