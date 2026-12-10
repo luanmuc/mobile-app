@@ -371,11 +371,14 @@ jobs:
             p.versionCode = Number(process.argv[3]);
             fs.writeFileSync(f, JSON.stringify(p, null, 2) + '\n');
           " "${PACKAGE_VERSION}" "${{ needs.Android.outputs.build }}" "${{ needs.Android.outputs.versionCode }}"
-          # README 的「当前底座 vX.Y 至 bN」跟本次构建号同步，避免每次发布后固定落后一版
+          # README 的「当前底座 vX.Y，已发布至 bN」跟本次构建号同步，避免每次发布后固定落后一版。
+          # 旧正则写成「当前底座 v[\d.]+ 至 b\d+」，而 README 文案实际是「当前底座 v1.9.4，已发布至 b1」，
+          # 中间多了「，已发布」→ 永不匹配，README 与 build-state.json 就此漂移，
+          # 下一次构建的 R-01-S2（README 必须含「至 b$build」）必红。正则改为容忍标点与「已发布」。
           node -e "
             const fs = require('fs');
             const s = fs.readFileSync('README.md', 'utf8');
-            const next = s.replace(/当前底座 v[\d.]+ 至 b\d+/, '当前底座 v' + process.argv[1] + ' 至 b' + process.argv[2]);
+            const next = s.replace(/当前底座 v[\d.]+\s*[，,]?\s*(?:已发布)?至 b\d+/, '当前底座 v' + process.argv[1] + '，已发布至 b' + process.argv[2]);
             if (next !== s) fs.writeFileSync('README.md', next);
           " "${PACKAGE_VERSION}" "${{ needs.Android.outputs.build }}"
           git config user.name "luanmuc"

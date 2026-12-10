@@ -46,5 +46,15 @@ run('R-01-S2 versionCode 为正整数且 README 同步', () => {
   assert(readme.includes(`至 b${state.build}`), `README 未同步 b${state.build}`)
 })
 
+run('R-01-S3 workflow 的 README 同步正则必须能命中 README', () => {
+  // 门禁 R-01-S2 依赖「Release job 把 README 的发布序列改成 b$build」，
+  // 而改写用的正则在 workflow 里手写。一旦 README 文案调整（例如多出「，已发布」），
+  // 正则静默失配 → README 永远停在旧 bN → 下一次构建 S2 必红。此处把正则与文案的耦合前置暴露。
+  const m = workflow.match(/s\.replace\((\/.*?\/),/)
+  assert(m, 'workflow 中找不到 README 同步用的 s.replace(/.../, ...)')
+  const re = new RegExp(m[1].slice(1, -1))
+  assert(re.test(readme), `README 同步正则 ${m[1]} 匹配不到当前 README 文案`)
+})
+
 console.log(`\n===== R-01 发布状态契约：${checks} 通过 / ${failures} 失败 =====`)
 process.exit(failures ? 1 : 0)

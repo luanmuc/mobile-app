@@ -222,7 +222,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_assertion_ledger` | 工具（非用例集） | 台账声明 vs 实测断言数的逐脚本比对；差异即失败（防「断言被删而门禁仍显示 47/47」） |
 | `check_download_persistence` / `_restore_runtime` / `_error_i18n` | 3 / 3 / 7 | 下载持久化/恢复/错误标点 |
 | `check_file_name_template_runtime` | 11 | 文件名 token 模板 |
-| `check_release_state_contract` | 5 | versionCode / README 同步 |
+| `check_release_state_contract` | 6 | versionCode / README 同步 / 同步正则与文案不漂移 |
 | `check_docs_consistency` | 17 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
 | `check_cross_repo_health_roundtrip` | 4 | X1~X3 健康态往返（需双仓） |
@@ -301,7 +301,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_download_restore_runtime` | 3 | N2-D1 N2-D2 N2-D3 |
 | `check_download_error_i18n` | 7 | I07-1 I07-2 I07-3 I07-4 I07-5 I07-6 I07-7 |
 | `check_file_name_template_runtime` | 11 | I05-1 I05-10 I05-11 I05-2 I05-3 I05-4 I05-5 I05-6 I05-7 I05-8 I05-9 |
-| `check_release_state_contract` | 5 | R-01-S1 R-01-S2 R-01-W1 R-01-W2 R-01-W3 |
+| `check_release_state_contract` | 6 | R-01-S1 R-01-S2 R-01-S3 R-01-W1 R-01-W2 R-01-W3 |
 | `check_cross_repo_linkage` | 9 | C1 C2 C3 C4 C5 C6 C7 C8 C9 |
 | `check_cross_repo_health_roundtrip` | 4 | X1 X1b X2 X3 |
 | `check_truth_gates` | 14 | G6 G7×2 G8 G10×2 G11 G12 G18 G20 G21 G22 G23 G27 |

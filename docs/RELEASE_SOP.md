@@ -66,7 +66,7 @@ push master（paths-ignore: publish/**、npm-version-info/**、README.md、docs/
 1. ✅ `Android` Job 编译成功（5 个 APK）
 2. ✅ `Release` Job 全部步骤绿
 3. ✅ 新 Release 已生成：tag `vX.Y.Z-bN`，发布说明 = 本次真实变更，包含 5 个 APK + MD5
-4. ✅ `publish/version.json` 已更新并提交回 master（最新提交为 "chore: 更新版本信息 v1.9.2-bN"），`README.md` 的「当前底座 v1.9.2 至 bN」已同提交更新，且 `publish/build-state.json` 已被回写（baseVersion/build/versionCode 递增）
+4. ✅ `publish/version.json` 已更新并提交回 master（最新提交为 "chore: 更新版本信息 v1.9.2-bN"），`README.md` 的「当前底座 vX.Y，已发布至 bN」已同提交更新（`R-01-S3` 保证 Release job 里的同步正则与 README 实际文案不漂移），且 `publish/build-state.json` 已被回写（baseVersion/build/versionCode 递增）
 5. ✅ npm 包 `luanmuc-lx-music-version-info` 版本已发布（若 NPM_TOKEN 失效会有 `::error::` 提示，需更换 secret）
 6. ✅ 全部通过后才通知用户
 
