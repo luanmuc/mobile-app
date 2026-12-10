@@ -1,7 +1,11 @@
 {
-  "version": "1.9.4-b1",
-  "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 646b73a2 feat: 底座升级至 v1.9.4（上游 c7ea485b）\n- 31f11ba2 docs: R90 记录 v1.9.3-b1 发布",
+  "version": "1.9.4-b2",
+  "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 5db0015b docs(source-guide): 内置音源升 v9.6.0（juheTx 关源 + 晴亮 TX 备用线路 R87）\n- 88ceb37a docs(source-guide): 内置音源升 v9.5.0（ikun 关源 R86）\n- f1138db5 docs(source-guide): 内置音源升 v9.4.0（星海域名迁移 R85）\n- 20c9597f docs: R91 记录 v1.9.4-b1 发布",
   "history": [
+    {
+      "version": "1.9.4-b1",
+      "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 646b73a2 feat: 底座升级至 v1.9.4（上游 c7ea485b）\n- 31f11ba2 docs: R90 记录 v1.9.3-b1 发布"
+    },
     {
       "version": "1.9.3-b1",
       "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- f326d7bd feat: 底座升级至 v1.9.3（上游 94a9dd3c）\n- 0b80ef2c docs: R89 记录 b212 发布"
@@ -21,10 +25,6 @@
     {
       "version": "1.9.2-b209",
       "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 02eae12f feat(au): R86 补齐 Audius 18 榜单与推荐歌单"
-    },
-    {
-      "version": "1.9.2-b208",
-      "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 9b66756a fix(preflight): R85b 补 preflight:all 并隔离 G2 性能检查\n- 1f9d62c3 docs: 修正 telemetry 基线（HEAD 随每日 digest 推进，代码基线仍 5cdfe31）\n- 16d073a4 docs: R83 发布后回填 b207 与源仓 v9.3.3 已推送基线"
     }
   ]
 }
