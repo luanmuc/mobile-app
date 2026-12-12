@@ -13,7 +13,12 @@ import { storageDataPrefix } from '@/config/constant'
 import { normalizeSourceInfo, unwrapSourceResult } from './sourceContract'
 import { BUILTIN_SOURCE_NAME, BUILTIN_SOURCE_STORAGE_KEYS, decideBuiltinSourceImport, decidePendingBuiltinSwitch, parseSourceVersion, resolveBuiltinTarget } from './builtinSource'
 import { recordProbeEvents } from '@/core/healthLog'
+import { isUnlocked } from '@/core/license'
 
+
+// 原生桥监听只挂一次：激活成功后的热加载会二次进入本函数，重复 onScriptAction 会让
+// 同一条脚本请求被处理两遍（多发一次网络请求、resolve 两次）。列表重建需要再跑，监听不需要。
+let isBridgeAttached = false
 
 export default async(setting: LX.AppSetting) => {
   const healthStorage: HealthStorage = { getData, saveData, removeData }
@@ -502,49 +507,61 @@ export default async(setting: LX.AppSetting) => {
     }
   }
 
-  onScriptAction((event) => {
-    // console.log('script actuon: ', event)
-    switch (event.action) {
-      case 'init':
-        if ((event as unknown as { errorMessage?: string }).errorMessage) event.data.errorMessage = (event as unknown as { errorMessage: string }).errorMessage
-        handleStateChange(event.data)
-        break
-      case 'response':
-        handleUserApiResponse(event.data)
-        break
-      case 'request':
-        sendScriptRequest(event.data.requestKey, event.data.url, event.data.options, event.data.sourceId)
-        break
-      case 'cancelRequest':
-        cancelRequest(event.data, 'request canceled')
-        break
-      case 'showUpdateAlert':
-        showUpdateAlert(event.data)
-        break
-      case 'log':
-        switch ((event as unknown as { type: keyof typeof log }).type) {
-          case 'log':
-          case 'info':
-            log.info((event as unknown as { log: string }).log)
-            break
-          case 'error':
-            log.error((event as unknown as { log: string }).log)
-            break
-          case 'warn':
-            log.warn((event as unknown as { log: string }).log)
-            break
-          default:
-            break
-        }
-        break
-      default:
-        break
-    }
-  })
+  if (!isBridgeAttached) {
+    isBridgeAttached = true
+    onScriptAction((event) => {
+      // console.log('script actuon: ', event)
+      switch (event.action) {
+        case 'init':
+          if ((event as unknown as { errorMessage?: string }).errorMessage) event.data.errorMessage = (event as unknown as { errorMessage: string }).errorMessage
+          handleStateChange(event.data)
+          break
+        case 'response':
+          handleUserApiResponse(event.data)
+          break
+        case 'request':
+          sendScriptRequest(event.data.requestKey, event.data.url, event.data.options, event.data.sourceId)
+          break
+        case 'cancelRequest':
+          cancelRequest(event.data, 'request canceled')
+          break
+        case 'showUpdateAlert':
+          showUpdateAlert(event.data)
+          break
+        case 'log':
+          switch ((event as unknown as { type: keyof typeof log }).type) {
+            case 'log':
+            case 'info':
+              log.info((event as unknown as { log: string }).log)
+              break
+            case 'error':
+              log.error((event as unknown as { log: string }).log)
+              break
+            case 'warn':
+              log.warn((event as unknown as { log: string }).log)
+              break
+            default:
+              break
+          }
+          break
+        default:
+          break
+      }
+    })
+  }
 
   // 自动导入内置音源：首次导入 + 内置版本更新时自动升级（v-fix：内置源按专属 id 管理，
   // 升级/清理仅操作 id 标记的内置源——此前按名字(含"豆包定制")识别会把用户手动导入的同名音源
   // 误判为内置源并批量删除，导致"手动导入的新源重启后被删"）
+  // 离线授权门禁（v1.9.4-b4）：未激活 / 被吊销 / 已过期时，一条音源脚本都不往运行时里放。
+  // 为什么卡在这里而不是卡播放：源脚本是「能不能出声」的唯一入口，且这里同时挡住内置源导入，
+  // 避免未授权设备把内置源写进库里再导出。授权页本身不受影响（设置页照常可进，能激活）。
+  if (!await isUnlocked()) {
+    logger.warn('userApi', '未授权：跳过全部音源加载')
+    setUserApiList([])
+    return
+  }
+
   const userApiList = await getUserApiList()
   const builtinSourceKey = BUILTIN_SOURCE_STORAGE_KEYS.hasImported
   const builtinVersionKey = BUILTIN_SOURCE_STORAGE_KEYS.importedVersion

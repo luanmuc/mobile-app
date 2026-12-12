@@ -10,6 +10,7 @@ import { useTheme } from '@/store/theme/hook'
 import { useI18n } from '@/lang'
 import Text from '@/components/common/Text'
 import { showPactModal } from '@/core/common'
+import { showLicenseModal } from '@/navigation'
 import { checkUpdate } from '@/core/version'
 
 // const qqGroupUrl = 'mqqopensdkapi://bizAgent/qm/qr?url=http%3A%2F%2Fqm.qq.com%2Fcgi-bin%2Fqm%2Fqr%3Ffrom%3Dapp%26p%3Dandroid%26jump_from%3Dwebapi%26k%3Du1zyxek8roQAwic44nOkBXtG9CfbAxFw'
@@ -63,6 +64,12 @@ export default memo(() => {
 
   return (
     <Section title={t('setting_about')}>
+      <View style={styles.part}>
+        <Text style={styles.text}>本机授权（离线激活码）：</Text>
+        <TouchableOpacity onPress={showLicenseModal}>
+          <Text style={textLinkStyle}>查看设备码 / 输入激活码</Text>
+        </TouchableOpacity>
+      </View>
       <View style={styles.part}>
         <Text style={styles.text} >本软件完全免费，代码已开源。开源地址：</Text>
         <TouchableOpacity onPress={openHomePage}>

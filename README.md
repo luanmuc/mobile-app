@@ -33,6 +33,7 @@
 | 下载管理器（全新） | 并行下载、暂停/恢复、失败自动重试、仅 WiFi 下载、自定义下载目录、下载完成通知 |
 | 音质选择 | 下载前选择音质，只显示歌曲实际支持的音质（Hi-Res/无损/APE/WAV/320K/192K/128K） |
 | 内置音源 | 内置「豆包定制」聚合音源（多后端自动降级 + 健康自愈），每次构建自动更新到最新版 |
+| 离线授权 | 设备码 + ed25519 签名激活码，绑定设备、默认永久；发布者可签发**吊销清单**撤销某台设备（不依赖服务器，详见 [docs/LICENSE_SYSTEM.md](./docs/LICENSE_SYSTEM.md)） |
 | 音源标签 | 播放页显示「平台 · 子源名」（如「酷我音乐 · 溯音酷我」），音质标签显示实际交付音质（非请求音质） |
 | 本地音乐 | 我的列表 → 扫描下载目录，自动导入已下载歌曲到「本地音乐」歌单 |
 | 播放体验 | 点击歌曲默认播放整个列表；播放页可打开播放列表弹窗切换歌曲 |
@@ -89,6 +90,7 @@
 | [docs/RELEASE_SOP.md](./docs/RELEASE_SOP.md) | 版本号规则、发布流程、测试清单、验证与回滚 |
 | [docs/DOWNLOAD_DESIGN.md](./docs/DOWNLOAD_DESIGN.md) | 下载管理器技术设计 |
 | [docs/MUSIC_SOURCE_GUIDE.md](./docs/MUSIC_SOURCE_GUIDE.md) | 内置音源机制与音源仓库说明 |
+| [docs/LICENSE_SYSTEM.md](./docs/LICENSE_SYSTEM.md) | 离线授权（设备码/激活码/吊销）设计、边界与签发操作手册 |
 | [docs/KNOWN_ISSUES.md](./docs/KNOWN_ISSUES.md) | 已知缺陷/限制（编号化管理） |
 | [docs/UPSTREAM_LIFECYCLE.md](./docs/UPSTREAM_LIFECYCLE.md) | 上游依赖生命周期管理（增/活/衰/替） |
 | [FAQ.md](./docs/FAQ.md) | 定制版常见问题 |

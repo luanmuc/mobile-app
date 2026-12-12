@@ -10,11 +10,13 @@ import android.content.IntentFilter;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Window;
 import android.view.WindowManager;
@@ -22,6 +24,9 @@ import android.view.WindowManager;
 import androidx.core.app.LocaleManagerCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.os.LocaleListCompat;
+
+import java.security.MessageDigest;
+import java.util.Locale;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
@@ -608,6 +613,62 @@ public class UtilsModule extends ReactContextBaseJavaModule {
         promise.reject("ERROR", e);
       }
     }).start();
+  }
+
+  /**
+   * 离线授权：设备指纹原料之一。ANDROID_ID 在 8.0+ 按「应用签名 + 用户 + 设备」派生，
+   * 刷机/恢复出厂或换签名会变，属预期（换机/换包都要重新签发激活码）。
+   */
+  @ReactMethod
+  public void getAndroidId(final Promise promise) {
+    try {
+      promise.resolve(Settings.Secure.getString(
+        reactContext.getApplicationContext().getContentResolver(),
+        Settings.Secure.ANDROID_ID));
+    } catch (Exception e) {
+      promise.resolve(null);
+    }
+  }
+
+  /**
+   * 离线授权：APK 签名证书的 SHA-256（hex）。放进设备码里，目的是让「同一台机器上换个签名的包」
+   * 也拿不到同一份授权，避免把授权文件拷到别的分支构建里直接用。
+   */
+  @ReactMethod
+  public void getAppSignatureSha256(final Promise promise) {
+    try {
+      Context ctx = reactContext.getApplicationContext();
+      PackageManager pm = ctx.getPackageManager();
+      String pkg = ctx.getPackageName();
+      byte[] cert;
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+        android.content.pm.Signature[] signers = info.signingInfo == null
+          ? null
+          : info.signingInfo.getApkContentsSigners();
+        if (signers == null || signers.length == 0) {
+          promise.resolve(null);
+          return;
+        }
+        cert = signers[0].toByteArray();
+      } else {
+        PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+        android.content.pm.Signature[] signers = info.signatures;
+        if (signers == null || signers.length == 0) {
+          promise.resolve(null);
+          return;
+        }
+        cert = signers[0].toByteArray();
+      }
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      byte[] hash = digest.digest(cert);
+      StringBuilder sb = new StringBuilder(hash.length * 2);
+      // byte 是带符号的：不 & 0xff 时负数会被格式化成 ffffff..，哈希就不是 64 位 hex 了
+      for (byte b : hash) sb.append(String.format(Locale.US, "%02x", b & 0xff));
+      promise.resolve(sb.toString());
+    } catch (Exception e) {
+      promise.resolve(null);
+    }
   }
 
   @ReactMethod

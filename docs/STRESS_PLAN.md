@@ -45,9 +45,10 @@
 | S26 | **状态分类 12 reason 全枚举（E14 / R75）** | `check_health_state_enum.js` | 22 | 12 个 reason 逐个可达 + 优先级链（USER_OFF > PLAY_DEAD > 无样本 > rateLimit > open/half-open）+ 4 主状态 tone/key + 288 组合 | 22/0 |
 | S27 | **错误码文案全覆盖（E15 / R75）** | `check_error_code_map.js`（跨仓） | 10 | 源仓 19 码 ↔ App `FAIL_CODE_I18N_KEY` ↔ 三语；`UNSUPPORTED_ACTION` 必须有独立文案；历史别名同键；unknown 兜底 | 10/0 |
 | S28 | **持久化往返压力（E22 / R75）** | `check_persistence_roundtrip.js` | 8 | 1/5/20 轮 save→restore 等价、指纹缓存不重复写、controls 不混入健康 key、v1/v3 拒收、TTL 6天/8天、超容量 | 8/0 |
+| S29 | **离线授权压力/边界（R92）** | `check_license_stress.js`（执行体 `scripts/license/stress-worker.mjs`） | 18 | LS1 2000 次验签 / LS2 2000 次单字符篡改必拒 / LS3 200 并发一致 / LS4 2000 条吊销清单×1000 次查询 / LS5 1MB 垃圾 / LS6 10 万字符备注 / LS7 500 组随机 fuzz / LS8 seq 边界含 NaN 回滚 / LS9 1 万设备码派生 / LS10 20 轮 100KB 往返 / LS11 原型污染 / LS12 10MB 输入 / LS13 中文 emoji / LS14 两段码拼接 / LS15 过期矩阵 / LS16 seq=2³¹+他人签名 / LS17·LS18 静态守 O(n²) 回退 | 18/0（首跑 17/1，LS2 因字母表 +64 绕回原字符假篡改，修测试取位后复跑全绿） |
 | ~~S23~~ | **在线更新链路压力（已下线）** | 三脚本已随「V9.3 在线更新体系整体下线」删除：`check_source_signing.js` / `check_source_update_fetch.js` / `check_source_update_apply.js` 均不存在 | — | 验签（未知 keyId/假签名/篡改）、传输链（404/size/sha256/开关关闭）、落地（就地覆盖/零写入/回滚四态）全部不再适用；「更新音源」回归单文件拉取 + 多镜像兜底 | 不再执行（保留行以免口径断档） |
 
-**合计：S1~S22 + S24 + S26~S28 有效项 **403 条**（含 S22 的 41 条；纯压测口径 **389 条**，S20 为口径门禁不重复计入压测，S22 在 telemetry 仓；S23 已下线、S25 为走查项，均不计入合计）。**
+**合计：S1~S22 + S24 + S26~S29 有效项 **421 条**（含 S22 的 41 条；纯压测口径 **407 条**，S20 为口径门禁不重复计入压测，S22 在 telemetry 仓；S23 已下线、S25 为走查项，均不计入合计）。**
 
 ## 1b. 待补套件（历史归档：承接原 `STRESS_PLAN_v1.9.2-b118.md`，2026-11-15 删除前承接）
 
@@ -161,9 +162,35 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1049 键 / 544 文件 / 17 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1049 键 / 549 文件 / 18 篇 |
 
-> 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 17 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
+> 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
+
+## 4b. 实跑结果（2026-12-12 · R92 离线授权）
+
+> 口径：本提交（`feat(license)`）单轮实测。`npm run preflight` **55 通过 / 0 失败 · 76.2s**（新增 `check_license_stress` 后由 54 条升至 55 条）；`check_assertion_ledger` **52 一致 / 0 漂移 / 0 失败**，台账 **1320 = 实测 1320**（6b 新增 `check_license_stress` 18 条；6c 50 脚本 / 753 条）；`check_truth_gates` 全部一致；`check_docs_consistency` 18 篇无过时引用。
+
+| 项 | 结果（实测 detail） |
+|---|---|
+| LS1 批量验签 | 2000 次全部通过 · 3175ms |
+| LS2 单字符篡改 | 2000 次全部拒绝 · 2983ms |
+| LS3 并发一致性 | 200 并发一致 · 320ms |
+| LS4 大吊销清单 | 2000 条清单 / 1000 次查询 514ms（阈值 2s） |
+| LS5 1MB 垃圾输入 | 拒绝并 4ms 返回（阈值 500ms） |
+| LS6 10 万字符备注 | 往返一致，码长 400224 · 766ms |
+| LS7 随机 fuzz | 500 组全部安全拒绝 · 9ms |
+| LS8 seq 边界 | 7 组符合预期（含 NaN 回滚拒绝） · 0ms |
+| LS9 设备码批量派生 | 10000 个派生 / 10000 个唯一 · 111ms |
+| LS10 100KB 往返 | 20 轮一致 · 331ms |
+| LS11 原型污染 | 解析后原型干净 · 3ms |
+| LS12 10MB 输入 | 拒绝并 36ms 返回（阈值 3s） |
+| LS13 中文/emoji | 往返一致 · 2ms |
+| LS14 两段码拼接 | 被拒 · 0ms |
+| LS15 过期矩阵 | 过期拒 / 未到期过 / 永久过 · 5ms |
+| LS16 大 seq 与错签名 | seq=2³¹ 可解析 / 他人签名被拒 · 4ms |
+| LS17/LS18 静态红线 | `isRevokedBy` 单遍 some、`base32Encode` 无 O(n²) 拼接 · 均通过 |
+
+**红绿证据（变异测试，改后即还原）**：改公钥 1 位 → L2 红；删 `userApi` 门禁 → L3 红；删 `online.ts` 取链门禁 → L8 红；篡改 `licensing/revoked.json` 1 字节 → L2 红；短路许可证验签 → L1/L2 红且压测 LS2/LS14 红。说明两套门禁不是"只测好路径"。
 
 ## 5. 失败处置与外部阻塞
 
@@ -178,6 +205,7 @@ node scripts/docs-audit.js --dry-run
 
 | 日期 | 变更 | 实跑证据 |
 |---|---|---|
+| 2026-12-12 | **R92 离线授权压测落成**：新增 S29（`check_license_stress.js` + `scripts/license/stress-worker.mjs`，18 条），有效项 403→**421**（纯压测 389→**407**）；`check_license_stress` 接入 `release.yml` checks | `check_license_stress` **18/0**（首跑 17/1，LS2 假篡改根因：字母表 +64 绕回原字符）；`preflight` **55/0 · 76.2s**；`ledger` **52 一致 / 1320 = 1320**；5 组变异逐条变红 |
 | 2026-11-23 | **R85b 缺口收口**：补 `preflight:all`；G2 性能检查单独串行（8 路并发曾 3099ms 假红）；telemetry T5 落成后 S22 39→41，总有效项 401→**403**（纯压测 387→389） | `preflight` **53/0 · 45.4s**；`preflight:all` **58/0 · 287.3s**（源仓 npm test 241.1s；G2 串行 1.2s）；telemetry **41/41**（T5 1000 行 73ms / 10000 行 366ms） |
 | 2026-11-23 | **R85 基线刷新与实跑**：App b207 / `1f9d62c3`，源仓 v9.3.3，telemetry 补 29 压测 + 1 完整性后 39 例；压力项合计 371→**401** | `preflight` **53/0 · 39.3s**；23 个压力脚本 rc0；`ledger` **50 一致 / 1285 = 1285**；telemetry **39/39**；`build-test` rc0；`docs-audit` 0 待处理 |
 | 2026-11-22 | 基线升到 **v1.9.2-b199 / `b3ce7440`**；S5 **14→19**、S21 **9→12**、S22 **5→9**；新增 **S24（全仓裸 console 归零）** 与 **S25（logger 写盘 IO 成本）**；合计 **310→371 条**（纯压测 **296→357**）；E14/E15/E22 三套从「待建」转「已落地」（S26/S27/S28）；§2b 三处分组条数校正（S3 24→25、S5 10→19、S7 11→12、S11 26→29）；E15 错误码 16→19（并补 `player_error_unsupported` 文案）、E16 键数 1030→1045、E20 标记为已被 `preflight` 覆盖 | `preflight` **51/0 · 41.8s**；`ledger` **49 一致 / 1270 = 1270**；S1~S28 逐项 rc0；telemetry `ingest` **9/9**；`tsc` 0 error；`eslint .` 全仓 rc0 |

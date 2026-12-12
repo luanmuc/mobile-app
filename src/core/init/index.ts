@@ -18,6 +18,8 @@ import { checkOfficialUpdate } from '@/core/officialVersion'
 import { logger } from '@/utils/logger'
 import { migrateDownloadDir } from '@/core/downloadManager'
 import { maybeUploadDigest } from '@/core/healthDigestUpload'
+import { isUnlocked, refreshRevocation } from '@/core/license'
+import { showLicenseModal } from '@/navigation'
 
 let isFirstPush = true
 const handlePushedHomeScreen = async() => {
@@ -30,6 +32,15 @@ const handlePushedHomeScreen = async() => {
       // 定制版：检查官方上游是否有新版本（官方有新版本时弹窗提醒一次）
       void checkOfficialUpdate()
       void initDeeplink()
+      // 离线授权：先拉一次吊销清单（失败不影响本地已激活判定），再按授权状态决定是否弹激活页
+      void refreshRevocation()
+        .then(isUnlocked)
+        .then(unlocked => {
+          if (!unlocked) showLicenseModal()
+        })
+        .catch(() => {
+          showLicenseModal()
+        })
     }
   } else {
     if (isFirstPush) isFirstPush = false
@@ -77,7 +88,9 @@ export default async() => {
   await initUserApi(setting)
   bootLog('User Api inited.')
 
-  void setApiSource(setting['common.apiSource'])
+  // 未授权时不切源：切源失败会回退到第一个可用源并把 setting 里的 apiSource 改写掉，
+  // 等用户激活后反而要手动改回来。授权判定在此为纯本地读（无网络）。
+  if (await isUnlocked()) void setApiSource(setting['common.apiSource'])
   bootLog('Api inited.')
 
   registerPlaybackService()

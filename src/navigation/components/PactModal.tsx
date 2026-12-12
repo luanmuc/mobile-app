@@ -13,6 +13,8 @@ import { updateSetting } from '@/core/common'
 import { checkUpdate } from '@/core/version'
 import { initDeeplink } from '@/core/init/deeplink'
 import settingState from '@/store/setting/state'
+import { isUnlocked } from '@/core/license'
+import { showLicenseModal } from '@/navigation'
 
 const Content = () => {
   const theme = useTheme()
@@ -85,6 +87,12 @@ const Footer = ({ componentId }: { componentId: string }) => {
         void checkUpdate()
         void initDeeplink()
       }, 2e3)
+      // 首次同意协议后补一次授权判定：未激活就立刻弹激活页，不必等下次启动
+      void isUnlocked().then(unlocked => {
+        if (!unlocked) showLicenseModal()
+      }).catch(() => {
+        showLicenseModal()
+      })
     }
   }
 

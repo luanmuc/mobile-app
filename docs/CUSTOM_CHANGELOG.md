@@ -1,3 +1,19 @@
+## [R92 离线授权（激活码）系统：设备绑定 + 可撤销，不依赖服务器] `src/core/license/*`、`src/navigation/*`、`src/core/init/*`、`src/core/music/online.ts`、`android/.../UtilsModule.java`、`scripts/license/*`、`licensing/*`、文档 - 2026-12-12
+
+按既定方案落地「离线授权」：**设备码 → 发布者本地 ed25519 签名激活码 → App 内置公钥离线验签**，默认绑定设备 + 永久有效，并支持用**签名吊销清单**撤销（清单托管在 GitHub raw 静态文件，不算自建服务器）。
+
+- **设备码**：`sha256("lx-license-v1|ANDROID_ID|APK签名证书SHA256|首次安装随机号")` → Crockford Base32 15 位 + 1 位校验位，显示为 `XXXX-XXXX-XXXX-XXXX`。掺签名证书是为了让「换签名重打包」也拿不到同一份授权；掺安装随机号是为了让设备码不可离线推算。手抄容错：小写、空格、去横线、`O→0`、`I/L→1`、`U→V`。
+- **激活码**：`LXLIC1.<base64url(payload)>.<base64url(sig)>`，签名对象是载荷的 base64url 字符串本身（避免重新序列化导致验签漂移）；载荷含 `dev/exp/seq/id/iat/note`，`exp=0` 永久。
+- **吊销**：`licensing/revoked.json` = `LXREV1.<payload>.<sig>`，含 `devices[]`/`licenses[]`/`seq`；App 启动**先用本地缓存立即判定**，再异步拉远端、验签、`seq` 单调（远端更小直接忽略，防回放），命中即把用户锁回去；拉不到沿用缓存，离线不误伤。
+- **两处门禁（缺一不可）**：①`core/init/userApi` 未授权时 `setUserApiList([])` 且不导入内置源；②`core/music/online.ts` 取链入口拦未授权 —— 只做①会被**原生平台 SDK（kw/kg/tx）**绕过，这是首版实现的真实缺口，已由门禁 L8 钉住。
+- **交互**：启动未激活自动弹激活页（协议首次同意后也补弹一次）；「设置 → 关于」新增「查看设备码 / 输入激活码」入口；激活成功后热加载音源、无需重启（监听器只挂一次，避免二次进入导致请求被处理两遍）。
+- **签发工具**：`scripts/license/lx-license.mjs`（keygen/issue/revoke/publish/verify/list），与 App 共用 `codec.ts`/`verify.ts`（node `--experimental-strip-types` 直载），从根上避免工具与 App 两套实现漂移；私钥与签发台账默认落 `~/.lx-license/`，`.gitignore` 已挡，仓库只有公钥与签名后的清单。
+- **实现细节**：签名证书哈希按 `b & 0xff` + `Locale.US` 格式化（Java 的 `byte` 带符号，直接 `%02x` 会输出 `ffffff..`，哈希就不是 64 位 hex）。
+- **验证（审计）**：`check_license_system` **8 通过 / 0 失败**（真跑 keygen→issue→verify→revoke，改一位即拒；selftest **29 条**密码学断言全过；静态核对两处门禁/弹窗注册/原生桥/产物/私钥不入仓）；`check_assertion_ledger` **52 一致 / 0 漂移 / 0 失败**，台账 **1320 = 1320**（6b 新增 `check_license_system` 8 条 + `check_license_stress` 18 条，6c 50 脚本 / 753 条；文档 17→18 篇）；`check_truth_gates` 全部一致；`preflight` **55 通过 / 0 失败 · 76.2s**。
+- **验证（压测 S29）**：`check_license_stress` **18 通过 / 0 失败**（2000 次验签 3.2s、2000 次篡改全拒 3.0s、200 并发、2000 条吊销清单×1000 次查询 514ms、10MB 垃圾 36ms 拒、10 万字符备注往返、500 组 fuzz、原型污染、两段码拼接、seq=2³¹）。首跑 17/1 的 LS2 是**测试自身**的假篡改（字母表 64 进制 +64 绕回原字符），已修为 `+1+(i%63)` 并写进代码注释；5 组变异（改公钥/删两处门禁/篡改清单/短路验签）逐条变红，证明门禁不是只测好路径。
+- **边界（写进设计文档，别自欺）**：客户端校验原理上可绕（改包/Hook/换公钥重签），这套东西挡的是「APK 转发/白嫖」；音源脚本侧不做校验（离线密钥=公开，加了也没意义）。强约束只能来自服务端，本方案刻意不上服务端。
+- **未验证**：真机上的设备码稳定性（重装/升级是否变化）、激活弹窗视觉、原生 `getAndroidId/getAppSignatureSha256` 的实机返回 —— 需安装 **b5** 后实测。
+
 ## [R91 底座升级至上游 v1.9.4（版本跟随，不移植重复迁移）] `package.json`、文档 - 2026-11-30
 
 上游 `lyswhut/lx-music-mobile` 2026-11-29 发布 **v1.9.4**（`c7ea485b`），相对 v1.9.3 只有 2 个提交、5 个文件：

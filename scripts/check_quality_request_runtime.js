@@ -40,6 +40,8 @@ const loadTs = (rel, stubs) => {
     if (id === '@/config/sourceAvailability') {
       return loadTs('src/config/sourceAvailability.ts', stubs)
     }
+    // v1.9.4-b4：online.ts 新增离线授权门禁；本用例只关心音质档，授权恒为已激活。
+    if (id === '@/core/license') return { isUnlocked: async() => true }
     if (id.startsWith('./') || id.startsWith('../')) {
       const target = path.resolve(path.dirname(file), id)
       if (fs.existsSync(target + '.ts')) return loadTs(path.relative(ROOT, target + '.ts'), stubs)

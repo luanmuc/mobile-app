@@ -10,6 +10,7 @@ import { updateListMusics } from '@/core/list'
 import settingState from '@/store/setting/state'
 import { createSourceDisabledError, isPlayableCandidate } from './playbackGuard'
 import { isPlaybackSourceEnabled } from '@/config/sourceAvailability'
+import { isUnlocked } from '@/core/license'
 
 import {
   buildLyricInfo,
@@ -61,6 +62,14 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   onFragment?: (fragment: boolean) => void
   recordPlay?: boolean
 }): Promise<string> => {
+  // 离线授权门禁（v1.9.4-b4）：取在线播放链是「这首能不能出声」的唯一出口，
+  // 放在最前面是为了连原生平台（kw/kg/tx 等内置 SDK）和 URL 缓存一起挡住——
+  // 只在脚本加载处设卡，未授权用户仍能靠内置 SDK 直接播放。
+  if (!await isUnlocked()) {
+    // 动态引入避免 core/music → navigation → screens → core/music 的静态环
+    void import('@/navigation').then(({ showLicenseModal }) => { showLicenseModal() }).catch(() => {})
+    throw new Error('未授权：本机尚未激活，请到「设置 → 关于 → 本机授权」输入激活码')
+  }
   // R89：au 默认关闭。这里先于 URL 缓存/音质降级拦掉，历史/收藏里的 au 曲目不会复用旧链。
   if (!isPlaybackSourceEnabled(musicInfo.source)) throw createSourceDisabledError(musicInfo.source)
   // if (!musicInfo._types[type]) {

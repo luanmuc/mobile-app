@@ -54,6 +54,9 @@ const loadTs = rel => {
       case '@/config/sourceAvailability':
         // R89：online.ts 新增源可用性门禁；真实开关为 au 关闭、其余放行，本用例走 kw。
         return loadTs('src/config/sourceAvailability.ts')
+      case '@/core/license':
+        // v1.9.4-b4：online.ts 新增离线授权门禁；本用例只测超时竞态，授权恒为已激活。
+        return { isUnlocked: async() => true }
       default:
         throw new Error(`未模拟依赖：${name}`)
     }

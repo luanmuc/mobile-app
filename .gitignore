@@ -73,3 +73,8 @@ buck-out/
 
 # CI 生成的音源产物（release.yml 编译前下载/生成，不应入库）
 /android/app/src/main/assets/builtin_source.js
+
+# 离线授权私钥：只在发布者本机（~/.lx-license），永不入库
+license.key
+license.pub
+*.key.bak
