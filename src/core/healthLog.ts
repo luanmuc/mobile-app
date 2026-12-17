@@ -436,7 +436,7 @@ const fetchSourceEvents = async(traceId: string): Promise<unknown[]> => {
 
 // F56：源事件落盘前再过一遍白名单。源侧本身已裁剪，但旧版本/异常源仍可能带 URL、
 // 歌名或任意字段；App 不能把“源侧应该干净”当成安全边界。
-const SOURCE_EVENT_FIELDS = ['ts', 'seq', 'traceId', 'event', 'sourceId', 'platform', 'quality', 'ok', 'code', 'latencyMs', 'reason', 'from', 'to', 'context']
+const SOURCE_EVENT_FIELDS = ['ts', 'seq', 'eventId', 'traceId', 'event', 'sourceId', 'platform', 'quality', 'ok', 'code', 'latencyMs', 'reason', 'from', 'to', 'context']
 const clipHealthText = (v: unknown, max = 64): string => String(v ?? '').slice(0, max)
 export const sanitizeSourceEvents = (events: unknown): unknown[] => {
   if (!Array.isArray(events)) return []

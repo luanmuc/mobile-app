@@ -141,6 +141,7 @@ export default async(setting: LX.AppSetting) => {
                         subSourceName?: string
                         sourcePlatform?: string
                         fragment?: boolean
+                        lowBitrate?: boolean
                         qualityConfidence?: 'exact' | 'estimated' | 'unknown'
                         qualityCeilingApplied?: boolean
                       }>(res.data)
@@ -151,6 +152,7 @@ export default async(setting: LX.AppSetting) => {
                         subSourceName: data?.subSourceName ?? '',
                         sourcePlatform: data?.sourcePlatform ?? '',
                         fragment: data?.fragment === true,
+                        lowBitrate: data?.lowBitrate === true,
                         qualityConfidence: data?.qualityConfidence,
                         qualityCeilingApplied: data?.qualityCeilingApplied === true,
                       }

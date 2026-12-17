@@ -368,6 +368,7 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
   subSourceName: string
   sourcePlatform: string
   fragment?: boolean
+  lowBitrate?: boolean
   qualityConfidence?: 'exact' | 'estimated' | 'unknown'
   qualityCeilingApplied?: boolean
   requestedQuality?: LX.Quality
@@ -414,6 +415,7 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
     subSourceName: string
     sourcePlatform: string
     fragment?: boolean
+    lowBitrate?: boolean
     qualityConfidence?: 'exact' | 'estimated' | 'unknown'
     qualityCeilingApplied?: boolean
     requestedQuality?: LX.Quality
@@ -437,16 +439,16 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
             const cachedSource = await getStoreMusicSource(candidate, candidateQuality)
             const cachedFragment = cachedSource?.fragment === true
             playbackAttempts.push({ source: cachedSource?.id ?? candidate.source, platform: cachedSource?.platform ?? candidate.source, owner: 'host', stage: 'fallback', ok: true, code: 'OK', latencyMs: Date.now() - attemptStartedAt, requestedQuality: candidateQuality, deliveredQuality: candidateQuality })
-            return { url: cachedUrl, musicInfo: candidate, quality: candidateQuality, isFromCache: true, subSource: cachedSource?.id ?? '', subSourceName: cachedSource?.name ?? '', sourcePlatform: cachedSource?.platform ?? '', fragment: cachedFragment, requestedQuality: candidateQuality }
+            return { url: cachedUrl, musicInfo: candidate, quality: candidateQuality, isFromCache: true, subSource: cachedSource?.id ?? '', subSourceName: cachedSource?.name ?? '', sourcePlatform: cachedSource?.platform ?? '', fragment: cachedFragment, lowBitrate: cachedSource?.lowBitrate === true, qualityConfidence: cachedSource?.qualityConfidence ?? 'exact', requestedQuality: candidateQuality }
           }
 
-          let reqPromise: Promise<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }>
+          let reqPromise: Promise<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }>
           try {
             reqPromise = musicSdk[candidate.source].getMusicUrl(toOldMusicInfo(candidate), candidateQuality, traceId).promise
           } catch (err: any) {
             reqPromise = Promise.reject(err)
           }
-          const { url, type, subSource = '', subSourceName = '', sourcePlatform = '', fragment = false, qualityConfidence = 'exact', qualityCeilingApplied = false } = await raceWithBudget(reqPromise, playbackBudget, playbackAttempts)
+          const { url, type, subSource = '', subSourceName = '', sourcePlatform = '', fragment = false, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false } = await raceWithBudget(reqPromise, playbackBudget, playbackAttempts)
           if (isCancelled()) throw candidateCancelled()
           const candUnusable = classifyUnusableUrl(url)
           if (candUnusable) {
@@ -455,7 +457,7 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
             throw candErr
           }
           playbackAttempts.push({ source: subSource || candidate.source, platform: sourcePlatform || candidate.source, owner: 'host', stage: 'fallback', ok: true, code: 'OK', latencyMs: Date.now() - attemptStartedAt, requestedQuality: candidateQuality, deliveredQuality: type })
-          return { musicInfo: candidate, url, quality: type, isFromCache: false, subSource, subSourceName, sourcePlatform, fragment, qualityConfidence, qualityCeilingApplied, requestedQuality: candidateQuality }
+          return { musicInfo: candidate, url, quality: type, isFromCache: false, subSource, subSourceName, sourcePlatform, fragment, lowBitrate, qualityConfidence, qualityCeilingApplied, requestedQuality: candidateQuality }
         } catch (err: any) {
           // 已胜出的候选会取消其余任务；晚到失败不再写 attempts，避免同一 trace 出现两条归因。
           if (!isCancelled()) playbackAttempts.push({ source: candidate.source, platform: candidate.source, owner: 'host', stage: 'fallback', ok: false, code: classifyPlaybackErrorCode(err), latencyMs: Date.now() - attemptStartedAt, requestedQuality: candidateQuality })
@@ -491,6 +493,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
   subSourceName: string
   sourcePlatform: string
   fragment?: boolean
+  lowBitrate?: boolean
   qualityConfidence?: 'exact' | 'estimated' | 'unknown'
   qualityCeilingApplied?: boolean
   requestedQuality?: LX.Quality
@@ -515,14 +518,14 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
   const fallbackOwner = global.lx.fallbackOwners?.[musicInfo.source]
   const primaryOwner = resolvePlaybackOwner(fallbackOwner)
 
-  let reqPromise: Promise<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }>
+  let reqPromise: Promise<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }>
   const primaryStartedAt = Date.now()
   try {
     reqPromise = musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), targetQuality, traceId).promise
   } catch (err: any) {
     reqPromise = Promise.reject(err)
   }
-  return raceWithBudget<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }>(reqPromise, playbackBudget, playbackAttempts).then(({ url, type, subSource = '', subSourceName = '', sourcePlatform = '', fragment = false, qualityConfidence = 'exact', qualityCeilingApplied = false }: { url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }) => {
+  return raceWithBudget<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }>(reqPromise, playbackBudget, playbackAttempts).then(({ url, type, subSource = '', subSourceName = '', sourcePlatform = '', fragment = false, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false }: { url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }) => {
     /* v9.1：源返回 200 但结果是空串/HTML/JSON 时不会抛异常，旧代码会当成功返回 →
      * 既不复用换源、也把坏结果当"播放成功"记账。这里按形态判据拦下，抛错交给下方 catch
      * 走正常换源链路（错误码进 attempts，便于健康面板归因）。 */
@@ -534,7 +537,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
       throw guardErr
     }
     playbackAttempts.push({ source: subSource || musicInfo.source, platform: musicInfo.source, owner: primaryOwner, stage: 'primary', ok: true, code: 'OK', latencyMs: Date.now() - primaryStartedAt, requestedQuality: targetQuality, deliveredQuality: type })
-    return { musicInfo, url, quality: type, isFromCache: false, subSource, subSourceName, sourcePlatform, fragment, qualityConfidence, qualityCeilingApplied, requestedQuality: targetQuality, attempts: playbackAttempts }
+    return { musicInfo, url, quality: type, isFromCache: false, subSource, subSourceName, sourcePlatform, fragment, lowBitrate, qualityConfidence, qualityCeilingApplied, requestedQuality: targetQuality, attempts: playbackAttempts }
   }).catch(async(err: any) => {
     playbackAttempts.push({ source: musicInfo.source, platform: musicInfo.source, owner: primaryOwner, stage: 'primary', ok: false, code: classifyPlaybackErrorCode(err), latencyMs: Date.now() - primaryStartedAt, requestedQuality: targetQuality })
     if (isBudgetExhausted(playbackBudget)) throw createBudgetExhaustedError(playbackAttempts)
@@ -777,6 +780,8 @@ export const handleGetOnlineLyricInfo = async({ musicInfo, onToggleSource, isRef
 export const PLAY_QUALITY_LABELS: Record<string, string> = {
   flac24bit: 'FLAC24',
   flac: 'FLAC',
+  hires: 'Hi-Res',
+  '24bit': '24BIT',
   wav: 'WAV',
   ape: 'APE',
   '320k': '320K',
@@ -785,9 +790,10 @@ export const PLAY_QUALITY_LABELS: Record<string, string> = {
 }
 
 /** 将音质值转为展示标签；空值/未知值返回空字符串（调用方据此隐藏） */
-export const getPlayQualityLabel = (quality: string): string => {
+export const getPlayQualityLabel = (quality: string, lowBitrate = false, lowBitrateLabel = '低码率'): string => {
   if (!quality) return ''
-  return PLAY_QUALITY_LABELS[quality] ?? quality.toUpperCase()
+  const base = PLAY_QUALITY_LABELS[quality] ?? quality.toUpperCase()
+  return lowBitrate ? `${base} · ${lowBitrateLabel}` : base
 }
 
 // ============================================================

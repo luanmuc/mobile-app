@@ -260,6 +260,9 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
             let subSourceName = ''
             let sourcePlatform = ''
             let qualityCeilingApplied = false
+            let fragment = false
+            let lowBitrate = false
+            let qualityConfidence = ''
             if (typeof response === 'object' && response !== null && typeof response.url === 'string') {
               musicUrl = response.url
               if (typeof response.type === 'string') actualType = response.type
@@ -269,6 +272,10 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
               if (typeof response.sourcePlatform === 'string') sourcePlatform = response.sourcePlatform.slice(0, 16)
               // v8.13.1 能力备档压制起跑档：源返回 true 表示本轮从被压制的档起跑
               if (typeof response.qualityCeilingApplied === 'boolean') qualityCeilingApplied = response.qualityCeilingApplied
+              // v9.8：交付事实字段透传（片段/低码率/置信度）
+              if (typeof response.fragment === 'boolean') fragment = response.fragment
+              if (typeof response.lowBitrate === 'boolean') lowBitrate = response.lowBitrate
+              if (response.qualityConfidence === 'exact' || response.qualityConfidence === 'estimated' || response.qualityConfidence === 'unknown') qualityConfidence = response.qualityConfidence
             }
             if (typeof musicUrl != 'string' || musicUrl.length > 2048 || !/^https?:/.test(musicUrl)) throw new Error('failed')
             result = {
@@ -281,6 +288,9 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
                 subSourceName,
                 sourcePlatform,
                 qualityCeilingApplied,
+                fragment,
+                lowBitrate,
+                qualityConfidence,
               },
             }
             break

@@ -67,6 +67,19 @@ export const usePlayQuality = () => {
   return value
 }
 
+export const usePlayLowBitrate = () => {
+  const [value, update] = useState(state.playLowBitrate)
+
+  useEffect(() => {
+    global.state_event.on('playLowBitrateChanged', update)
+    return () => {
+      global.state_event.off('playLowBitrateChanged', update)
+    }
+  }, [])
+
+  return value
+}
+
 // v6.0：当前播放歌曲实际交付链接的子源（id + 中文名；null=未知/未请求）
 export const usePlaySource = () => {
   const [value, update] = useState(state.playSource)

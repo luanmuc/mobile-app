@@ -1,3 +1,16 @@
+## [R94 与音源 v9.8.0 联动对齐 + 显示音源/音质修复] `user-api-preload.js`、`src/core/music/*`、`src/core/init/userApi/*`、`src/core/sourceConfig.ts`、`src/core/healthLog.ts`、`src/core/sourceHealthPersistence.ts`、`src/store/player/*`、UI 多处、三语、门禁脚本 - 2026-12-17
+
+配合音源仓 v9.8.0 全量审计修复，补齐 App 侧联动契约与「显示音源 / 显示音质」两处真实缺陷（本地提交，未推送；底座仍为 1.9.4，下一次构建 v1.9.4-b7）。
+
+- **桥透传**：`user-api-preload.js` 的 `musicUrl` 分支此前丢弃 `fragment`、`lowBitrate`、`qualityConfidence`，导致子源/音质显示不完整；现补齐解析并透传，`init/userApi` 同步读取。`online.ts` 构造 `playSource` 不再要求 `subSource` 非空（`subSource || sourcePlatform || fragment === true`），缓存命中先读 cachedSource 再同时回调音质与子源元数据。
+- **显示音源**：搜索结果 `OnlineList/ListItem` 与歌单方块 `Songlist/ListItem` 的 `showSource` 徽标此前直接显示 `kw`/`tx` 原 ID；现按 `common.sourceNameType` 经 `getSourceNameKey` 取 real/alias 本地化平台名，未知回退原值。`OnlineList` memo 比较补 `showSource`，切换聚合/单源时徽标即时刷新。播放页横/竖 `PlayInfo` 的平台名同样跟随 real/alias 设置。
+- **显示音质**：`getPlayQualityLabel` 新增低码率后缀（`128K · 低码率`）并补 `hires→Hi-Res`、`24bit→24BIT`；新增 `playLowBitrate` 状态/事件/hook，播放栏、横竖播放页与通知栏音质标签统一消费；切歌/设置新 URL 时复位。三语新增 `quality_low_bitrate`。
+- **配置与契约**：`sourceConfig.ts` 补源仓新键 `verifyDurMaxRatio`（1~3，默认 1.5）与 `verifyDurMaxGapSec`（1~1800，默认 180），三语补 4 个名称/说明键；总键 41 = 数字 32 + 布尔 9。`sourceContract.ts` 错误码表与源仓对齐为 19 个对外码，可重试集合补 `LINK_EXPIRED`/`TRUNCATED_MEDIA`/`BAD_ENVELOPE`；`check_source_contract` 同步。
+- **健康联动**：`healthLog.ts` 源事件白名单补 `eventId`（防止脱敏时丢弃源侧事件 ID）；`sourceHealthPersistence.ts` 的 `byQuality` 支持并校验 `rateLimited/rateLimitCount/rateLimitUntil`。
+- **门禁**：扩展 `check_source_platform_label`（新增 preload 交付事实、online/utils 构造、状态/UI 消费、`getSourceNameKey` 行为）、`check_source_health_persistence`（A7c 限流三字段往返/非法拒绝）、`check_health_event_pipeline`（evt-e4 eventId 保留）、`check_playback_ownership_runtime`（低码率/Hi-Res/24BIT 标签）、`check_source_config_contract` / `check_cross_repo_linkage` 计数对齐 41 键（32 数字 + 9 布尔）。新增/更新的断言均按红绿方向设计。
+- **验证**：`node scripts/preflight.js` **55 通过 / 0 失败**（含 `tsc --noEmit`、`eslint`、`check_cross_repo_linkage` 9/0、`check_source_config_contract` 29/0、`check_source_platform_label` 13/0、`check_source_health_persistence` 18/0、`check_health_diagnostics` 60/0，以及契约/事件/播放链路门禁）；`node scripts/check_assertion_ledger.js` **52 一致 / 0 漂移**（台账 1325 = 实测 1325）；配套音源仓 `npm test` 全绿、`verify:bundle` 8/0、`docs-audit` 硬失败 0。
+- **未验证**：真机 UI 布局、通知栏实际渲染、切换 real/alias 设置后的即时刷新（离线文档与行为层断言已覆盖，真机留待下次出包）。
+
 ## [R93 授权页视觉重做：去掉大块绿色，改成卡片式] `src/navigation/components/LicenseModal.tsx` - 2026-12-12
 
 首版授权页直接拿了主题里两个"高不透明度主色"当输入框和按钮底色（`c-primary-light-100-alpha-100` = 90% 绿、`c-button-background` = 70% 绿），真机上就是一屏绿块，输入内容几乎看不清。本次只动样式与信息层级，不动授权逻辑。

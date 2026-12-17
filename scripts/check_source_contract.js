@@ -115,16 +115,16 @@ run('P0-A4 v2 失败 envelope 抛 code: message', () => {
   )
 })
 
-run('P0-A5 8 个错误码且 retryable 默认稳定', () => {
+run('P0-A5 19 个错误码且 retryable 默认稳定', () => {
   const { SOURCE_ERROR_CODES, getErrorRetryable } = CONTRACT()
   assert.deepStrictEqual(
     [...SOURCE_ERROR_CODES].sort(),
-    ['INTERNAL', 'INVALID_REQUEST', 'NETWORK', 'NO_MATCH', 'NOT_AUDIO', 'RATE_LIMITED', 'TIMEOUT', 'UNSUPPORTED_ACTION'].sort(),
+    ['NETWORK_TIMEOUT', 'BUDGET_EXHAUSTED', 'NETWORK_ERROR', 'PARAM_ERROR', 'RATE_LIMIT', 'SERVER_ERROR', 'NOT_FOUND', 'SONG_MISMATCH', 'CONFIG_ERROR', 'LINK_EXPIRED', 'PREVIEW_FRAGMENT', 'NOT_AUDIO', 'STREAM_PLAYLIST', 'TRUNCATED_MEDIA', 'BAD_ENVELOPE', 'CONTRACT_ERROR', 'PLAYBACK_FAILED', 'UNSUPPORTED_ACTION', 'CANCELED'].sort(),
   )
-  for (const code of ['TIMEOUT', 'RATE_LIMITED', 'NETWORK']) {
+  for (const code of ['NETWORK_ERROR', 'NETWORK_TIMEOUT', 'RATE_LIMIT', 'SERVER_ERROR', 'LINK_EXPIRED', 'TRUNCATED_MEDIA', 'BAD_ENVELOPE']) {
     assert.strictEqual(getErrorRetryable(code), true, `${code} 应默认可重试`)
   }
-  for (const code of ['NO_MATCH', 'NOT_AUDIO', 'INVALID_REQUEST', 'UNSUPPORTED_ACTION', 'INTERNAL']) {
+  for (const code of ['NOT_FOUND', 'SONG_MISMATCH', 'NOT_AUDIO', 'PARAM_ERROR', 'CONFIG_ERROR', 'BUDGET_EXHAUSTED', 'PLAYBACK_FAILED', 'UNSUPPORTED_ACTION', 'CANCELED']) {
     assert.strictEqual(getErrorRetryable(code), false, `${code} 应默认不可重试`)
   }
 })

@@ -35,8 +35,8 @@ export const getMusicUrl = async({
   quality?: LX.Quality
   onToggleSource?: (musicInfo?: LX.Music.MusicInfoOnline) => void
   allowToggleSource?: boolean
-  onQuality?: (quality: LX.Quality) => void
-  onSource?: (source: { id: string, name: string, platform?: string, fragment?: boolean } | null) => void
+  onQuality?: (quality: LX.Quality, meta?: { lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' }) => void
+  onSource?: (source: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' } | null) => void
   onFragment?: (fragment: boolean) => void
   recordPlay?: boolean
 }): Promise<string> => {

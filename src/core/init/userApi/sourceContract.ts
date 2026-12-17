@@ -30,20 +30,41 @@ export type FallbackOwner = 'host' | 'source'
 
 export const SOURCE_QUALITIES = ['128k', '320k', 'flac', 'flac24bit'] as const
 
+// 与源仓 src/core/02-error-codes.js 的 19 个对外值一一对齐（v9.8）。
 export const SOURCE_ERROR_CODES = [
-  'NO_MATCH',
+  'NETWORK_TIMEOUT',
+  'BUDGET_EXHAUSTED',
+  'NETWORK_ERROR',
+  'PARAM_ERROR',
+  'RATE_LIMIT',
+  'SERVER_ERROR',
+  'NOT_FOUND',
+  'SONG_MISMATCH',
+  'CONFIG_ERROR',
+  'LINK_EXPIRED',
+  'PREVIEW_FRAGMENT',
   'NOT_AUDIO',
-  'NETWORK',
-  'TIMEOUT',
-  'RATE_LIMITED',
-  'INVALID_REQUEST',
+  'STREAM_PLAYLIST',
+  'TRUNCATED_MEDIA',
+  'BAD_ENVELOPE',
+  'CONTRACT_ERROR',
+  'PLAYBACK_FAILED',
   'UNSUPPORTED_ACTION',
-  'INTERNAL',
+  'CANCELED',
 ] as const
 
 export type SourceErrorCode = typeof SOURCE_ERROR_CODES[number]
 
-const RETRYABLE_ERROR_CODES = new Set<SourceErrorCode>(['NETWORK', 'TIMEOUT', 'RATE_LIMITED'])
+// 仅瞬时/传输类默认允许上层重试；本地拦截、业务否定、取消与内容类不重试。
+const RETRYABLE_ERROR_CODES = new Set<SourceErrorCode>([
+  'NETWORK_ERROR',
+  'NETWORK_TIMEOUT',
+  'RATE_LIMIT',
+  'SERVER_ERROR',
+  'LINK_EXPIRED',
+  'TRUNCATED_MEDIA',
+  'BAD_ENVELOPE',
+])
 
 export const isSourceAction = (value: unknown): value is SourceAction =>
   typeof value === 'string' && (SOURCE_ACTIONS as readonly string[]).includes(value)

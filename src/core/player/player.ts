@@ -117,10 +117,11 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   // 与 onSource 同款守卫：只防串歌（gettingUrlId），不套 diffCurrentMusicInfo。
   // 后者含 playerState.isPlay 与 playMusicInfo.id 对齐判定，首次播放时回调常落在 isPlay=true 之后，
   // 会把音质写回整条丢掉 —— setMusicUrl 开头已清空 playQuality，于是标签一直空白（b129+ 起播变慢后更易复现）。
-  const onQuality = (quality: LX.Quality) => {
+  const onQuality = (quality: LX.Quality, meta?: { lowBitrate?: boolean }) => {
     if (global.lx.isPlayedStop) return
     if (createGettingUrlId(musicInfo) != global.lx.gettingUrlId) return
     playerActions.setPlayQuality(quality)
+    playerActions.setPlayLowBitrate(meta?.lowBitrate === true)
   }
 
   return getMusicUrl({
@@ -187,6 +188,7 @@ export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   // 命中过期 URL 缓存后刷新不执行，却仍提示"URL 过期，正在刷新 URL..."，导致播放卡死
   if (!isRefresh && !diffCurrentMusicInfo(musicInfo)) return
   playerActions.setPlayQuality('')
+  playerActions.setPlayLowBitrate(false)
   playerActions.setPlaySource(null)
   if (cancelDelayRetry) cancelDelayRetry()
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)

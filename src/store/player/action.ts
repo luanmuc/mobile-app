@@ -26,9 +26,15 @@ export default {
 
     global.state_event.playQualityChanged(playQuality)
   },
+  setPlayLowBitrate(playLowBitrate: boolean) {
+    if (state.playLowBitrate === playLowBitrate) return
+    state.playLowBitrate = playLowBitrate
+
+    global.state_event.playLowBitrateChanged(playLowBitrate)
+  },
 
   // v6.0：记录实际交付链接的子源（id + 中文名），配合播放页音源标签「平台 · 子源名」
-  setPlaySource(source: { id: string, name: string, platform?: string, fragment?: boolean } | null) {
+  setPlaySource(source: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' } | null) {
     state.playSource = source
     global.state_event.playSourceChanged(source)
   },

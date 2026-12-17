@@ -170,6 +170,61 @@ run('L4/L5 标签行为矩阵', () => {
   }
 })
 
+run('L1 preload/userApi 透传交付事实 fragment/lowBitrate/qualityConfidence', () => {
+  const preload = read('android/app/src/main/assets/script/user-api-preload.js')
+  assertIncludes(preload, 'let fragment = false', 'preload')
+  assertIncludes(preload, 'let lowBitrate = false', 'preload')
+  assertIncludes(preload, 'let qualityConfidence = \'\'', 'preload')
+  assertIncludes(preload, 'response.fragment', 'preload')
+  assertIncludes(preload, 'response.lowBitrate', 'preload')
+  assertIncludes(preload, 'response.qualityConfidence', 'preload')
+  const userApi = read('src/core/init/userApi/index.ts')
+  assertIncludes(userApi, 'lowBitrate:', 'userApi')
+  assertIncludes(userApi, 'fragment:', 'userApi')
+  assertIncludes(userApi, 'qualityConfidence:', 'userApi')
+})
+
+run('L2 online/utils 构造 source 不依赖 subSource 才显示交付事实', () => {
+  const online = read('src/core/music/online.ts')
+  assertIncludes(online, 'subSource || sourcePlatform || fragment === true', 'online.ts')
+  assertIncludes(online, 'onQuality(targetQuality, { lowBitrate', 'online.ts 成功回调')
+  assertIncludes(online, 'lowBitrate: cachedLowBitrate', 'online.ts 缓存命中')
+  const utils = read('src/core/music/utils.ts')
+  assertIncludes(utils, 'lowBitrate?: boolean', 'utils.ts')
+  assertIncludes(utils, 'lowBitrate: cachedSource?.lowBitrate', 'utils.ts 候选缓存')
+})
+
+run('L3/L4/L5 交付事实进入状态并驱动显示（含显示音源本地化）', () => {
+  const state = read('src/store/player/state.ts')
+  assertIncludes(state, 'playLowBitrate: boolean', 'state.ts')
+  assertIncludes(state, 'qualityConfidence?:', 'state.ts playSource')
+  assertIncludes(read('src/store/player/action.ts'), 'setPlayLowBitrate', 'action.ts')
+  assertIncludes(read('src/store/player/hook.ts'), 'usePlayLowBitrate', 'hook.ts')
+  assertIncludes(read('src/core/player/player.ts'), 'setPlayLowBitrate(meta?.lowBitrate', 'player.ts')
+  const onlineList = read('src/components/OnlineList/ListItem.tsx')
+  assertIncludes(onlineList, 'getSourceNameKey(item.source, sourceNameType)', 'OnlineList 本地化')
+  assertIncludes(onlineList, 'prevProps.showSource === nextProps.showSource', 'OnlineList memo showSource')
+  const songList = read('src/screens/Home/Views/SongList/components/Songlist/ListItem.tsx')
+  assertIncludes(songList, 'getSourceNameKey(item.source, sourceNameType)', 'Songlist 本地化')
+  const vInfo = read('src/screens/PlayDetail/Vertical/Player/components/PlayInfo.tsx')
+  assertIncludes(vInfo, 'getSourceNameKey(actualPlatform, sourceNameType)', '竖屏平台名跟随设置')
+  assertIncludes(vInfo, 'usePlayLowBitrate', '竖屏低码率')
+  const hInfo = read('src/screens/PlayDetail/Horizontal/Player/PlayInfo.tsx')
+  assertIncludes(hInfo, 'getSourceNameKey(actualPlatform, sourceNameType)', '横屏平台名跟随设置')
+  assertIncludes(hInfo, 'usePlayLowBitrate', '横屏低码率')
+  assertIncludes(read('src/plugins/player/playList.ts'), 'playLowBitrate', '通知栏低码率')
+})
+
+run('L4 getSourceNameKey real/alias/未知回退行为', () => {
+  const { getSourceNameKey } = loadTs('src/core/music/sourceLabel.ts')
+  assert.strictEqual(getSourceNameKey('kw'), 'source_real_kw')
+  assert.strictEqual(getSourceNameKey('tx', 'alias'), 'source_alias_tx')
+  assert.strictEqual(getSourceNameKey('au', 'real'), 'source_real_au')
+  assert.strictEqual(getSourceNameKey('local'), '')
+  assert.strictEqual(getSourceNameKey('xm'), '')
+  assert.strictEqual(getSourceNameKey(''), '')
+})
+
 console.log(`\n音源标签实际平台契约：${checks - failures}/${checks} 通过`)
 if (failures) {
   console.log(`失败项 ${failures} 条`)

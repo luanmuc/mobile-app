@@ -92,12 +92,12 @@ section('contract', () => {
     assert.strictEqual(c.msToDisplay('not-a-key', 1234), 1234, '未知键原值返回')
     assert.strictEqual(c.msToDisplay('raceMatchWaitMs', 600), 0.6, '600ms → 0.6 秒')
   })
-  run('30 个数字键 + 9 个布尔键', () => {
-    assert.strictEqual(c.NUMERIC_CONFIG_KEYS.length, 30)
+  run('32 个数字键 + 9 个布尔键', () => {
+    assert.strictEqual(c.NUMERIC_CONFIG_KEYS.length, 32)
     assert.strictEqual(c.BOOL_CONFIG_KEYS.length, 9)
-    assert.strictEqual(c.SOURCE_CONFIG_KEYS.length, 39)
+    assert.strictEqual(c.SOURCE_CONFIG_KEYS.length, 41)
   })
-  run('与源仓 ALLOWED_KEYS 对表（35 数字键，5 个 source-only 显式登记）', () => {
+  run('与源仓 ALLOWED_KEYS 对表（37 数字键，5 个 source-only 显式登记）', () => {
     const sourcePath = path.join(ROOT, '..', 'lx-music-source', 'src', 'legacy.js')
     if (!fs.existsSync(sourcePath)) {
       console.log('    （跳过：未检出源仓，CI 单仓环境不强制）')
@@ -115,8 +115,8 @@ section('contract', () => {
       'qualityShortCircuitUniqueProbeMs',
       'crossPlatformGraceMs',
     ]
-    assert.strictEqual(sourceKeys.length, 35, `源仓数字键应为 35，实际 ${sourceKeys.length}`)
-    assert.strictEqual(appKeys.length, 30, `App 数字键应为 30，实际 ${appKeys.length}`)
+    assert.strictEqual(sourceKeys.length, 37, `源仓数字键应为 37，实际 ${sourceKeys.length}`)
+    assert.strictEqual(appKeys.length, 32, `App 数字键应为 32，实际 ${appKeys.length}`)
     for (const key of appKeys) assert(sourceKeys.includes(key), `App 键不在源仓白名单：${key}`)
     const diff = sourceKeys.filter(key => !appKeys.includes(key)).sort()
     assert.deepStrictEqual(diff, sourceOnly.slice().sort(), `App/源仓键表差异不符：${diff.join(',')}`)
@@ -128,7 +128,7 @@ section('contract', () => {
       assert(c.PARAM_LIMITS[key], `缺少 PARAM_LIMITS: ${key}`)
     }
   })
-  run('启动注入接受完整 39 键', () => {
+  run('启动注入接受完整 41 键', () => {
     const input = {}
     for (const key of c.NUMERIC_CONFIG_KEYS) {
       const spec = c.CONFIG_UNIT_CONFIG[key]
@@ -254,9 +254,9 @@ section('validation', () => {
     for (const key of c.NUMERIC_CONFIG_KEYS) inputs[key] = String(c.CONFIG_UNIT_CONFIG[key].default)
     return inputs
   }
-  run('全部合法时 39 项更新 0 错误', () => {
+  run('全部合法时 41 项更新 0 错误', () => {
     const r = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT })
-    assert.strictEqual(Object.keys(r.updates).length, 39)
+    assert.strictEqual(Object.keys(r.updates).length, 41)
     assert.strictEqual(Object.keys(r.errors).length, 0)
   })
   run('超上限报 above-max 且整次不提交', () => {
@@ -333,7 +333,7 @@ section('i18n', () => {
     }
     for (const k of ['health_main_available', 'health_main_degraded', 'health_main_paused', 'health_main_off']) assert(sets[0].has(k), `缺 ${k}`)
   })
-  run('39 个配置名/说明/9 个单位三语言齐全', () => {
+  run('41 个配置名/说明/9 个单位三语言齐全', () => {
     const c = CFG()
     const langs = ['zh-cn', 'zh-tw', 'en-us']
     const ds = langs.map(l => JSON.parse(read(`src/lang/${l}.json`)))

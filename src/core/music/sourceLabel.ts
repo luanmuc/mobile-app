@@ -14,6 +14,17 @@ export type PlatformNameKey =
   | 'source_real_tx'
   | 'source_real_wy'
 
+export type PlatformSourceNameKey =
+  | PlatformNameKey
+  | 'source_alias_all'
+  | 'source_alias_au'
+  | 'source_alias_bd'
+  | 'source_alias_kg'
+  | 'source_alias_kw'
+  | 'source_alias_mg'
+  | 'source_alias_tx'
+  | 'source_alias_wy'
+
 const PLATFORM_NAME_KEYS: Record<string, PlatformNameKey> = {
   all: 'source_real_all',
   au: 'source_real_au',
@@ -23,6 +34,17 @@ const PLATFORM_NAME_KEYS: Record<string, PlatformNameKey> = {
   mg: 'source_real_mg',
   tx: 'source_real_tx',
   wy: 'source_real_wy',
+}
+
+/** 已知平台 → i18n key（real/alias 由设置决定）；未知平台返回空串，由调用方回退平台 id */
+export const getSourceNameKey = (
+  source: string | null | undefined,
+  sourceNameType: string = 'real',
+): PlatformSourceNameKey | '' => {
+  const value = String(source ?? '').trim()
+  if (!value || value === 'local' || !PLATFORM_NAME_KEYS[value]) return ''
+  const type = sourceNameType === 'alias' ? ('alias' as const) : ('real' as const)
+  return `source_${type}_${value}` as PlatformSourceNameKey
 }
 
 /** 已知平台 → i18n key；未知平台返回空串，由调用方回退平台 id */

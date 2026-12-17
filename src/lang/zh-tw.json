@@ -349,6 +349,7 @@
   "quality_high_quality": "HQ",
   "quality_lossless": "SQ",
   "quality_lossless_24bit": "24bit",
+  "quality_low_bitrate": "低碼率",
   "quality_tag": "音質",
   "search__welcome": "搜我所想~~😉",
   "search_history_search": "歷史搜尋",
@@ -1047,5 +1048,9 @@
   "source_update_panel_never": "上次檢查：從未",
   "source_real_au": "Audius",
   "source_alias_au": "Audius",
-  "source_update_integrity_fail": "音源完整性校驗失敗（size/sha256 與 manifest 不符），已取消更新"
+  "source_update_integrity_fail": "音源完整性校驗失敗（size/sha256 與 manifest 不符），已取消更新",
+  "health_cfg_label_verifyDurMaxRatio": "驗真過長比例上限",
+  "health_cfg_desc_verifyDurMaxRatio": "真實時長超過原曲該比例時判為異常長音訊；1~3。",
+  "health_cfg_label_verifyDurMaxGapSec": "驗真過長差值上限",
+  "health_cfg_desc_verifyDurMaxGapSec": "真實時長與原曲差值超過該秒數時判為異常長音訊；1~1800 秒。"
 }

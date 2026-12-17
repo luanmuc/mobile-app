@@ -34,7 +34,7 @@ export interface HealthStorage {
 
 export interface HealthStateSource {
   breaker: Record<string, unknown>
-  byQuality: Record<string, Record<string, number>>
+  byQuality: Record<string, { [key: string]: number | boolean | undefined, rateLimited?: boolean, rateLimitCount?: number, rateLimitUntil?: number }>
   playDead: { streak: number, deadline: number }
 }
 export interface HealthControlEntry {
@@ -163,6 +163,9 @@ export const sanitizeSourceHealthState = (input: unknown, opts: {
     if (!isPlainObject(item.playDead)) return { ok: false, reason: `${id}.playDead 非法` }
     for (const [quality, q] of Object.entries(item.byQuality)) {
       if (!QUALITIES.includes(quality) || !isPlainObject(q)) return { ok: false, reason: `${id}.byQuality.${quality} 非法` }
+      if (q.rateLimited !== undefined && typeof q.rateLimited !== 'boolean') return { ok: false, reason: `${id}.byQuality.${quality}.rateLimited 非法` }
+      if (q.rateLimitCount !== undefined && (!isFiniteNumber(q.rateLimitCount) || q.rateLimitCount < 0)) return { ok: false, reason: `${id}.byQuality.${quality}.rateLimitCount 非法` }
+      if (q.rateLimitUntil !== undefined && (!isFiniteNumber(q.rateLimitUntil) || q.rateLimitUntil < 0)) return { ok: false, reason: `${id}.byQuality.${quality}.rateLimitUntil 非法` }
     }
   }
   return { ok: true, state: input as HealthState }

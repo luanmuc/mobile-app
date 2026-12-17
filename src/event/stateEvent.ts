@@ -64,6 +64,10 @@ export class StateEvent extends Event {
     this.emit('playQualityChanged', playQuality)
   }
 
+  playLowBitrateChanged(playLowBitrate: PlayerState['playLowBitrate']) {
+    this.emit('playLowBitrateChanged', playLowBitrate)
+  }
+
   playSourceChanged(playSource: PlayerState['playSource']) {
     this.emit('playSourceChanged', playSource)
   }

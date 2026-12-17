@@ -110,7 +110,7 @@ check('E4 失败播放拉同 trace 源事件，且 sourceEvents 先脱敏', asyn
         healthEvents: () => ({
           promise: Promise.resolve({
             events: [
-              { event: 'source_result', sourceId: 'suyinKuwo', ok: false, code: 'NOT_FOUND', url: 'https://cdn.test/x.mp3', songName: '夜曲' },
+              { eventId: 'evt-e4', event: 'source_result', sourceId: 'suyinKuwo', ok: false, code: 'NOT_FOUND', url: 'https://cdn.test/x.mp3', songName: '夜曲' },
             ],
           }),
         }),
@@ -128,6 +128,7 @@ check('E4 失败播放拉同 trace 源事件，且 sourceEvents 先脱敏', asyn
   const text = JSON.stringify(src)
   assert(!text.includes('cdn.test') && !text.includes('夜曲'), 'source_events 落盘前未脱敏')
   assert(text.includes('NOT_FOUND') && text.includes('suyinKuwo'), '白名单字段丢失')
+  assert(text.includes('evt-e4'), 'eventId 在脱敏时被丢弃')
 })
 
 check('E5 成功播放 1/1 全量落盘并带权重 1', async() => {

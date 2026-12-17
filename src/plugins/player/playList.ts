@@ -45,10 +45,16 @@ const getCurrentFullLyric = (targetId: string | null) => {
 const getNotificationQualityTag = () => {
   const q = playerState.playQuality
   if (!q) return undefined
-  if (q === 'flac') return 'FLAC'
-  if (q === 'flac24bit') return 'FLAC24'
-  if (q === 'hires') return 'Hi-Res'
-  return q
+  let label = q
+  if (q === 'flac') label = 'FLAC'
+  else if (q === 'flac24bit') label = 'FLAC24'
+  else if (q === 'hires') label = 'Hi-Res'
+  else if (q === '24bit') label = '24BIT'
+  if (playerState.playLowBitrate) {
+    const suffix = typeof global.i18n?.t === 'function' ? global.i18n.t('quality_low_bitrate') : '低码率'
+    label = `${label} · ${suffix || '低码率'}`
+  }
+  return label
 }
 // 通知栏艺术家行不再显示音乐平台：原先是「歌手 · 平台 · 音源 · 音质」四段，
 // 歌手名一长就把音质挤出去。传空平台名后只保留「歌手 · 音源 · 音质」。

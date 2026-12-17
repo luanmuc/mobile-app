@@ -1,6 +1,6 @@
 import { View, TouchableOpacity } from 'react-native'
 import { navigations } from '@/navigation'
-import { usePlayerMusicInfo, usePlayQuality } from '@/store/player/hook'
+import { usePlayerMusicInfo, usePlayQuality, usePlayLowBitrate } from '@/store/player/hook'
 // import { toast } from '@/utils/tools'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
@@ -11,12 +11,14 @@ import PlayQualityTag from '@/components/PlayQualityTag'
 import { LIST_IDS } from '@/config/constant'
 import { createStyle, formatMusicName } from '@/utils/tools'
 import { getPlayQualityLabel } from '@/core/music/utils'
+import { useI18n } from '@/lang'
 
 
 export default ({ isHome }: { isHome: boolean }) => {
-  // const { t } = useTranslation()
+  const t = useI18n()
   const musicInfo = usePlayerMusicInfo()
   const playQuality = usePlayQuality()
+  const playLowBitrate = usePlayLowBitrate()
   const downloadFileName = useSettingValue('download.fileName')
   const theme = useTheme()
 
@@ -40,7 +42,7 @@ export default ({ isHome }: { isHome: boolean }) => {
       ? formatMusicName(downloadFileName, musicInfo.name, musicInfo.singer)
       : musicInfo.name
     : ''
-  const qualityLabel = getPlayQualityLabel(playQuality)
+  const qualityLabel = getPlayQualityLabel(playQuality, playLowBitrate, t('quality_low_bitrate'))
   // console.log(playMusicInfo)
   return (
     <TouchableOpacity style={styles.container} onLongPress={handleLongPress} onPress={handlePress} activeOpacity={0.7} >

@@ -224,6 +224,11 @@ const run = async(name, fn) => {
     assert.strictEqual(h.utils.getPlayQualityLabel('flac24bit'), 'FLAC24')
     assert.strictEqual(h.utils.getPlayQualityLabel('320k'), '320K')
     assert.strictEqual(h.utils.getPlayQualityLabel('m4a'), 'M4A')
+    assert.strictEqual(h.utils.getPlayQualityLabel('hires'), 'Hi-Res')
+    assert.strictEqual(h.utils.getPlayQualityLabel('24bit'), '24BIT')
+    assert.strictEqual(h.utils.getPlayQualityLabel('128k', true, '低码率'), '128K · 低码率')
+    assert.strictEqual(h.utils.getPlayQualityLabel('128k', true), '128K · 低码率')
+    assert.strictEqual(h.utils.getPlayQualityLabel('128k', false, '低码率'), '128K')
     assert.strictEqual(h.utils.getPlayQualityLabel(''), '')
   })
 

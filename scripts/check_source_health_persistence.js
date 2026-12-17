@@ -62,6 +62,20 @@ check('A7 拒绝 URL/未知源/未知音质/超限', async() => {
   const big = mkState(); big.sources.suyinKuwo.breaker.note = 'x'.repeat(300000)
   assert(!mod.sanitizeSourceHealthState(big, { now: NOW }).ok, '超限应拒绝')
 })
+check('A7c 档位限流三字段可往返且非法值拒绝', async() => {
+  const s = mkState()
+  s.sources.suyinKuwo.byQuality['128k'].rateLimited = true
+  s.sources.suyinKuwo.byQuality['128k'].rateLimitUntil = NOW + 30000
+  s.sources.suyinKuwo.byQuality['128k'].rateLimitCount = 3
+  const r = mod.sanitizeSourceHealthState(s, { sourceId: 'suyinKuwo', now: NOW })
+  assert(r.ok, r.reason)
+  const q = r.state.sources.suyinKuwo.byQuality['128k']
+  assert(q.rateLimited === true && q.rateLimitUntil === NOW + 30000 && q.rateLimitCount === 3, '限流字段丢失')
+  for (const bad of [{ rateLimited: 'yes' }, { rateLimitUntil: -1 }, { rateLimitCount: Infinity }]) {
+    const x = mkState(); Object.assign(x.sources.suyinKuwo.byQuality['128k'], bad)
+    assert(!mod.sanitizeSourceHealthState(x, { sourceId: 'suyinKuwo', now: NOW }).ok, `非法字段应拒绝：${JSON.stringify(bad)}`)
+  }
+})
 check('A8 TTL/版本不匹配拒绝并删除', async() => {
   const st = fakeStorage()
   const old = mkState(); old.savedAt = NOW - 8 * 24 * 3600 * 1000

@@ -17,7 +17,7 @@ const check = (name, cond, detail = '') => {
   if (cond) { pass++; console.log(`  ✓ ${name}`) } else { fail++; console.error(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-check('C1 配置 30 数字 / 9 布尔 / 39 总键', (() => {
+check('C1 配置 32 数字 / 9 布尔 / 41 总键', (() => {
   // A12-006：原实现只做「数组形状正则 + 两个键名各出现 ≥2 次」——把数组删到只剩 2 个键仍然绿，
   // 标题里的 30/9/39 从来没被真正校验（名实不符的假绿）。这里改为按字面量真实计数再 strictEqual。
   const s = read('src/core/sourceConfig.ts')
@@ -30,8 +30,8 @@ check('C1 配置 30 数字 / 9 布尔 / 39 总键', (() => {
   }
   const numeric = countKeys('NUMERIC_CONFIG_KEYS')
   const bool = countKeys('BOOL_CONFIG_KEYS')
-  return numeric === 30 && bool === 9 && numeric + bool === 39
-})(), 'sourceConfig.ts（NUMERIC 30 / BOOL 9 / 合计 39）')
+  return numeric === 32 && bool === 9 && numeric + bool === 41
+})(), 'sourceConfig.ts（NUMERIC 32 / BOOL 9 / 合计 41）')
 
 check('C2 诊断包优先读 active_source_version', (() => {
   const h = read('src/screens/Home/Views/Setting/settings/Health.tsx')

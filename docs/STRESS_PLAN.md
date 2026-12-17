@@ -3,6 +3,7 @@
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
 > **R90 底座变更（2026-11-28，已发布 v1.9.3-b1）**：上游 v1.9.3 已合入，App 代码基线由 `v1.9.2-b212` 推进到 `v1.9.3` 底座（已发布 `v1.9.3-b1`，CI `46126896696` success · 5m1s）。压测面新增：歌词时间标签 1 位毫秒（`.1` / `.12`）解析、wy 歌单 eapi 加载与带 token/不带 token 两种 cookie 路径、kg 搜索结果子项去重、歌词 `globalOffset` 偏移生效（原 `offset` 参数）、音频卸载开/关两态启动与播放（RNTP `3d5bae3`）。
+> **R94 变更（2026-12-17，本地提交未推送）**：衔接音源 v9.8.0 联动：S8 事件脱敏补 `eventId` 保留断言（条数不变）；S11 配置 41 键（32 数字 + 9 布尔）；S13 源健康持久化补限流三字段往返/非法拒绝（17→18）；S18 源标签契约补 preload 交付事实/UI 本地化/getSourceNameKey（9→13）；三语 1049→1054。
 > **R91 变更（2026-11-30，已发布 v1.9.4-b1）**：仅底座版本跟随，压测面不变。新增必测项：**「设置里打开音频卸载 → 杀进程重启 → 仍为开启」**，实证上游 #1225（每次启动被置关）不在本仓复现；再补一轮「关闭 → 重启 → 仍关闭」。
 >
 > **基线（唯一真值，2026-11-24）**：App **v1.9.2-b212**（R89 `edb97fbd` 已推送；b211 为 R88 `8a84dc43` 发布点；CI `45332568649` success · 4m6s）；源仓 **v9.3.3**（`ae13b6d`，已推送，产物 **400561 bytes / 7725 行**，错误码 **19** 个）；RNTP **`669d2ab`**（v2 分支；焦点 **67** 条 + 代次簿记 **24** 条，R85 已复跑）；telemetry `main`（HEAD `d4b9864`，代码基线 `5cdfe31`，其余为每日数据提交；公开仓，`ingest` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）。
@@ -30,12 +31,12 @@
 | S8 | 事件链路 | `check_health_event_pipeline.js` | 10 | eventId 去重、traceId、脱敏 | 10/0 |
 | S9 | 持久化 v2 | `check_health_persistence_v2.js` | 9 | v1 拒绝、容量/版本边界 | 9/0 |
 | S10 | 异常聚合 | `check_health_anomaly_v2.js` | 8 | 异常分级、错误码分组 | 8/0 |
-| S11 | 配置契约 | `check_source_config_contract.js` | 29 | 39 键、数字/布尔边界 | 29/0 |
+| S11 | 配置契约 | `check_source_config_contract.js` | 29 | 41 键、数字/布尔边界 | 29/0 |
 | S12 | 音源契约 | `check_source_contract.js` | 15 | **14 action + au 默认下线**、v2 envelope、fallbackOwner | 15/0 |
-| S13 | 源健康持久化 | `check_source_health_persistence.js` | 17 | v2 导出/恢复、拒绝敏感字段 | 17/0 |
+| S13 | 源健康持久化 | `check_source_health_persistence.js` | 18 | v2 导出/恢复、拒绝敏感字段、限流三字段 | 18/0 |
 | S16 | 请求档矩阵 | `check_quality_request_runtime.js` | 12 | 自定义源/内置源双裁剪、片段缓存回读 | 12/0 |
 | S17 | 播放预算失败段 | `check_playback_budget.js` | 21 | 24s 预算、attempts 落盘、失败段不丢档 | 21/0 |
-| S18 | 片段/下载/播放服务 | `check_source_platform_label`、`check_player_service_runtime`、`check_download_persistence`、`check_download_restore_runtime` | 9+10+3+3 | 试听标签、片段不回报成功、恢复不丢任务 | 各 0 失败 |
+| S18 | 片段/下载/播放服务 | `check_source_platform_label`、`check_player_service_runtime`、`check_download_persistence`、`check_download_restore_runtime` | 13+10+3+3 | 试听标签、片段不回报成功、恢复不丢任务 | 各 0 失败 |
 | S19 | 跨仓健康态往返 | `check_cross_repo_health_roundtrip.js` | 4 | 旧版本快照按数值比较接受、白名单不放宽结构 | 4/0（需双仓） |
 | S20 | 口径门禁（含计划唯一/SDK/超时清理） | `check_truth_gates.js` | 14 | 版本/脚本数/依赖 sha/**G21**/**G22**/**G23**/**G27** | 14 断言（**12 个 G 编号**，编号不连续）全一致 |
 | S21 | 真机摘要上报 | `check_health_digest.js` | 12 | 5000 事件/24h 窗口、probe 不计播放、失败明细 200 截断、20h 节流、队列 7 条 7 天、Issue 围栏格式、无硬编码凭据、三语键、**单飞锁**、**报告体字段白名单（D1~D3）** | 12/0 |
@@ -48,7 +49,7 @@
 | S29 | **离线授权压力/边界（R92）** | `check_license_stress.js`（执行体 `scripts/license/stress-worker.mjs`） | 18 | LS1 2000 次验签 / LS2 2000 次单字符篡改必拒 / LS3 200 并发一致 / LS4 2000 条吊销清单×1000 次查询 / LS5 1MB 垃圾 / LS6 10 万字符备注 / LS7 500 组随机 fuzz / LS8 seq 边界含 NaN 回滚 / LS9 1 万设备码派生 / LS10 20 轮 100KB 往返 / LS11 原型污染 / LS12 10MB 输入 / LS13 中文 emoji / LS14 两段码拼接 / LS15 过期矩阵 / LS16 seq=2³¹+他人签名 / LS17·LS18 静态守 O(n²) 回退 | 18/0（首跑 17/1，LS2 因字母表 +64 绕回原字符假篡改，修测试取位后复跑全绿） |
 | ~~S23~~ | **在线更新链路压力（已下线）** | 三脚本已随「V9.3 在线更新体系整体下线」删除：`check_source_signing.js` / `check_source_update_fetch.js` / `check_source_update_apply.js` 均不存在 | — | 验签（未知 keyId/假签名/篡改）、传输链（404/size/sha256/开关关闭）、落地（就地覆盖/零写入/回滚四态）全部不再适用；「更新音源」回归单文件拉取 + 多镜像兜底 | 不再执行（保留行以免口径断档） |
 
-**合计：S1~S22 + S24 + S26~S29 有效项 **421 条**（含 S22 的 41 条；纯压测口径 **407 条**，S20 为口径门禁不重复计入压测，S22 在 telemetry 仓；S23 已下线、S25 为走查项，均不计入合计）。**
+**合计：S1~S22 + S24 + S26~S29 有效项 **426 条**（含 S22 的 41 条；纯压测口径 **412 条**，S20 为口径门禁不重复计入压测，S22 在 telemetry 仓；S23 已下线、S25 为走查项，均不计入合计）。**
 
 ## 1b. 待补套件（历史归档：承接原 `STRESS_PLAN_v1.9.2-b118.md`，2026-11-15 删除前承接）
 
@@ -58,7 +59,7 @@
 |---|---|---|---:|---|---|
 | E14 | 状态全枚举穷举 `check_health_state_enum.js` | L2 映射 | 22 | **已落地 22/0（R75，见 S26）** | 4 主状态 × reason × 手动/自动 × 播放态全组合（对应 G-A02） |
 | E15 | 错误码 **19** 全映射 `check_error_code_map.js` | L6 契约 | 10 | **已落地 10/0（R75，见 S27）**；并补 `player_error_unsupported` 三语文案 | **19** 个 `ERROR_CODES`（含 R71d 新增 `UNSUPPORTED_ACTION`）全部有中文文案（与 G-A01 同源） |
-| E16 | 三语 × 状态 × tone 渲染矩阵 `check_i18n_matrix.js` | L2 映射 | 12 | 待建 | 1049 键 × 三语 × tone 组合渲染 |
+| E16 | 三语 × 状态 × tone 渲染矩阵 `check_i18n_matrix.js` | L2 映射 | 12 | 待建 | 1054 键 × 三语 × tone 组合渲染 |
 | E18 | 播放所有权运行时 `check_playback_ownership_runtime.js` | L7 运行时 | 21 | **已落地 21/0**（原「未纳入矩阵」已收回） | `fallbackOwner` 所有权交接 |
 | E19 | 下载器队列压力 `check_download_queue.js` | L7 运行时 | 12 | 待建 | 并发队列、暂停/恢复、失败重排（对应 G-A03） |
 | E20 | 类型与语法全量 | L8 长稳 | 5 | **已被 `preflight` 覆盖**（`tsc --noEmit` + `eslint . --ext .js,.jsx,.ts,.tsx` + `check_ts_syntax`），不再单列 | 三道全绿即达；S24 额外要求 eslint 全仓而非只 `src` |
@@ -109,13 +110,13 @@ node scripts/docs-audit.js --dry-run
 | 定制功能 | 压测脚本 | 条数 | 压测边界 |
 |---|---|---:|---|
 | 音源健康·诊断 | `check_health_diagnostics_stress` + `check_health_diagnostics_deep` + `check_health_diagnostics_view` | **14+51+25=90** | 1 万事件/5MB 截尾/200 错误码/10 万聚合/1 万构建 |
-| 音源健康·状态/UI/事件/持久化 | `check_health_status_refactor` + `check_health_state_v2` + `check_health_ui_mapping` + `check_health_event_pipeline` + `check_health_persistence_v2` + `check_health_anomaly_v2` + `check_source_health_persistence` | **19+7+12+10+9+8+17=92** | 状态机/去重/v1 拒绝/容量版本边界/业务否定分流 |
+| 音源健康·状态/UI/事件/持久化 | `check_health_status_refactor` + `check_health_state_v2` + `check_health_ui_mapping` + `check_health_event_pipeline` + `check_health_persistence_v2` + `check_health_anomaly_v2` + `check_source_health_persistence` | **19+7+12+10+9+8+18=93** | 状态机/去重/v1 拒绝/容量版本边界/业务否定分流 |
 | 音源管理 | `check_source_config_contract` + `check_source_contract` | **29+15=44** | 39 键/数字布尔边界/14 action + au 默认下线/envelope |
 | 下载管理器 | `check_download_persistence` + `check_download_restore_runtime` | 3+3 | 恢复不丢任务/路径/覆盖 |
 | 播放器核心 | `check_player_service_runtime` + `check_media_body` | 10+… | 服务运行时/媒体信封 |
 | 播放失败与预算 | `check_playback_budget` | 21 | 24s 预算/attempts 落盘/失败段不丢档 |
 | 音质请求档 | `check_quality_request_runtime` | 12 | 自定义/内置双裁剪/片段缓存回读 |
-| 音源标签 | `check_source_platform_label` | 9 | 实际平台优先/试听标签 |
+| 音源标签 | `check_source_platform_label` | 13 | 实际平台优先/试听标签 |
 
 ---
 
@@ -162,7 +163,7 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1049 键 / 549 文件 / 18 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1054 键 / 549 文件 / 18 篇 |
 
 > 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
 

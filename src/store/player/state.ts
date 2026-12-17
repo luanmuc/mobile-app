@@ -24,7 +24,9 @@ export interface InitState {
    * 当前播放歌曲的实际音质（'' 表示未知/本地/下载）
    */
   playQuality: string
-  playSource: { id: string, name: string, platform?: string, fragment?: boolean } | null
+  /** v9.8：低码率交付（实际码率明显低于标称档位，用于音质标签警示） */
+  playLowBitrate: boolean
+  playSource: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' } | null
 
   playedList: LX.Player.PlayMusicInfo[]
   tempPlayList: LX.Player.PlayMusicInfo[]
@@ -73,6 +75,7 @@ const state: InitState = {
   playRate: 1,
   statusText: '',
   playQuality: '',
+  playLowBitrate: false,
   playSource: null,
   loadErrorPicUrl: '',
 

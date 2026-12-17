@@ -7,6 +7,9 @@ import { scaleSizeW } from '@/utils/pixelRatio'
 import { NAV_SHEAR_NATIVE_IDS } from '@/config/constant'
 import { useTheme } from '@/store/theme/hook'
 import Image from '@/components/common/Image'
+import { useI18n } from '@/lang'
+import { useSettingValue } from '@/store/setting/hook'
+import { getSourceNameKey } from '@/core/music/sourceLabel'
 
 const gap = scaleSizeW(15)
 export default memo(({ item, index, width, showSource, onPress }: {
@@ -17,7 +20,11 @@ export default memo(({ item, index, width, showSource, onPress }: {
   onPress: (item: ListInfoItem, index: number) => void
 }) => {
   const theme = useTheme()
+  const t = useI18n()
+  const sourceNameType = useSettingValue('common.sourceNameType')
   const itemWidth = width - gap
+  const sourceKey = item.source ? getSourceNameKey(item.source, sourceNameType) : ''
+  const sourceBadgeLabel = sourceKey ? t(sourceKey) : item.source
   const handlePress = () => {
     onPress(item, index)
   }
@@ -28,7 +35,7 @@ export default memo(({ item, index, width, showSource, onPress }: {
             <View style={{ ...styles.listItemImg, backgroundColor: theme['c-content-background'] }}>
               <TouchableOpacity activeOpacity={0.5} onPress={handlePress}>
                 <Image url={item.img} nativeID={`${NAV_SHEAR_NATIVE_IDS.songlistDetail_pic}_from_${item.id}`} style={{ width: itemWidth, height: itemWidth, borderRadius: 4 }} />
-                { showSource ? <Text style={styles.sourceLabel} size={9} color="#fff" >{item.source}</Text> : null }
+                { showSource ? <Text style={styles.sourceLabel} size={9} color="#fff" >{sourceBadgeLabel}</Text> : null }
               </TouchableOpacity>
             </View>
             <TouchableOpacity activeOpacity={0.5} onPress={handlePress}>
