@@ -1,3 +1,20 @@
+## [R97 播放器仓与音频焦点审计 9 项全修：长打断续播、duck 音量恢复、用户音量独立桥、焦点开关即时生效] `src/plugins/player/*`、`src/core/init/player/player.ts`、`SettingVolume.tsx`、`src/core/player/volumeFade.ts`、三语、门禁与文档 - 2026-12-18
+
+本地提交（未推送）；底座仍为 1.9.4，下一次构建预计 **v1.9.4-b10**。对应审计报告 `work/2026-12-18-player-focus-audit/AUDIT_REPORT.md` 的 P1-1~P1-3、P2-4~P2-8、P3-9（配套 RNTP fork 同批提交）。
+
+- **长打断续播（P1-1）**：RNTP `scheduleRecheck` 在通话中不放弃焦点、只续排复核；非通话复核失败仍派发 `RECHECK_DENIED` 并无限续排，不再在 2 次后永久丢焦点栈位置。
+- **stop/切歌（P1-2）**：`switchPlayback` 先撤销挂起续播并复位焦点；`onStop`/`destroy` 同步清理焦点与待办定时任务，避免音量卡在压低值。
+- **压低状态恢复（P1-3）**：`AudioFocusPolicy.USER_PLAY` 若处于 ducked 立即产出恢复 `volumeBeforeDuck` 的动作并清标记；暂停再播不再卡 25%。
+- **用户音量独立桥（P2-4）**：App 侧 `utils.setUserVolume` 先取消渐变再走新原生桥，设置页滑块切到它；`setVolume` 保持纯程序路径，不再冒充用户改音量；duck 期间程序音量按 `base * DUCK_RATIO` 应用并更新恢复基准。新增 `PlayerFocusOptions` / `updateFocusOptions` 桥接类型与存在性守卫（旧 lock 回退）。
+- **用户播放事件（P2-5）**：RNTP `play()` 改走 `playByUser()`（先派发 `USER_PLAY` 再播放），拔耳机/打断后的用户手动播放可清理 `userPaused` 等标记。
+- **缓冲态续播（P2-6）**：`scheduleResume` 接受 `STATE_PAUSED || STATE_CONNECTING`。
+- **蓝牙路由与 noisy 安全（P2-7）**：`noisyReceiver` 不再无条件发 `BUTTON_PAUSE`；焦点开启时走 `NOISY_DISCONNECTED`，关闭时直接原生暂停；API 33+ 用 `getAudioDevicesForAttributes` 判活跃输出设备，旧 API 回退输出枚举。
+- **焦点开关运行时生效（P2-8）**：RNTP `updateFocusOptions` 补齐关闭/开启时的焦点清理、补请求、撤销挂起续播与 `restoreDuck`；App `core/init/player/player.ts` 监听三个焦点设置并调用 `updateFocusOptions`，三语提示改为“修改后立即生效”/“Takes effect immediately”。
+- **门禁（P3-9）**：RNTP `docs-audit.js` 重写锁定 sha 跨仓校验（对齐 App package.json 与 HEAD），红项改为退出 1；符号门禁扩到 21 个。
+- **App 门禁**：`check_volume_fade` 41/0（VF12 改验用户桥先 `cancelVolumeFade` 再 `setUserVolume`，并补程序音量不取消渐变的断言）；`check_player_utils_runtime` 9/0（N2-PU8/PU9 覆盖三条桥分流与未初始化守卫）。
+- **验证**：RNTP 策略 `check_audio_focus_policy` 85/0、`check_pending_slots` 24/0、`check_resume_cancel_callsites` 9/9、`check_truth_gates` 4/0、Java 语法 19 文件/0 错、`FocusFixProbe` 7 项 PASS、`fix_wiring_probe.py` ALL PASS；App `tsc --noEmit` 0、`eslint` 0、`check_volume_fade` 41/0、`check_player_utils_runtime` 9/0、`check_player_service_runtime` 10/0、`check_player_core_runtime` 15/0、`check_assertion_ledger --quick` 49 一致 / 0 漂移、`preflight` **55/0 · 61.6s**。
+- **未验证**：真机上的长通话/闹钟后自动续播、滑块与程序淡入并存、设置页三个焦点开关热更新，留待下一次构建 v1.9.4-b10 确认。
+
 ## [R96 定制功能审计 12 项全修：授权并发/过期/吊销、在线更新不切源、下载取消竞态、播放诊断与列表刷新] `src/core/license/index.ts`、`src/core/downloadManager.ts`、`src/core/player/timeoutExit.ts`、`src/core/music/playbackGuard.ts`、`src/core/music/utils.ts`、`src/plugins/player/service.ts`、`Source.tsx`、`Health.tsx`、`PlayListModal.tsx`、门禁、文档 - 2026-12-18
 
 本地提交（未推送）；底座仍为 1.9.4，下一次构建预计 **v1.9.4-b9**。对应审计报告 `work/2026-12-18-app-custom-audit/AUDIT_REPORT.md` 的 12 项（P1 2 / P2 7 / P3 3）。

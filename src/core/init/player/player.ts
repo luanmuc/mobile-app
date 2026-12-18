@@ -2,7 +2,7 @@ import { addPlayedList, clearPlayedList } from '@/core/player/playedList'
 import { pause, playNext } from '@/core/player/player'
 import { setStatusText, setIsPlay } from '@/core/player/playStatus'
 // import { resetPlayerMusicInfo } from '@/core/player/playInfo'
-import { isInitialized, setStop } from '@/plugins/player'
+import { isInitialized, setStop, updateFocusOptions } from '@/plugins/player'
 import { delayUpdateMusicInfo } from '@/plugins/player/playList'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
@@ -58,6 +58,21 @@ export default async(setting: LX.AppSetting) => {
       if (newValue == 'random' && playMusicInfo.musicInfo && !playMusicInfo.isTempPlay) addPlayedList({ ...(playMusicInfo as LX.Player.PlayMusicInfo) })
       // 模式变了就同步通知栏图标：播放页（横屏/竖屏）、设置页、通知栏点击，最终都走 updateSetting 这条路径
       syncNotificationRepeatMode(newValue)
+    }
+    if (
+      keys.includes('player.isHandleAudioFocus') ||
+      keys.includes('player.autoResumeAfterInterrupt') ||
+      keys.includes('player.duckOnTransientDuck')
+    ) {
+      // 焦点三开关改为运行时下发（P2-8）：播放器已初始化时立即生效；未初始化时保持设置值，下次初始化读取
+      const handleAudioFocus = settings['player.isHandleAudioFocus'] ?? settingState.setting['player.isHandleAudioFocus']
+      const autoResumeAfterInterrupt = settings['player.autoResumeAfterInterrupt'] ?? settingState.setting['player.autoResumeAfterInterrupt']
+      const duckOnTransientDuck = settings['player.duckOnTransientDuck'] ?? settingState.setting['player.duckOnTransientDuck']
+      void updateFocusOptions({
+        handleAudioFocus,
+        autoResumeAfterInterrupt,
+        duckOnTransientDuck,
+      })
     }
   }
 

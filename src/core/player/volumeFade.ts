@@ -10,9 +10,10 @@ import { buildFadeSteps, FADE_STEP_MS } from './volumeFadeCurve'
 // "要么被覆盖，要么必须折进每一次写入"。我们没有第二条音频管线，所以只能用
 // "单一写入者 + 用户操作优先作废"来等效规避。
 //
-// 为什么渐变不调用 utils.setVolume：
-// utils.setVolume 里会 cancelVolumeFade()（用户改音量优先），渐变若走它就会取消自己。
-// 因此依赖方向固定为 utils.setVolume → volumeFade.cancel，本文件不再反向依赖 utils，
+// 为什么渐变不调用 utils.setVolume / utils.setUserVolume：
+// utils.setUserVolume 里会 cancelVolumeFade()（用户改音量优先），渐变若走它就会取消自己；
+// utils.setVolume 是程序路径不取消渐变，但渐变直接写 TrackPlayer.setVolume 更明确。
+// 因此依赖方向固定为 utils.setUserVolume → volumeFade.cancel，本文件不再反向依赖 utils，
 // 只自己判一次 isReady()（避免循环依赖，也避免初始化窗口内被误写）。
 // ─────────────────────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 import TrackPlayer from 'react-native-track-player'
-import { updateOptions, setVolume, setPlaybackRate, setPlaybackPitch, migratePlayerCache } from './utils'
+import { updateOptions, setVolume, setUserVolume, updateFocusOptions, setPlaybackRate, setPlaybackPitch, migratePlayerCache } from './utils'
 import { logger } from '@/utils/logger'
 
 // const listenEvent = () => {
@@ -67,6 +67,8 @@ export {
   initial,
   isInitialized,
   setVolume,
+  setUserVolume,
+  updateFocusOptions,
   setPlaybackRate,
   setPlaybackPitch,
   updateOptions,

@@ -49,7 +49,12 @@ check('切歌失败也跑淡入（try/finally 在 withTrackChangeFade 内）',
   /try\s*{[\s\S]{0,160}finally\s*{[\s\S]{0,160}fadeVolumeTo\(0, targetVolume, fadeMs\)/.test(trackFadeBody))
 check('起播失败也跑淡入（try/finally 在 withResumeFade 内）',
   /try\s*{[\s\S]{0,160}finally\s*{[\s\S]{0,160}fadeVolumeTo\(0, targetVolume, fadeMs\)/.test(resumeFadeBody))
-check('用户改音量先掐渐变', /cancelVolumeFade\(\)[\s\S]{0,80}TrackPlayer\.setVolume\(num\)/.test(utils))
+const userVolBody = utils.slice(utils.indexOf('export const setUserVolume'), utils.indexOf('export interface PlayerFocusOptions'))
+check('用户改音量先掐渐变再走独立用户音量桥',
+  /cancelVolumeFade\(\)[\s\S]{0,220}player\.setUserVolume\(num\)/.test(userVolBody))
+const progVolBody = utils.slice(utils.indexOf('export const setVolume'), utils.indexOf('export const setUserVolume'))
+check('程序音量 setVolume 不再冒充用户改音量（不掐渐变、走程序桥）',
+  !/cancelVolumeFade\(\)/.test(progVolBody) && /TrackPlayer\.setVolume\(num\)/.test(progVolBody))
 check('playNext 走切歌渐变', /withTrackChangeFade\(getFadeMs\(\), getFadeTargetVolume\(\), async\s*\(\s*\)\s*=>\s*(await\s+)?playNextImpl/.test(player))
 check('playPrev 走切歌渐变', /withTrackChangeFade\(getFadeMs\(\), getFadeTargetVolume\(\), async\s*\(\s*\)\s*=>\s*(await\s+)?playPrevImpl/.test(player))
 check('恢复播放走淡入', /withResumeFade\(getFadeMs\(\), getFadeTargetVolume\(\), setPlay\)/.test(player))

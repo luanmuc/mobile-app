@@ -3,6 +3,7 @@
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
 > **R90 底座变更（2026-11-28，已发布 v1.9.3-b1）**：上游 v1.9.3 已合入，App 代码基线由 `v1.9.2-b212` 推进到 `v1.9.3` 底座（已发布 `v1.9.3-b1`，CI `46126896696` success · 5m1s）。压测面新增：歌词时间标签 1 位毫秒（`.1` / `.12`）解析、wy 歌单 eapi 加载与带 token/不带 token 两种 cookie 路径、kg 搜索结果子项去重、歌词 `globalOffset` 偏移生效（原 `offset` 参数）、音频卸载开/关两态启动与播放（RNTP `3d5bae3`）。
+> **R97 变更（2026-12-18，本地提交未推送）**：播放器仓 + 音频焦点 9 项修复配套压测/回归：RNTP 策略门禁 67→**85 条**（新增 USER_PLAY duck 恢复、duck 期间基准更新、restoreDuck、无限复核等），`check_pending_slots` 24 条、`check_resume_cancel_callsites` 9 条；App `check_volume_fade` 40→**41**（用户音量桥 vs 程序音量分流），`check_player_utils_runtime` 7→**9**（三条桥分流 + 未初始化守卫）。
 > **R95 变更（2026-12-18，随本次推送构建）**：衔接音源 v9.9.0：`check_source_platform_label` 三语补 4 个新源标签（`nianxinMcp`/`miguOfficial`/`qishuiFallback`/`kuwoStream`），三语 1054→**1058**；`check_source_contract` / `check_source_platform_label` / `check_source_health_persistence` / `check_cross_repo_linkage` 全量复跑；源侧 19 登记/17 上链/2 观察与 FLAC 24bit 判档不改变 App 平台枚举（qs 为源侧五平台兜底）。
 > **R94 变更（2026-12-17，本地提交未推送）**：衔接音源 v9.8.0 联动：S8 事件脱敏补 `eventId` 保留断言（条数不变）；S11 配置 41 键（32 数字 + 9 布尔）；S13 源健康持久化补限流三字段往返/非法拒绝（17→18）；S18 源标签契约补 preload 交付事实/UI 本地化/getSourceNameKey（9→13）；三语 1049→1054。
 > **R91 变更（2026-11-30，已发布 v1.9.4-b1）**：仅底座版本跟随，压测面不变。新增必测项：**「设置里打开音频卸载 → 杀进程重启 → 仍为开启」**，实证上游 #1225（每次启动被置关）不在本仓复现；再补一轮「关闭 → 重启 → 仍关闭」。
@@ -48,9 +49,10 @@
 | S27 | **错误码文案全覆盖（E15 / R75）** | `check_error_code_map.js`（跨仓） | 10 | 源仓 19 码 ↔ App `FAIL_CODE_I18N_KEY` ↔ 三语；`UNSUPPORTED_ACTION` 必须有独立文案；历史别名同键；unknown 兜底 | 10/0 |
 | S28 | **持久化往返压力（E22 / R75）** | `check_persistence_roundtrip.js` | 8 | 1/5/20 轮 save→restore 等价、指纹缓存不重复写、controls 不混入健康 key、v1/v3 拒收、TTL 6天/8天、超容量 | 8/0 |
 | S29 | **离线授权压力/边界（R92）** | `check_license_stress.js`（执行体 `scripts/license/stress-worker.mjs`） | 18 | LS1 2000 次验签 / LS2 2000 次单字符篡改必拒 / LS3 200 并发一致 / LS4 2000 条吊销清单×1000 次查询 / LS5 1MB 垃圾 / LS6 10 万字符备注 / LS7 500 组随机 fuzz / LS8 seq 边界含 NaN 回滚 / LS9 1 万设备码派生 / LS10 20 轮 100KB 往返 / LS11 原型污染 / LS12 10MB 输入 / LS13 中文 emoji / LS14 两段码拼接 / LS15 过期矩阵 / LS16 seq=2³¹+他人签名 / LS17·LS18 静态守 O(n²) 回退 | 18/0（首跑 17/1，LS2 因字母表 +64 绕回原字符假篡改，修测试取位后复跑全绿） |
+| S30 | **音频焦点策略与音量桥（R97）** | RNTP `check_audio_focus_policy.js` + App `check_volume_fade` / `check_player_utils_runtime` | 85+41+9 | 长打断无限复核、stop/切歌复位、USER_PLAY 恢复 duck、duck 基准更新与 restoreDuck、噪声事件安全、缓冲态续播、焦点开关清理、用户/程序音量分流 | 85/0 + 41/0 + 9/0；探针 FocusFixProbe 7/7、fix_wiring_probe ALL PASS |
 | ~~S23~~ | **在线更新链路压力（已下线）** | 三脚本已随「V9.3 在线更新体系整体下线」删除：`check_source_signing.js` / `check_source_update_fetch.js` / `check_source_update_apply.js` 均不存在 | — | 验签（未知 keyId/假签名/篡改）、传输链（404/size/sha256/开关关闭）、落地（就地覆盖/零写入/回滚四态）全部不再适用；「更新音源」回归单文件拉取 + 多镜像兜底 | 不再执行（保留行以免口径断档） |
 
-**合计：S1~S22 + S24 + S26~S29 有效项 **426 条**（含 S22 的 41 条；纯压测口径 **412 条**，S20 为口径门禁不重复计入压测，S22 在 telemetry 仓；S23 已下线、S25 为走查项，均不计入合计）。**
+**合计：S1~S22 + S24 + S26~S30 有效项 **511 条**（含 S22 的 41 条与 S30 的 85 条；S23 已下线、S25 为走查项，均不计入合计）。**
 
 ## 1b. 待补套件（历史归档：承接原 `STRESS_PLAN_v1.9.2-b118.md`，2026-11-15 删除前承接）
 
@@ -118,6 +120,7 @@ node scripts/docs-audit.js --dry-run
 | 播放失败与预算 | `check_playback_budget` | 21 | 24s 预算/attempts 落盘/失败段不丢档 |
 | 音质请求档 | `check_quality_request_runtime` | 12 | 自定义/内置双裁剪/片段缓存回读 |
 | 音源标签 | `check_source_platform_label` | 13 | 实际平台优先/试听标签 |
+| 音频焦点/音量桥 | RNTP `check_audio_focus_policy` + `check_volume_fade` + `check_player_utils_runtime` | 85+41+9 | 长打断/切歌/暂停恢复 duck、用户/程序音量分流、开关热更新 |
 
 ---
 
@@ -205,6 +208,7 @@ node scripts/docs-audit.js --dry-run
 
 ## 6. 维护记录（只记基线变更，不堆历史）
 
+| 2026-12-18 | **R97 音频焦点修复落成**：新增 S30（RNTP 策略 85 条 + App 两门禁 41/9），RNTP `check_audio_focus_policy` 67→85，App `check_volume_fade` 40→41、`check_player_utils_runtime` 7→9；合计 426→**511** | RNTP 策略 **85/0**、PendingSlots 24/0、Callsites 9/9、FocusFixProbe 7/7；App `check_volume_fade` **41/0**、`check_player_utils_runtime` **9/0**、`preflight` 55/0、ledger **49 一致 / 0 漂移** |
 | 日期 | 变更 | 实跑证据 |
 |---|---|---|
 | 2026-12-12 | **R92 离线授权压测落成**：新增 S29（`check_license_stress.js` + `scripts/license/stress-worker.mjs`，18 条），有效项 403→**421**（纯压测 389→**407**）；`check_license_stress` 接入 `release.yml` checks | `check_license_stress` **18/0**（首跑 17/1，LS2 假篡改根因：字母表 +64 绕回原字符）；`preflight` **55/0 · 76.2s**；`ledger` **52 一致 / 1320 = 1320**；5 组变异逐条变红 |

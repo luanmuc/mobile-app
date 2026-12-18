@@ -179,9 +179,28 @@ export const setPause = async() => { if (!isReady()) return; await TrackPlayer.p
 export const setCurrentTime = async(time: number) => { if (!isReady()) return; await TrackPlayer.seekTo(time) }
 export const setVolume = async(num: number) => {
   if (!isReady()) return
+  // 程序音量：用于初始化恢复设定值、睡眠淡出收尾等（不触发焦点策略的 USER_VOLUME）
+  await TrackPlayer.setVolume(num)
+}
+export const setUserVolume = async(num: number) => {
+  if (!isReady()) return
   // 用户手动改音量优先：先作废任何进行中的渐变，否则渐变会在下一帧把用户的值覆盖回去
   cancelVolumeFade()
-  await TrackPlayer.setVolume(num)
+  const player = TrackPlayer as unknown as { setUserVolume?: (volume: number) => Promise<void> }
+  if (typeof player.setUserVolume == 'function') await player.setUserVolume(num)
+  else await TrackPlayer.setVolume(num) // 兼容旧 RNTP lock：至少不崩
+}
+export interface PlayerFocusOptions {
+  handleAudioFocus?: boolean
+  autoResumeAfterInterrupt?: boolean
+  duckOnTransientDuck?: boolean
+}
+export const updateFocusOptions = async(options: PlayerFocusOptions) => {
+  if (!isReady()) return
+  // 走独立桥，避免为了改焦点开关而调用 TrackPlayer.updateOptions 把通知栏按钮重置为空
+  const player = TrackPlayer as unknown as { updateFocusOptions?: (options: PlayerFocusOptions) => Promise<void> }
+  if (typeof player.updateFocusOptions != 'function') return
+  await player.updateFocusOptions(options)
 }
 export const setPlaybackRate = async(num: number) => { if (!isReady()) return; await TrackPlayer.setRate(num) }
 /**

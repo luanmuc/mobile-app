@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R97（2026-12-18，本地提交未推送）**：播放器仓 + 音频焦点审计 9 项全修（配套 RNTP fork 同批提交）：长打断无限复核、stop/切歌复位焦点、USER_PLAY 恢复 ducked 音量、用户音量独立桥与程序音量分流、duck 期间按比例应用并更新基准、缓冲态续播、noisy 路由判定、焦点开关原生清理 + App 即时接线、RNTP `docs-audit` 跨仓 sha 校验与红项退出 1。App 门禁 `check_volume_fade` 40→41、`check_player_utils_runtime` 7→9；台账合计 1325→**1328**（非计数型 758→**761**）。
 > - **R94（2026-12-17，本地提交未推送）**：与音源 v9.8.0 联动对齐（19 错误码、41 配置键 = 32 数字 + 9 布尔、`eventId` 白名单、`byQuality` 限流三字段、preload 透传 `fragment/lowBitrate/qualityConfidence`）；修复「显示音源」搜索/歌单 raw ID 与 memo 漏比较、「显示音质」低码率/label 一致性；门禁 `check_source_platform_label` 9→13、`check_source_health_persistence` 17→18、三语键 1049→1054。
 > - **R95（2026-12-18，随本次推送构建）**：与音源 v9.9.0 联动对齐：三语新增 4 个新源标签（`health_source_nianxinMcp`/`miguOfficial`/`qishuiFallback`/`kuwoStream`），三语键 1054→**1058**；源侧契约 19/17/2、FLAC 24bit 判档、五平台兜底 qs 不改 App 平台枚举；App 门禁重跑。
 > - **R91（2026-11-30，v1.9.4-b1 发布）**：CI `46339489275` success · 5m8s，versionCode **373**；底座 1.9.3→1.9.4，仅版本跟随、无代码变更；上游 #1225（音频卸载每次启动被置关）在本仓不存在 —— 迁移链为 `compareVer(version,'X')<0` 且启动写回 2.4，上游 2.1 迁移块未采用。门禁沿用 R90 判据。
@@ -212,13 +213,13 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_player_core_runtime` | 15 | 播放队列/清理 |
 | `check_player_service_runtime` | 10 | 服务运行时 |
 | `check_player_hook_runtime` | 7 | hooks 订阅清理 |
-| `check_player_utils_runtime` | 7 | 热点工具 |
+| `check_player_utils_runtime` | 9 | 热点工具（R97 补用户音量/焦点选项桥分流与未初始化守卫） |
 | `check_player_progress_runtime` | 4 | 进度/除零 |
 | `check_media_body` | 6 | 媒体信封 / 能力协商 |
 | `check_builtin_sdk_contract` | 14 | 内置 SDK 契约（kw/kg/tx/wy/mg/au 六平台落库字段矩阵 M1~M6 / au 旧结构 A1~A3+A6 / getLyric A4 / 多镜像取最高 A5 / sha256 工具 A7 / 更新先校验后覆盖 A8） |
 | `check_sync_client_runtime` | 4 | 同步客户端 |
 | `check_pitch` | 30 | 音频 DSP：音高/变速（静态接线 + 数值边界） |
-| `check_volume_fade` | 40 | 音频 DSP：切歌淡入淡出 / 睡眠渐弱（两层） |
+| `check_volume_fade` | 41 | 音频 DSP：切歌淡入淡出 / 睡眠渐弱（两层）；R97 补用户音量桥与程序音量不掐渐变 |
 | `check_equalizer` | 51 | 音频 DSP：均衡器（原生模块契约 + JS 接线 + 档位纯函数） |
 | `check_upstream_divergence` | 工具（非用例集） | 上游基座分档/留痕校验；需 `/tmp/upstream-lx`，缺失时打印克隆指引并跳过 |
 | `check_assertion_ledger` | 工具（非用例集） | 台账声明 vs 实测断言数的逐脚本比对；差异即失败（防「断言被删而门禁仍显示 47/47」） |
@@ -233,7 +234,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_truth_gates` | 14 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
-### 6c. 断言 ID 台账（50 个脚本 / 758 条，ID 多重集）
+### 6c. 断言 ID 台账（50 个脚本 / 761 条，ID 多重集）
 
 > 6b 只比「条数」，抓不到**数量不变但某条断言被换掉**（把 HS3 换成 HS9、把 D5 改名 D5x）。
 > 本节要的是身份：每个脚本输出的 `✓ ID` / `✅ [ID]` 必须与下表**逐个 ID、逐个次数**相同。
@@ -241,7 +242,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 口径是**多重集**：同一个 ID 可以挂多条子断言（`H7×6`、`H6×7`、`I05×11` 表示该 ID 被印了这么多次），
 > 只比「ID 出现过」抓不到少一条子断言，所以连**次数**一起钉住。
 >
-> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（50 个 / 753 条）。尚未覆盖的脚本有断言不印 ID，
+> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（50 个 / 761 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
 > **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 549）、
@@ -285,7 +286,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_flipper_stub` | 4 | F1 F2 F3 F4 |
 | `check_playback_cache_guard` | 8 | G1 G2 G3 G4 G4b G5 G6 G7 |
 | `check_log_redaction` | 4 | G1 G2 G3 G4 |
-| `check_source_platform_label` | 13 | L1×2 L2×2 L3 L4×3 L5 |
+| `check_source_platform_label` | 13 | L1×3 L2×3 L3×2 L4×4 L5 |
 | `check_quality_request_runtime` | 12 | P0-1 P0-10 P0-2 P0-3 P0-4 P0-5 P0-6 P0-7 P0-8 P0-9 P1×2 |
 | `check_playback_budget` | 21 | P1B-A1 P1B-A2×2 P1B-A3 P1B-A4 P1B-A5×3 P1B-A6 P1C-A1 P1C-A1b P1C-A2 P1C-A3 P1D-A1 P1D-A2 P1D-A3 P1D-A4 P1E-A1 P1E-A2 P1E-A3 P1E-A4 |
 | `check_playback_ownership_runtime` | 21 | P1F-A1 P1F-A2 P1F-A3 P1F-A4 P1F-A6 P1U-E1 P1U-E2 P1U-E3 P1U-E4 P1U-L1 P1U-Q1 P1U-Q2 P1U-Q3 P1U-Y1 P1U-Y2 P1U-Y3 P1U-Y4 P1U-Y5 P1U-Y6 P1U-Y7 P1U-Y8 |
@@ -293,13 +294,13 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_player_core_runtime` | 15 | N2×15 |
 | `check_player_service_runtime` | 10 | N2×10 |
 | `check_player_hook_runtime` | 7 | N2×7 |
-| `check_player_utils_runtime` | 7 | N2×7 |
+| `check_player_utils_runtime` | 9 | N2×9 |
 | `check_player_progress_runtime` | 4 | N3-P1 N3-P2 N3-P3 N3-P4 |
 | `check_media_body` | 6 | P2-A1 P2-A2 P2-A3 P2-A4 P2-A5 P2-A6 |
 | `check_builtin_sdk_contract` | 14 | A1 A2 A3 A4 A5 A6 A7 A8 M1 M2 M3 M4 M5 M6 |
 | `check_sync_client_runtime` | 4 | N2×4 |
 | `check_pitch` | 30 | PT01 PT02 PT03 PT04 PT05 PT06 PT07 PT08 PT09 PT10 PT11 PT12 PT13 PT14 PT15 PT16 PT17 PT18 PT19 PT20 PT21 PT22 PT23 PT24 PT25 PT26 PT27 PT28 PT29 PT30 |
-| `check_volume_fade` | 40 | VF01 VF02 VF03 VF04 VF05 VF06 VF07 VF08 VF09 VF10 VF11 VF12 VF13 VF14 VF15 VF16 VF17 VF18 VF19 VF20 VF21 VF22 VF23 VF24 VF25 VF26 VF27 VF28 VF29 VF30 VF31 VF32 VF33 VF34 VF35 VF36 VF37 VF38 VF39 VF40 |
+| `check_volume_fade` | 41 | VF01 VF02 VF03 VF04 VF05 VF06 VF07 VF08 VF09 VF10 VF11 VF12 VF13 VF14 VF15 VF16 VF17 VF18 VF19 VF20 VF21 VF22 VF23 VF24 VF25 VF26 VF27 VF28 VF29 VF30 VF31 VF32 VF33 VF34 VF35 VF36 VF37 VF38 VF39 VF40 VF41 |
 | `check_equalizer` | 51 | EQ01 EQ02 EQ03 EQ04 EQ05 EQ06 EQ07 EQ08 EQ09 EQ10 EQ11 EQ12 EQ13 EQ14 EQ15 EQ16 EQ17 EQ18 EQ19 EQ20 EQ21 EQ22 EQ23 EQ24 EQ25 EQ26 EQ27 EQ28 EQ29 EQ30 EQ31 EQ32 EQ33 EQ34 EQ35 EQ36 EQ37 EQ38 EQ39 EQ40 EQ41 EQ42 EQ43 EQ44 EQ45 EQ46 EQ47 EQ48 EQ49 EQ50 EQ51 |
 | `check_download_persistence` | 3 | D1 D2 D3 |
 | `check_download_restore_runtime` | 3 | N2-D1 N2-D2 N2-D3 |

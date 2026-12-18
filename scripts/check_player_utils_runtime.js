@@ -70,6 +70,8 @@ const makeSetup = () => {
     getPosition: async() => { calls.push('position'); return 12 },
     getDuration: async() => { calls.push('duration'); return 100 },
     setVolume: async() => calls.push('volume'),
+    setUserVolume: async() => calls.push('userVolume'),
+    updateFocusOptions: async(opts) => calls.push(['focusOptions', opts]),
     setRate: async() => calls.push('rate'),
   }
   global.lx = { playerTrackId: 'x//default', playerStatus: { isInitialized: false } }
@@ -138,6 +140,30 @@ run('N2-PU7 setResource 透传 musicInfo/url/duration', async() => {
   assert.deepStrictEqual(call[1], info)
   assert.strictEqual(call[2], 'https://example.com/a.mp3')
   assert.strictEqual(call[3], 30)
+})
+run('N2-PU8 初始化后 setUserVolume 走用户桥、setVolume 仍走程序桥、updateFocusOptions 走独立焦点桥', async() => {
+  const { mod, calls } = makeSetup()
+  global.lx.playerStatus.isInitialized = true
+  // 同步触发到原生调用即断言，不等待微任务，避免与其他用例共享 global.lx 时互相影响
+  mod.setUserVolume(0.35)
+  mod.setVolume(0.7)
+  mod.updateFocusOptions({ handleAudioFocus: true, autoResumeAfterInterrupt: false, duckOnTransientDuck: true })
+  const focusCall = calls.find(c => Array.isArray(c) && c[0] === 'focusOptions')
+  global.lx.playerStatus.isInitialized = false
+  assert.ok(calls.includes('userVolume'), '未调用原生 setUserVolume')
+  assert.ok(calls.includes('volume'), '未调用原生程序 setVolume')
+  assert.deepStrictEqual(focusCall && focusCall[1], {
+    handleAudioFocus: true,
+    autoResumeAfterInterrupt: false,
+    duckOnTransientDuck: true,
+  })
+})
+run('N2-PU9 未初始化时 setUserVolume/updateFocusOptions 不调原生', async() => {
+  const { mod, calls } = makeSetup()
+  await mod.setUserVolume(0.5)
+  await mod.updateFocusOptions({ handleAudioFocus: false })
+  assert.ok(!calls.includes('userVolume'))
+  assert.ok(!calls.some(c => Array.isArray(c) && c[0] === 'focusOptions'))
 })
 
 Promise.all(tasks).then(() => {
