@@ -1,3 +1,13 @@
+## [R95 音源 v9.9.0 联动：四新源标签 + 24bit 判档对齐] `src/lang/*.json`、文档、门禁 - 2026-12-18
+
+配合音源仓 v9.9.0 四新源接入（本次推送触发构建；底座仍为 1.9.4，下一次构建预计 v1.9.4-b8）。
+
+- **三语标签**：`health_source_*` 新增 `nianxinMcp`（念心MCP / Nianxin MCP）、`miguOfficial`（咪咕官方 / Migu Official）、`qishuiFallback`（汽水兜底 / Qishui Fallback）、`kuwoStream`（酷我高音质 / Kuwo Hi-Fi）；健康页 `Health.tsx` 直接消费该词条，不再回退原始源 ID。
+- **源能力联动**：源仓 v9.9.0 新增念心 MCP（wy/tx/kg，wy 96k/24bit）、咪咕官方（mg PQ/HQ/SQ/ZQ24）、汽水兜底（星海 qs 通道五平台链尾，全曲 AAC 260kbps，不改 App 平台枚举）、酷我高音质（kw master 192k/24bit + atmos）；`suyinKuwo` mg/kg 链位 2；FLAC 按 STREAMINFO 位深判 `flac24bit`，`REPORT_QUALITIES` 补 `flac24bit`（App 已有 `quality_flac24bit`「Hi-Res 无损」与 `FULL_QUALITYS_LIST`，无需改 UI 枚举）。
+- **文档/门禁**：`docs/MUSIC_SOURCE_GUIDE.md` 升 v9.9.0 结构与当前注；`AUDIT_PLAN.md` / `STRESS_PLAN.md` / `SYNC_POINTS.md` 同步三语 1058 键与 R95 变更；`check_truth_gates`、`check_source_*` 与 `preflight` 复跑。
+- **验证（审计）**：`node scripts/preflight.js` **55 通过 / 0 失败（54.1s）**；`check_truth_gates` 全部一致（三语 1058 键）；`check_source_contract` 15/0、`check_source_platform_label` 13/13、`check_source_health_persistence` 18/0、`check_cross_repo_linkage` 9/0、`check_source_config_contract` 29/0、`check_builtin_sdk_contract` 14/0；`docs-audit` 硬失败 0。
+- **未验证**：真机 UI 中四个新源标签的实际渲染、健康页刷新，留待下一次构建 v1.9.4-b8。
+
 ## [R94 与音源 v9.8.0 联动对齐 + 显示音源/音质修复] `user-api-preload.js`、`src/core/music/*`、`src/core/init/userApi/*`、`src/core/sourceConfig.ts`、`src/core/healthLog.ts`、`src/core/sourceHealthPersistence.ts`、`src/store/player/*`、UI 多处、三语、门禁脚本 - 2026-12-17
 
 配合音源仓 v9.8.0 全量审计修复，补齐 App 侧联动契约与「显示音源 / 显示音质」两处真实缺陷（本地提交，未推送；底座仍为 1.9.4，下一次构建 v1.9.4-b7）。

@@ -1,3 +1,5 @@
+> **R95 / 音源 v9.9.0（2026-12-18）**：三语 `health_source_*` 新增 `nianxinMcp`（念心MCP）、`miguOfficial`（咪咕官方）、`qishuiFallback`（汽水兜底）、`kuwoStream`（酷我高音质）；源侧 19 登记 / 17 上链 / 2 观察、默认开启 13，`REPORT_QUALITIES` 补 `flac24bit`，App 平台枚举与资源键无变更。
+
 # 音源能力 → App 配套同步点总表
 
 > 音源仓库每次迭代（新增 action / 改字段 / 改音质），App 端多个位置要跟着同步。
