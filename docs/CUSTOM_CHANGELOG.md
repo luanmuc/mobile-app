@@ -1,3 +1,12 @@
+## [音源 v9.9.1 联动同步：念心 12 秒试听闸门加固 + 兜底片段下限 30s] `docs/MUSIC_SOURCE_GUIDE.md`、`scripts/check_source_config_contract.js`、`src/core/sourceConfig.ts` - 2026-12-18
+
+本地提交（未推送，待源仓 v9.9.1 推送后生效）；App 运行时代码零改动。
+
+- **源仓 v9.9.1 追加兜底片段下限**：全档片段兜底（B 方案标「试听版」）新增 `fragmentFallbackMinSec=30`（source-only，已知片段 <30s 宁可报 `PREVIEW_FRAGMENT` 失败也不交付；0=关闭；时长未知不设限）；产物 462685 bytes / 8919 行。
+- **源仓 v9.9.1 裁决层收口（2026-12-19，零行为变更）**：码序/证据强度/质量失败分类与备档 TTL/代表码仲裁/记账账本/全失败与单码 TTL/跨平台无匹配/B 方案试听判据（含 30s 下限）/128k 预览豁免统一归口 `05-verdict`；`npm test` 53 脚本全绿（新增 `verdict-consolidation` 32/0）；App 配置契约 40 数字键（32 暴露 + 8 source-only）与运行时代码均无变化。
+- **配置契约同步**：源仓 ALLOWED_KEYS 数字键 37→40（App 暴露 32 + 8 个 source-only：新增 `verifyMinPlausibleSec`、`verifyRetryTimeoutMs`、`fragmentFallbackMinSec`）；`check_source_config_contract.js` 对表 40 数字键 / 8 source-only，`sourceConfig.ts` 注释同步；App 面板键表零改动。
+- **门禁**：`node scripts/check_source_config_contract.js` 29/0。
+
 ## [R97 播放器仓与音频焦点审计 9 项全修：长打断续播、duck 音量恢复、用户音量独立桥、焦点开关即时生效] `src/plugins/player/*`、`src/core/init/player/player.ts`、`SettingVolume.tsx`、`src/core/player/volumeFade.ts`、三语、门禁与文档 - 2026-12-18
 
 本地提交（未推送）；底座仍为 1.9.4，下一次构建预计 **v1.9.4-b10**。对应审计报告 `work/2026-12-18-player-focus-audit/AUDIT_REPORT.md` 的 P1-1~P1-3、P2-4~P2-8、P3-9（配套 RNTP fork 同批提交）。

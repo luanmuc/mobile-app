@@ -97,7 +97,7 @@ section('contract', () => {
     assert.strictEqual(c.BOOL_CONFIG_KEYS.length, 9)
     assert.strictEqual(c.SOURCE_CONFIG_KEYS.length, 41)
   })
-  run('与源仓 ALLOWED_KEYS 对表（37 数字键，5 个 source-only 显式登记）', () => {
+  run('与源仓 ALLOWED_KEYS 对表（40 数字键，8 个 source-only 显式登记）', () => {
     const sourcePath = path.join(ROOT, '..', 'lx-music-source', 'src', 'legacy.js')
     if (!fs.existsSync(sourcePath)) {
       console.log('    （跳过：未检出源仓，CI 单仓环境不强制）')
@@ -114,8 +114,12 @@ section('contract', () => {
       'probeTierSecondaryInterval',
       'qualityShortCircuitUniqueProbeMs',
       'crossPlatformGraceMs',
+      // v9.9.1 念心 12 秒专项：源侧闸门/兜底阈值，App 面板不暴露（由源默认值控制）
+      'verifyMinPlausibleSec',
+      'verifyRetryTimeoutMs',
+      'fragmentFallbackMinSec',
     ]
-    assert.strictEqual(sourceKeys.length, 37, `源仓数字键应为 37，实际 ${sourceKeys.length}`)
+    assert.strictEqual(sourceKeys.length, 40, `源仓数字键应为 40，实际 ${sourceKeys.length}`)
     assert.strictEqual(appKeys.length, 32, `App 数字键应为 32，实际 ${appKeys.length}`)
     for (const key of appKeys) assert(sourceKeys.includes(key), `App 键不在源仓白名单：${key}`)
     const diff = sourceKeys.filter(key => !appKeys.includes(key)).sort()

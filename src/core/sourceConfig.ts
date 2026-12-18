@@ -31,10 +31,11 @@ export interface NumericConfigSpec {
 }
 
 /**
- * 音源 ALLOWED_KEYS 中 App 面板暴露的 30 个数字键。
- * 源仓还有 4 个 source-only 键（probeConcurrency / probeTierCoreInterval /
- * probeTierSecondaryInterval / qualityShortCircuitUniqueProbeMs），由源侧默认值控制，
- * 不注入 App 面板；跨仓测试显式登记这 4 个键，避免再次静默漂移。
+ * 音源 ALLOWED_KEYS 中 App 面板暴露的 32 个数字键（源仓 ALLOWED_KEYS 共 40 键）。
+ * 源仓还有 8 个 source-only 键（probeConcurrency / probeTierCoreInterval /
+ * probeTierSecondaryInterval / qualityShortCircuitUniqueProbeMs / crossPlatformGraceMs /
+ * verifyMinPlausibleSec / verifyRetryTimeoutMs / fragmentFallbackMinSec），由源侧默认值控制，
+ * 不注入 App 面板；跨仓测试显式登记这 8 个键，避免再次静默漂移。
  */
 export const NUMERIC_CONFIG_KEYS = [
   'cacheTtlMs',
