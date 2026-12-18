@@ -6,7 +6,7 @@
 
 | 代码 | 职责 |
 |---|---|
-| `src/core/downloadManager.ts`（961 行） | 下载核心：任务状态机、并发、断点、音质、文件、标签、通知 |
+| `src/core/downloadManager.ts`（998 行） | 下载核心：任务状态机、并发、断点、音质、文件、标签、通知 |
 | `src/store/download/{state,action,hook}.ts` | Redux 风格状态管理（任务列表、进度、UI 联动） |
 | `src/screens/Home/Views/Download/index.tsx` | 下载页 UI（进行中/已完成/未完成分组） |
 | `src/components/OnlineList/QualitySelect.tsx` | 音质选择弹窗（只显示歌曲实际支持音质） |
@@ -27,13 +27,15 @@ waiting ──→ run ──→ completed
 - **硬规则（b75 起）**：任何改 `status` 的地方必须同时写 `statusKey`。UI 优先读 `statusKey`，只改 `status` 会让界面继续显示上一轮的文案（典型：重启后一直显示「获取歌曲信息…」）
 - **i18n（加固轮起）**：界面优先读 `statusKey` + `statusParams`（可选字段），由 UI 按当前语言渲染，避免把中文写进存储后切语言仍显示简体；`statusText` 只在没有 `statusKey` 时使用
 - **失败原因**：`errorCode`（`network/cellular/noSource/noWrite/noSpace/unknown`）+ `error`（只存原始报错，如 HTTP 码），原因文案在 UI 侧翻译；只有 `unknown` 才把原始报错附在括号里
-- 失败分类：`network / cellular / noSource / noWrite / noSpace / unknown`，失败立即 toast 提示原因
+- 失败分类：`network / cellular / noSource / noWrite / noSpace / unknown`，失败立即 toast 提示原因；**R96**：落盘失败 `SAVE_FAILED`（`moveFile` 抛错）归 `noWrite`，不再误报成空间不足 `noSpace`
 
 ## 三、并发控制
 
 - 全局 `activeDownloadCount` 计数，`download.maxTask`（默认 2）限制并发
 - 任务完成/失败/暂停后 `startNext()` 取队列中最早 `waiting` 任务执行
 - 重试的任务重新标记 `waiting`，排队等并发位
+- **暂停/删除的取消语义（R96）**：`pauseDownload` / `pauseAllDownload` / `removeDownload` 停止底层 job 时先记入 `cancelledJobIds`；旧 job 晚到的 reject 按取消收口（清理 `.part`、resolve），不会把「暂停后立刻继续」的新任务打成 `download stopped` 失败；旧 job 的进度回调也不再生效
+- **await 窗口期守卫（R96）**：`runTask` 在 WiFi 检测、取链接、目录/空间检查、文件存在/替换确认等每个 `await` 后检查任务仍为 `run`；暂停或删除发生在窗口期时直接退出，不覆盖用户状态、不继续下载
 
 ## 四、原子下载与文件处理
 

@@ -54,9 +54,9 @@ check('playNext 走切歌渐变', /withTrackChangeFade\(getFadeMs\(\), getFadeTa
 check('playPrev 走切歌渐变', /withTrackChangeFade\(getFadeMs\(\), getFadeTargetVolume\(\), async\s*\(\s*\)\s*=>\s*(await\s+)?playPrevImpl/.test(player))
 check('恢复播放走淡入', /withResumeFade\(getFadeMs\(\), getFadeTargetVolume\(\), setPlay\)/.test(player))
 check('开关关闭时 fadeMs 为 0（透传）', /if \(!settingState\.setting\['player\.fadeOnTrackChange'\]\) return 0/.test(player))
-check('睡眠渐弱已接线', /fadeOutForSleep\(fadeMs, Number\(settingState\.setting\['player\.volume'\]\)/.test(timeoutExit))
+check('睡眠渐弱已接线', /fadeOutForSleep\(fadeMs, getSettingVolume\(\)\)/.test(timeoutExit) && /Number\(settingState\.setting\['player\.volume'\]\)/.test(timeoutExit))
 check('睡眠渐弱只在"会直接退出"时触发', /player\.timeoutExitPlayed'\] && playerState\.isPlay\) return/.test(timeoutExit))
-check('睡眠渐弱被打断后恢复音量', /cancelVolumeFade\(\)[\s\S]{0,60}setVolume\(Number\(settingState\.setting\['player\.volume'\]\)/.test(timeoutExit))
+check('睡眠渐弱被打断后恢复音量', /cancelVolumeFade\(\)[\s\S]{0,120}setVolume\(getSettingVolume\(\)\)/.test(timeoutExit))
 check('两个开关默认都关', /'player\.fadeOnTrackChange': false/.test(read('src/config/defaultSetting.ts')) && /'player\.fadeOnSleepTimeout': false/.test(read('src/config/defaultSetting.ts')))
 check('i18n 三语言键数一致', (() => {
   const locs = ['zh-cn', 'zh-tw', 'en-us'].map(l => Object.keys(JSON.parse(read(`src/lang/${l}.json`))).length)

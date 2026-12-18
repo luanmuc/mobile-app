@@ -1,4 +1,4 @@
-import { forwardRef, useMemo } from 'react'
+import { forwardRef, useEffect, useMemo, useState } from 'react'
 import { FlatList, TouchableOpacity, View } from 'react-native'
 
 import Modal, { type ModalType } from '@/components/common/Modal'
@@ -7,8 +7,8 @@ import { useTheme } from '@/store/theme/hook'
 import { createStyle } from '@/utils/tools'
 import { getList } from '@/core/player/playInfo'
 import { playList } from '@/core/player/player'
-import playerState from '@/store/player/state'
 import listState from '@/store/list/state'
+import { usePlayInfo, usePlayMusicInfo } from '@/store/player/hook'
 import { LIST_IDS } from '@/config/constant'
 import { useI18n } from '@/lang'
 
@@ -49,13 +49,37 @@ export default forwardRef<ModalType, {}>((props, ref) => {
   const theme = useTheme()
   const t = useI18n()
 
-  const listId = playerState.playInfo.playerListId
-  // A06-006：原 useMemo 只依赖 listId + playIndex，而「增删歌曲 / 拖拽排序」只改
-  // listState.allMusicList 里的数组、既不动 listId 也不动 playIndex —— 弹窗打开后列表内容
-  // 会一直停在打开那一刻，删除的歌曲还在、排序也不更新。
+  const playInfo = usePlayInfo()
+  const playMusicInfo = usePlayMusicInfo()
+  const listId = playInfo.playerListId
+  // 订阅列表内容/名称/当前曲目变化：弹窗打开期间增删歌曲、拖拽排序、下载完成或改名都要即时刷新
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    const bump = () => { setRevision(v => v + 1) }
+    global.state_event.on('mylistUpdated', bump)
+    global.state_event.on('mylistToggled', bump)
+    global.state_event.on('configUpdated', bump)
+    global.state_event.on('downloadListUpdated', bump)
+    global.app_event.on('myListMusicUpdate', bump)
+    return () => {
+      global.state_event.off('mylistUpdated', bump)
+      global.state_event.off('mylistToggled', bump)
+      global.state_event.off('configUpdated', bump)
+      global.state_event.off('downloadListUpdated', bump)
+      global.app_event.off('myListMusicUpdate', bump)
+    }
+  }, [])
   // getList 只是读 Map，代价极低，这里直接每次渲染取最新，彻底消除滞后。
-  const list = (getList(listId) || []) as LX.Music.MusicInfo[]
-  const currentId = playerState.playMusicInfo.musicInfo?.id
+  const rawList = getList(listId) || []
+  // 下载列表的 ListItem 只有 metadata.musicInfo.{name,singer}，不能直接按 MusicInfo 读取
+  const list = rawList.map((item): { id: string, name: string, singer: string } => {
+    if ('metadata' in item) {
+      const musicInfo = item.metadata?.musicInfo
+      return { id: musicInfo?.id ?? item.id, name: musicInfo?.name ?? '', singer: musicInfo?.singer ?? '' }
+    }
+    return { id: item.id, name: item.name, singer: item.singer }
+  })
+  const currentId = playMusicInfo.musicInfo?.id
 
   const listName = useMemo(() => {
     switch (listId) {
@@ -68,7 +92,8 @@ export default forwardRef<ModalType, {}>((props, ref) => {
         return userList?.name ?? t('play_list_empty')
       }
     }
-  }, [listId, t])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listId, t, revision])
 
   return (
     <Modal ref={ref} bgColor="rgba(0,0,0,0.45)" statusBarPadding={false}>

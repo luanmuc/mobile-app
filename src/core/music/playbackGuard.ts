@@ -73,25 +73,35 @@ const redactText = (text: string): string => (typeof text === 'string' ? text.re
  * 日志脱敏：错误对象里的所有 URL 截成 host + …，**保留 code**（大量按 code 分支的逻辑依赖它）。
  * 返回普通对象而不是 Error 实例：避免把原 stack 一起打出去（栈里也可能带 URL）。
  */
-export const sanitizeError = (err: unknown): unknown => {
-  if (err == null) return err
-  if (typeof err === 'string') return redactText(err)
-  if (err instanceof Error) {
-    const code = (err as Error & { code?: unknown }).code
+const sanitizeValue = (value: unknown, seen: WeakSet<object>, depth: number): unknown => {
+  if (value == null) return value
+  if (typeof value === 'string') return redactText(value)
+  if (typeof value !== 'object') return value
+  if (depth >= 6) return '[已截断]'
+  if (seen.has(value)) return '[循环引用]'
+  seen.add(value)
+  if (value instanceof Error) {
+    const code = (value as Error & { code?: unknown }).code
     return {
-      name: err.name,
-      message: redactText(err.message),
-      ...(code != null ? { code } : {}),
+      name: value.name,
+      message: redactText(value.message),
+      ...(code != null ? { code: sanitizeValue(code, seen, depth + 1) } : {}),
     }
   }
-  if (typeof err === 'object') {
-    const obj = err as Record<string, unknown>
-    const out: Record<string, unknown> = {}
-    for (const key of Object.keys(obj)) {
-      const value = obj[key]
-      out[key] = typeof value === 'string' ? redactText(value) : value
-    }
+  if (Array.isArray(value)) {
+    const out = value.map(item => sanitizeValue(item, seen, depth + 1))
+    seen.delete(value)
     return out
   }
-  return err
+  const obj = value as Record<string, unknown>
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(obj)) {
+    out[key] = sanitizeValue(obj[key], seen, depth + 1)
+  }
+  seen.delete(value)
+  return out
+}
+
+export const sanitizeError = (err: unknown): unknown => {
+  return sanitizeValue(err, new WeakSet<object>(), 0)
 }

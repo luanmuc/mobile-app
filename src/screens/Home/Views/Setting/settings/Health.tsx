@@ -389,6 +389,8 @@ export default memo(() => {
         const applied: any = await querier(id, { apply: true }).promise
         if (isUnmountedRef.current) return
         setProbeInfo(`${name ?? id}: ${applied?.outcome || outcome} · ${t('health_probe_apply_button')}`)
+        // 应用探测结果会改动源健康/启用状态，立即刷新快照，不等 30s 轮询
+        await loadHealth(true)
       }
     } catch (e: any) {
       if (isUnmountedRef.current) return
@@ -397,7 +399,7 @@ export default memo(() => {
     } finally {
       if (!isUnmountedRef.current) setProbingId('')
     }
-  }, [t, probingId])
+  }, [t, probingId, loadHealth])
 
   // K07（源仓 v9.1.6 配套）：档位短路强制探路。源侧 forceQualityProbe 只把该源该档的
   // qualitySkipProbeAt 标记为已到期、放行一轮链构建，不碰熔断与健康账本（QP11 覆盖）。

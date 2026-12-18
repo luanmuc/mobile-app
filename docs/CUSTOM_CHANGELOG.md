@@ -1,3 +1,23 @@
+## [R96 定制功能审计 12 项全修：授权并发/过期/吊销、在线更新不切源、下载取消竞态、播放诊断与列表刷新] `src/core/license/index.ts`、`src/core/downloadManager.ts`、`src/core/player/timeoutExit.ts`、`src/core/music/playbackGuard.ts`、`src/core/music/utils.ts`、`src/plugins/player/service.ts`、`Source.tsx`、`Health.tsx`、`PlayListModal.tsx`、门禁、文档 - 2026-12-18
+
+本地提交（未推送）；底座仍为 1.9.4，下一次构建预计 **v1.9.4-b9**。对应审计报告 `work/2026-12-18-app-custom-audit/AUDIT_REPORT.md` 的 12 项（P1 2 / P2 7 / P3 3）。
+
+- **P1 授权设备码并发竞态**：`getDeviceCode()` / `getInstallId()` 增加 single-flight Promise（失败清空可重试）；启动门禁与授权弹窗并发调用不再各自生成安装随机号、返回两个设备码，激活后缓存一致。
+- **P1 在线更新音源切走当前源**：`Source.tsx` 覆盖脚本后仅在 `target.targetId === apiSourceSetting` 时 `setApiSource` 热重载；目标不是当前启用源时只更新脚本/版本标记，不切源、不打断播放。`resolveBuiltinTarget` 语义不变，`check_source_update_logic` U30 补静态断言（保持 44 条）。
+- **P2 下载暂停/继续竞态**：新增 `cancelledJobIds` 与 `cancelActiveJobs`，暂停/全部暂停/删除任务停止底层 job 前记取消；旧 job 晚到 reject 按取消清理 `.part` 并 resolve，进度回调忽略已取消/非 `run` 任务；`runTask` 在 WiFi、取链、目录/空间、存在性/替换确认等每个 `await` 后检查任务仍为 `run`。暂停后立刻继续会正常发起第二次取链，不再误报 `download stopped`。
+- **P2 沉睡淡出音量 0 被改成 1**：`timeoutExit.ts` 抽 `getSettingVolume()`，允许 0、clamp 到 `[0,1]`，仅非有限值回退 1；`check_volume_fade` VF17/VF19 判据适配 helper（仍 40 条）。
+- **P2 授权过期状态不一致**：`getLicenseStatus().activated` 与 `isUnlocked()` 共用 `isLicenseExpired()`，过期后状态立即变未激活。
+- **P2 播放列表弹窗滞后 + 下载项空标题**：`PlayListModal` 改用 `usePlayInfo` / `usePlayMusicInfo`，订阅 `mylistUpdated` / `mylistToggled` / `configUpdated` / `downloadListUpdated` / `myListMusicUpdate`；渲染时读最新 `getList`，下载项从 `metadata.musicInfo` 取 `name/singer`。
+- **P2 播放诊断日志泄漏签名 URL + 嵌套未脱敏**：`service.ts` 诊断行改用 `toLogText(safeErr)`（脱敏失败输出安全占位，不再直接读 `err.message`）；`playbackGuard.sanitizeError` 递归处理对象/数组（保留 `code`、最深 6 层截断、循环引用占位）。
+- **P2 不可用 URL 重复 attempts**：`music/utils.ts` 删除 `.then` 中预 push 的 primary 失败，由 `.catch` 统一按 `classifyPlaybackErrorCode` 记一条；`EMPTY_URL` 探针 `attemptCount=1`。
+- **P2 吊销清单同 seq 不更新 checkedAt**：`refreshRevocation` 同 seq 验签通过仍保留本地清单并写入新 `checkedAt`，`revokeUpdatedAt` 前进、seq 不变。
+- **P3 健康页单源 apply 后不刷新**：`probeOne` apply 成功后 `await loadHealth(true)`，依赖数组补 `loadHealth`。
+- **P3 下载落盘失败误归类**：`SAVE_FAILED` 映射从 `noSpace` 改为 `noWrite`（沿用已有 `dl_fail_noWrite`，不新增 i18n 键）。
+- **P3 V18/V19 性能门禁抖动**：`check_health_diagnostics_view.js` 改用 `process.cpuUsage()` 计 CPU 时间（V18 10000 次 ≤300ms、V19 100000 次 ≤200ms），`docs/AUDIT_PLAN.md` 口径同步。
+- **文档**：`KNOWN_ISSUES.md` 新增 K42~K53（全部 ✅ 已修）；`LICENSE_SYSTEM.md`（单飞/过期/checkedAt）、`DOWNLOAD_DESIGN.md`（取消语义/窗口守卫/SAVE_FAILED→noWrite、行数记录 998）、`MUSIC_SOURCE_GUIDE.md`（在线更新不切源）同步；`AUDIT_PLAN.md` V18/V19 改 CPU 口径。
+- **验证**：最小探针全 PASS——license `race`（并发同码） / `expiry`（跨过期后 activated=false、unlocked=false） / `revoke`（at2>at1、seq=3）；download `pause_resume`（urlCalls=2、无 error/toast） / `save_fail`（noWrite、E_SAVE）；fade `fire`（`["fade",300,0]`） / `cancel`（`["set",0]`）；log（`diagLeaksSecret=false`、嵌套脱敏、循环占位、service 用 safeErr）；unusable primary（attemptCount=1、EMPTY_URL）。门禁：`check_source_update_logic` 44/0、`check_volume_fade` 40/0、`check_health_diagnostics_view` 25/0 连跑 3 次（V18 CPU 65-97ms、V19 3-4ms）、`tsc --noEmit` 0、变更文件 eslint 0、`check_assertion_ledger --quick` 49 一致/0 漂移；全量 `node scripts/preflight.js` **55 通过 / 0 失败（101.2s）**。
+- **未验证**：真机上的播放列表弹窗实际刷新与下载项标题、健康页 apply 后 UI 刷新、诊断日志文件实际展示留待下一次构建（v1.9.4-b9）确认。
+
 ## [R95 音源 v9.9.0 联动：四新源标签 + 24bit 判档对齐] `src/lang/*.json`、文档、门禁 - 2026-12-18
 
 配合音源仓 v9.9.0 四新源接入（本次推送触发构建；底座仍为 1.9.4，下一次构建预计 v1.9.4-b8）。

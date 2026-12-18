@@ -501,8 +501,8 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | V15 | 0% 成功率 | 可展示且判低 |
 | V16 | d7 未覆盖 | `full=false` 且 h24 统计不丢 |
 | V17 | 引用 | 分组保留原 finding 引用，不改原报告 |
-| V18 | 构建压力 | 10000 次 ≤300ms |
-| V19 | 格式化压力 | 100000 次 ≤200ms |
+| V18 | 构建压力 | 10000 次 ≤300ms CPU 时间（`process.cpuUsage`，不用墙钟避免 VM 调度假红） |
+| V19 | 格式化压力 | 100000 次 ≤200ms CPU 时间（`process.cpuUsage`，不用墙钟避免 VM 调度假红） |
 | V20 | 无副作用 | 连续两次构建结果一致 |
 
 #### 3.2 日志目录审计（13 条）

@@ -347,6 +347,7 @@ run('U30 在线更新走就地覆盖，目标取自当前启用源，不再无�
   assert.ok(hasCode(source, /overwriteUserApi/), 'Source.tsx 未调用 overwriteUserApi（仍只会新增）')
   assert.ok(hasCode(source, /resolveBuiltinTarget/), 'Source.tsx 未使用 resolveBuiltinTarget 定位覆盖目标')
   assert.ok(/resolveBuiltinTarget\([\s\S]{0,200}activeId:\s*apiSourceSetting/.test(source), 'Source.tsx 未把当前启用源作为覆盖目标')
+  assert.ok(/if \(target\.targetId === apiSourceSetting\)[\s\S]{0,500}setApiSource\(target\.targetId\)/.test(source), 'Source.tsx 在线更新必须仅在目标是当前启用源时 setApiSource，避免切走其它音源')
 })
 
 run('U31 启动自动升级同样就地覆盖，不再 remove+add 造成 id 漂移', () => {

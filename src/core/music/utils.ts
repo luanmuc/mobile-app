@@ -531,7 +531,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
      * 走正常换源链路（错误码进 attempts，便于健康面板归因）。 */
     const unusablePrimary = classifyUnusableUrl(url)
     if (unusablePrimary) {
-      playbackAttempts.push({ source: subSource || musicInfo.source, platform: musicInfo.source, owner: primaryOwner, stage: 'primary', ok: false, code: unusablePrimary, latencyMs: Date.now() - primaryStartedAt, requestedQuality: targetQuality })
+      // 失败 attempts 统一由下方 catch 落一条，这里不再预先 push，避免同一次 primary 重复计数
       const guardErr = new Error(`${unusablePrimary}: 源返回的结果不可用`) as Error & { code?: string }
       guardErr.code = unusablePrimary
       throw guardErr

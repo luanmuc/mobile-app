@@ -27,6 +27,7 @@ musicSdk（内置官方源）  ──┐
 1. **CI 拉取**：`.github/workflows/release.yml` 每次构建时，通过 GitHub Contents API（`?ref=master`）从 `luanmuc/backend-api` 拉取最新脚本 → **生成** `assets/builtin_source.js`（本仓库**不内置音源副本**，该文件由每次构建自动创建；仓库内若删除/不存在也由构建重建）
 2. **校验**：文件 >50KB 且包含 `@name` 声明才通过，防止拉取到损坏文件；拉取失败（curl 非 0）即构建中断，不会出无音源的包
 3. **启动导入 / 在线更新＝就地覆盖，不新增**：App 启动时读取内置脚本，按 `@version` 首 token 与 `imported_builtin_source_version` 比较，**判定只有三条**：① 库里一份同名都没有 → 只有从没导入过才新增（全新安装）；② 换包（App 版本标识变了，升或降，老数据无标记也算）→ 以内置源为准覆盖当前启用那份（`app-version-sync`）；③ 同一个包内 → 内置版本严格更高才覆盖，其余一律不动（`current`，保住在线更新结果）。认不到本体（多份同名且启用的不是它们）时不动、不猜、不新增。
+   - **在线更新不切当前源（R96）**：手动「更新音源」命中可覆盖的内置源时，先覆盖脚本与版本标记；仅当 `target.targetId === apiSourceSetting`（目标正是当前启用源）才调用 `setApiSource` 热重载，否则保持用户当前启用的其它源与正在播放的内容不被打断。`resolveBuiltinTarget` 的 stored-id 语义不变，40 余条 `check_source_update_logic` 回归保持 44/0。
 
 > ⚠️ **本仓库不再内置 `assets/builtin_source.js` 静态副本**（v1.9.1-b74 起移除）：它由每次构建自动生成并覆盖。改音源请到 [luanmuc/backend-api](https://github.com/luanmuc/backend-api)；本地调试可用最新脚本手动放置同名文件。
 
@@ -109,7 +110,7 @@ App 侧入口：`src/core/init/userApi/index.ts`；原生 QuickJS 引擎：`andr
 **v8.14 探测语义（2026-11-13）**：
 
 - 全局「手动探测」保留整轮 `runHealthCheck` 并应用结果，但 App 先弹确认，文案明确“通过可能解除自动关闭、失败可能触发自动关闭”；用户取消则不发起探测。
-- 行内单源探测仍是 `probeSource` 默认 `apply:false` 只读；结果返回后再弹确认，确认才 `apply:true` 落账。
+- 行内单源探测仍是 `probeSource` 默认 `apply:false` 只读；结果返回后再弹确认，确认才 `apply:true` 落账；落账成功后立即 `loadHealth(true)` 刷新快照（不再等 30s 轮询）。
 - 快照新增 `eligible/eligibilityReason/eligibilityCode/eligibilityUntilMs` 只读裁决，与源侧 `computeEligibility` 同源；App 不再维护旧状态桶，也不自行推断某源是否可用。
 - 快照新增 `offReason/offAt`：`USER_OFF` 取手动关闭时间、`AUTO_OFF_PROBE` 取自动关闭时间、`SLEEPING` 取休眠时间、`DEFAULT_OFF` 为 0；App 不把 `enabled=false` 当唯一原因。控制态 `manualOffAt` 独立持久化，重启后 offAt 不丢。
 - 快照新增 `qualityShortCircuit: {128k,320k,flac,flac24bit}` 只读布尔；健康页行内在源名下方显示“档位短路：FLAC/320K”，不再只把短路藏在链构建内部。

@@ -379,17 +379,20 @@ export default memo(() => {
 
                 if (target.targetId) {
                   await overwriteUserApi(target.targetId, remoteScript)
-                  // 覆盖的是正在用的脚本：同 id 重新加载。超时只表示没等到 init，脚本已换，提示重启。
-                  let timedOut = false
-                  let initTimer: ReturnType<typeof setTimeout> | undefined
-                  const reloaded = await Promise.race([
-                    setApiSource(target.targetId),
-                    new Promise<boolean>(resolve => {
-                      initTimer = setTimeout(() => { timedOut = true; resolve(false) }, SOURCE_SWITCH_INIT_TIMEOUT)
-                    }),
-                  ])
-                  clearTimeout(initTimer)
-                  if (!reloaded) throw new Error(t(timedOut ? 'source_update_reload_timeout' : 'source_update_reload_failed'))
+                  // 只有目标正是当前启用源时才重新加载；用户正在用其它源时不切源、不打断当前播放
+                  if (target.targetId === apiSourceSetting) {
+                    // 覆盖的是正在用的脚本：同 id 重新加载。超时只表示没等到 init，脚本已换，提示重启。
+                    let timedOut = false
+                    let initTimer: ReturnType<typeof setTimeout> | undefined
+                    const reloaded = await Promise.race([
+                      setApiSource(target.targetId),
+                      new Promise<boolean>(resolve => {
+                        initTimer = setTimeout(() => { timedOut = true; resolve(false) }, SOURCE_SWITCH_INIT_TIMEOUT)
+                      }),
+                    ])
+                    clearTimeout(initTimer)
+                    if (!reloaded) throw new Error(t(timedOut ? 'source_update_reload_timeout' : 'source_update_reload_failed'))
+                  }
                   await saveData(BUILTIN_SOURCE_STORAGE_KEYS.hasImported, true).catch(() => {})
                   await saveData(BUILTIN_SOURCE_STORAGE_KEYS.importedVersion, remoteVersion).catch(() => {})
                   await saveData(BUILTIN_SOURCE_STORAGE_KEYS.sourceId, target.targetId).catch(() => {})

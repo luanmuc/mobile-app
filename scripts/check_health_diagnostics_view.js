@@ -39,6 +39,14 @@ const loadTs = (rel) => {
   return mod.exports
 }
 
+// 性能门禁只看本进程 CPU 时间，避免共享 VM 调度抢占把墙钟拉长造成假红（仍能抓真实计算退化）
+const measureCpuMs = (fn) => {
+  const start = process.cpuUsage()
+  fn()
+  const diff = process.cpuUsage(start)
+  return (diff.user + diff.system) / 1000
+}
+
 let passed = 0
 const failures = []
 const check = (name, fn) => {
@@ -230,25 +238,25 @@ check('V17 视图模型不修改原报告引用', () => {
   assert(r.findings.length === 1, `原报告 findings 被改写：${r.findings.length}`)
 })
 
-check('V18 10000 次视图构建 ≤300ms', () => {
+check('V18 10000 次视图构建 ≤300ms CPU 时间', () => {
   const r = report({
     windows: { h1: win({ total: 2, ok: 1 }), h24: win({ total: 9, ok: 2, failed: 7, successRate: 0.22 }), d7: win() },
     findings: Array.from({ length: 12 }, (_, i) => finding(i === 0 ? 'new_code' : `x${i}`)),
     coverage: { eventCount: 100, oldestTs: NOW - 8 * HOUR, newestTs: NOW, coveredMs: 8 * HOUR, truncated: true, unweightedSuccesses: 2 },
   })
-  const start = Date.now()
-  for (let i = 0; i < 10000; i++) view.buildHealthDiagnosticsView(r)
-  const cost = Date.now() - start
-  assert(cost <= 300, `10000 次耗时 ${cost}ms`)
-  console.log(`  耗时 ${cost}ms`)
+  const cost = measureCpuMs(() => {
+    for (let i = 0; i < 10000; i++) view.buildHealthDiagnosticsView(r)
+  })
+  assert(cost <= 300, `10000 次耗时 ${cost.toFixed(1)}ms CPU`)
+  console.log(`  CPU ${cost.toFixed(1)}ms`)
 })
 
-check('V19 100000 次百分比格式化 ≤200ms', () => {
-  const start = Date.now()
-  for (let i = 0; i < 100000; i++) view.percentText((i % 101) / 100)
-  const cost = Date.now() - start
-  assert(cost <= 200, `100000 次耗时 ${cost}ms`)
-  console.log(`  耗时 ${cost}ms`)
+check('V19 100000 次百分比格式化 ≤200ms CPU 时间', () => {
+  const cost = measureCpuMs(() => {
+    for (let i = 0; i < 100000; i++) view.percentText((i % 101) / 100)
+  })
+  assert(cost <= 200, `100000 次耗时 ${cost.toFixed(1)}ms CPU`)
+  console.log(`  CPU ${cost.toFixed(1)}ms`)
 })
 
 check('V20 视图构建无副作用：连续两次结果一致', () => {

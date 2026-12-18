@@ -9,6 +9,12 @@ import { setVolume } from '@/plugins/player'
 
 type Hook = (time: number, isPlayedStop: boolean) => void
 
+const getSettingVolume = (): number => {
+  const value = Number(settingState.setting['player.volume'])
+  if (!Number.isFinite(value)) return 1
+  return Math.min(1, Math.max(0, value))
+}
+
 const timeoutTools = {
   bgTimeout: null as number | null,
   fadeTimeout: null as number | null,
@@ -39,7 +45,7 @@ const timeoutTools = {
       this.fadeTimeout = null
       // 渐弱被打断（重新设定时/取消定时）：把音量恢复到设置值，否则会停在半路
       cancelVolumeFade()
-      void setVolume(Number(settingState.setting['player.volume']) || 1)
+      void setVolume(getSettingVolume())
     }
     if (!this.bgTimeout) return
     BackgroundTimer.clearTimeout(this.bgTimeout)
@@ -67,7 +73,7 @@ const timeoutTools = {
       this.fadeTimeout = BackgroundTimer.setTimeout(() => {
         this.fadeTimeout = null
         if (settingState.setting['player.timeoutExitPlayed'] && playerState.isPlay) return
-        fadeOutForSleep(fadeMs, Number(settingState.setting['player.volume']) || 1)
+        fadeOutForSleep(fadeMs, getSettingVolume())
       }, time * 1000 - fadeMs)
     }
     this.bgTimeout = BackgroundTimer.setTimeout(() => {

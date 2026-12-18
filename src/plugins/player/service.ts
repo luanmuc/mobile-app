@@ -168,7 +168,7 @@ const registerPlaybackService = async() => {
 
   TrackPlayer.addEventListener(TPEvent.PlaybackError, async(err: any) => {
     // v9.1：脱敏——err.message 常带整条带签名的直链（惰性 require 同日志模块，避免顶层拉重模块）
-    let safeErr: any = err
+    let safeErr: any = { message: '播放器错误（错误详情脱敏失败）' }
     try {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const { sanitizeError } = require('@/core/music/playbackGuard')
@@ -177,12 +177,12 @@ const registerPlaybackService = async() => {
     logger.error('Player', 'playback-error ' + toLogText(safeErr))
     // v9.1：失败即清缓存（死链不再被无限复用），见 purgeUrlCacheOnPlaybackError 注释
     void purgeUrlCacheOnPlaybackError(playerState.playMusicInfo?.musicInfo)
-    // b70 诊断：播放器错误打点（含错误内容——静默失败时可定位）
+    // b70 诊断：播放器错误打点——与 logger 同走已脱敏对象，避免 err.message 里的签名 URL 泄漏
     try {
       // 惰性 require：避免播放器服务初始化阶段与日志模块形成循环依赖
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const { log } = require('@/utils/log')
-      log.diagnose(`[播放诊断] 播放器错误: ${JSON.stringify(err?.message ?? err)?.slice(0, 300)}`)
+      log.diagnose(`[播放诊断] 播放器错误: ${toLogText(safeErr).slice(0, 300)}`)
     } catch {}
     reportPlayback(false, 'PLAYBACK_ERROR')
     global.app_event.error()

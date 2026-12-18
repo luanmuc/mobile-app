@@ -67,6 +67,10 @@ const cache: {
   record: LicenseRecord | null | undefined
   revoke: { list: RevokeList | null, checkedAt: number } | undefined
 } = { deviceCode: null, record: undefined, revoke: undefined }
+// 设备码/安装号的单飞 Promise：冷启动时启动门禁、授权弹窗 reload/refreshRevocation 可能同时调用，
+// 若各跑一遍 getInstallId 会各自生成随机安装号并互相覆盖，拿到两个不同设备码。
+let deviceCodePromise: Promise<string> | null = null
+let installIdPromise: Promise<string> | null = null
 
 const randomInstallId = (): string => {
   const bytes = new Uint8Array(16)
@@ -83,29 +87,50 @@ const randomInstallId = (): string => {
 }
 
 const getInstallId = async(): Promise<string> => {
-  let id = await getData<string>(INSTALL_ID_KEY)
-  if (typeof id !== 'string' || id.length < 16) {
-    id = randomInstallId()
-    await saveData(INSTALL_ID_KEY, id)
+  if (installIdPromise) return installIdPromise
+  const promise = (async(): Promise<string> => {
+    let id = await getData<string>(INSTALL_ID_KEY)
+    if (typeof id !== 'string' || id.length < 16) {
+      id = randomInstallId()
+      await saveData(INSTALL_ID_KEY, id)
+    }
+    return id
+  })()
+  installIdPromise = promise
+  try {
+    return await promise
+  } catch (e) {
+    if (installIdPromise === promise) installIdPromise = null
+    throw e
   }
-  return id
 }
 
 /** 设备码：ANDROID_ID + APK 签名证书 SHA-256 + 本机首次安装随机号 → sha256 → Base32(16) */
 export const getDeviceCode = async(): Promise<string> => {
   if (cache.deviceCode) return cache.deviceCode
-  let androidId = ''
-  let sigSha = ''
+  if (deviceCodePromise) return deviceCodePromise
+  const promise = (async(): Promise<string> => {
+    let androidId = ''
+    let sigSha = ''
+    try {
+      const utils = await import('@/utils/nativeModules/utils')
+      androidId = (await utils.getAndroidId()) ?? ''
+      sigSha = (await utils.getAppSignatureSha256()) ?? ''
+    } catch (e) {
+      logger.warn('license', `读取设备标识失败: ${(e as Error)?.message ?? e}`)
+    }
+    const installId = await getInstallId()
+    const code = deriveDeviceCode(sha256(utf8ToBytes(`lx-license-v1|${androidId}|${sigSha}|${installId}`)))
+    cache.deviceCode = code
+    return code
+  })()
+  deviceCodePromise = promise
   try {
-    const utils = await import('@/utils/nativeModules/utils')
-    androidId = (await utils.getAndroidId()) ?? ''
-    sigSha = (await utils.getAppSignatureSha256()) ?? ''
+    return await promise
   } catch (e) {
-    logger.warn('license', `读取设备标识失败: ${(e as Error)?.message ?? e}`)
+    if (deviceCodePromise === promise) deviceCodePromise = null
+    throw e
   }
-  const installId = await getInstallId()
-  cache.deviceCode = deriveDeviceCode(sha256(utf8ToBytes(`lx-license-v1|${androidId}|${sigSha}|${installId}`)))
-  return cache.deviceCode
 }
 
 const readRevokeCache = async(): Promise<{ list: RevokeList | null, checkedAt: number }> => {
@@ -174,12 +199,17 @@ export const refreshRevocation = async(): Promise<boolean> => {
       logger.warn('license', `吊销清单 seq 回滚（本地 ${localSeq} > 远端 ${list.seq}），忽略`)
       return false
     }
-    if (list.seq === localSeq && revokeCache.checkedAt) return true
 
-    const next = { list, checkedAt: Date.now() }
+    const next = list.seq === localSeq && revokeCache.list
+      ? { list: revokeCache.list, checkedAt: Date.now() }
+      : { list, checkedAt: Date.now() }
     await saveData(REVOKE_KEY, next)
     cache.revoke = next
-    logger.info('license', `吊销清单已更新 seq=${list.seq} 设备${list.devices.length} 授权${list.licenses.length}`)
+    if (list.seq === localSeq && revokeCache.list) {
+      logger.info('license', `吊销清单已校验（seq 未变）seq=${list.seq}`)
+    } else {
+      logger.info('license', `吊销清单已更新 seq=${list.seq} 设备${list.devices.length} 授权${list.licenses.length}`)
+    }
     return true
   } catch (e) {
     logger.warn('license', `吊销清单拉取失败（沿用本地缓存）: ${(e as Error)?.message ?? e}`)
@@ -189,13 +219,17 @@ export const refreshRevocation = async(): Promise<boolean> => {
   }
 }
 
+const isLicenseExpired = (payload: LicensePayload | null | undefined): boolean => {
+  return !!payload?.exp && payload.exp > 0 && payload.exp < nowSec()
+}
+
 export const getLicenseStatus = async(): Promise<LicenseStatus> => {
   const deviceCode = await getDeviceCode()
   const record = await loadRecord()
   const revokeCache = await readRevokeCache()
   const revoked = isRevokedBy(revokeCache.list, record?.payload ?? null)
   return {
-    activated: !!record && !revoked,
+    activated: !!record && !revoked && !isLicenseExpired(record.payload),
     deviceCode,
     payload: record?.payload ?? null,
     revoked,
@@ -214,7 +248,7 @@ export const isUnlocked = async(): Promise<boolean> => {
       logger.warn('license', '授权已被吊销，锁定音源')
       return false
     }
-    if (record.payload.exp && record.payload.exp > 0 && record.payload.exp < nowSec()) {
+    if (isLicenseExpired(record.payload)) {
       logger.warn('license', '授权已过期，锁定音源')
       return false
     }
