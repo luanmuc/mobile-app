@@ -1,3 +1,13 @@
+## [音源 v9.12.0 架构收口同步：依赖显式化 + legacy 纯装配 + 兼容/配置冻结] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-19
+
+本地提交（待源仓 v9.12.0 推送后生效）；App 运行时代码/配置契约零改动（配置白名单键集/默认值不变，公共导出 27 项 / `__debug` 89 项不变）。
+
+- **依赖显式化**：`dep()` 由 354 次/74 名收敛到 4 处/2 名（`19-dispatch.js` 的 `admit`×3、`computeEligibility`×1），legacy `bindDep` 111→2 条；高频运行态模块改为直接 import canonical 模块。
+- **运行态/常量/注册表单一持有**：新增 `26-handler-registry`（`SOURCE_HANDLERS` 注册表）、`36-runtime-state`（探测态/半开试探/片段旁路/限速窗口/冷启暖机等）、`37-health-constants`（`HEALTH_*` 叶子常量）。
+- **legacy 纯装配入口**：`legacy.js` 1214→229 行，`sourceConfig` 组装抽到 `41-source-config`，14-action 请求分发抽到 `42-action-router`，导出面与行为保持。
+- **样板收敛与治理**：`25-handlers` 抽 `assertProviderPlatform`/`previewFragmentError`/`resolveTxSongMid`/`suyinPlatformProvider` 适配器（912 行）；11 个兼容 re-export 模块标注 `[compat-reexport-frozen]`；配置键白名单/上下限集合冻结并纳入 `g-meta` M6 回归。
+- **产物与门禁**：产物 468792 bytes / 9223 行，`@version 9.12.0`，core 45 模块；源仓构建/`npm test`/stress/mutation/verify-bundle/layer-check/api-surface/docs-audit 全绿（明细见源仓 CHANGELOG/PROGRESS）。
+
 ## [R98 健康诊断 traceId 碰撞加固：进程内单调序号替代纯随机] `src/core/healthLog.ts`、`scripts/check_health_diagnostics.js` - 2026-12-19
 
 推送后 App Build 的 Checks 在「深度审计压力」F8 随机命中 1 次碰撞（2000 个 traceId unique=1999），复现根因：`createHealthTraceId` 后缀为 6 位 base36 纯随机，2000 次抽取存在约 0.09% 生日碰撞概率，CI 偶发红。
