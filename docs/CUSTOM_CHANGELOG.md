@@ -1,3 +1,10 @@
+## [R98 健康诊断 traceId 碰撞加固：进程内单调序号替代纯随机] `src/core/healthLog.ts`、`scripts/check_health_diagnostics.js` - 2026-12-19
+
+推送后 App Build 的 Checks 在「深度审计压力」F8 随机命中 1 次碰撞（2000 个 traceId unique=1999），复现根因：`createHealthTraceId` 后缀为 6 位 base36 纯随机，2000 次抽取存在约 0.09% 生日碰撞概率，CI 偶发红。
+
+- **修复**：`createHealthTraceId` 改为 `app_<时间base36>_<进程内单调序号base36>`，序号按 36^6 取模并 `padStart(4,'0')`；格式仍满足 `^app_[a-z0-9]+_[a-z0-9]{1,6}$`，不含设备/账号信息，单进程内连续 2000 次（乃至 21.7 亿次）零碰撞，且同一毫秒内也能区分。
+- **回归**：`check_health_diagnostics` H4 标题同步为「只含时间与序号」；`check_health_diagnostics_deep` F8 2000 次唯一性、`check_health_diagnostics_stress` U8 1000 次唯一性保持通过。
+
 ## [音源 v9.11.0 框架续作同步：源发现/复活流水线 + 源×档位排序 + config-admin 抽离] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-19
 
 已随源仓 v9.11.0 推送生效（2026-12-19）；App 运行时代码/配置契约零改动（配置白名单键集/默认值不变，仅源仓内部实现抽离）。

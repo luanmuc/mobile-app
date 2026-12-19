@@ -273,7 +273,7 @@ if (healthLog) {
     assert(out[1].event === 'cache_hit', '次条 event 不符')
   })
 
-  check('H4 traceId 只含时间与随机、可直接串联', () => {
+  check('H4 traceId 只含时间与序号、可直接串联', () => {
     const a = healthLog.createHealthTraceId()
     const b = healthLog.createHealthTraceId()
     assert(/^app_[0-9a-z]+_[0-9a-z]{1,6}$/.test(a), `格式不符：${a}`)

@@ -251,8 +251,13 @@ export const parseHealthLines = (text: string): HealthLogEntry[] => {
 export const buildExportFileName = (now: Date = new Date()): string =>
   `source_health_diag_${dateKey(now)}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`
 
-/** 一次播放（含换源重试）共用一个 traceId；只含随机与时间，不含设备/账号信息 */
-export const createHealthTraceId = (): string => `app_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+/** 一次播放（含换源重试）共用一个 traceId；只含时间与进程内单调序号，不含设备/账号信息 */
+let healthTraceSeq = 0
+const TRACE_SEQ_MOD = 36 ** 6
+export const createHealthTraceId = (): string => {
+  healthTraceSeq = (healthTraceSeq + 1) % TRACE_SEQ_MOD
+  return `app_${Date.now().toString(36)}_${healthTraceSeq.toString(36).padStart(4, '0')}`
+}
 
 interface HealthFs {
   exists: (path: string) => Promise<boolean>
