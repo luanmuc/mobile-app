@@ -2,15 +2,17 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- 92724623 docs: 同步音源 v9.9.1 念心 12 秒试听闸门加固 + 裁决层收口（MUSIC_SOURCE_GUIDE / CUSTOM_CHANGELOG，待源仓推送后生效）
+- 5d6b5a19 fix(health): traceId 改进程内单调序号，消除随机碰撞
+- 6b78be98 test(cross-repo): 跨仓未来版本夹具改为动态推算
+- 7af09b29 docs(app): 同步音源 v9.11.0 框架续作说明
 
 ### File MD5
 ```
-541f7a874ae026fbfb38aa9b73ad653d  mobile-app-v1.9.4-b11-arm64-v8a.apk
-347e702e62ef7ebcc76349f9b12be74b  mobile-app-v1.9.4-b11-armeabi-v7a.apk
-02b97c890a49d50852c3f2a59cdf4e4d  mobile-app-v1.9.4-b11-universal.apk
-205a798e49d5a040eb1193b93b199e34  mobile-app-v1.9.4-b11-x86.apk
-49cbcf741c6be69109776dfec028627a  mobile-app-v1.9.4-b11-x86_64.apk
+fd0c7338fd8771b65443596c09da5a35  mobile-app-v1.9.4-b12-arm64-v8a.apk
+25eae26616d6265165eb577517caf2a5  mobile-app-v1.9.4-b12-armeabi-v7a.apk
+16e8be29308b3c98eebfbe383f6fadf0  mobile-app-v1.9.4-b12-universal.apk
+aa3e63d97f143a3141b3b9854eb58010  mobile-app-v1.9.4-b12-x86.apk
+ba1ba3fe7b72f1935071ed817730cbfb  mobile-app-v1.9.4-b12-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
