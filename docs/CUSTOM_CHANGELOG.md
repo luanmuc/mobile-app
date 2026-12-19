@@ -1,11 +1,12 @@
 ## [音源 v9.11.0 框架续作同步：源发现/复活流水线 + 源×档位排序 + config-admin 抽离] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-19
 
-本地提交（未推送，待源仓 v9.11.0 推送后生效）；App 运行时代码/配置契约零改动（配置白名单键集/默认值不变，仅源仓内部实现抽离）。
+已随源仓 v9.11.0 推送生效（2026-12-19）；App 运行时代码/配置契约零改动（配置白名单键集/默认值不变，仅源仓内部实现抽离）。
 
 - **源发现/复活流水线**：`scripts/source-pipeline.js` 以 `src/providers/*` manifest 为真源输出 discover/resurrect/promote/maintain/rejected 队列（可选 `--ecosystem <file>` 合并 `ecosystem-scan --json` 候选，`--now YYYY-MM-DD` 可注入）；`PDONE_TO_LOCAL` 收敛到 `scripts/lib/pdone-map.js` 单一映射；新增 `test/audit/source-pipeline.js` 7/0。
 - **源×档位统计驱动排序**：`17-health-score` 新增 `computeQualityHealthScore`（样本 ≥2 才启用，剔除业务失败），`sortChainByHealth(chain, quality)` 样本足够时 0.5/0.5 混合并回退源级均时，无样本保持旧序；`22-chain` 传 `selectedQuality`；新增 `test/audit/quality-chain-sort.js` 7/0。
 - **legacy 消化**：配置热更新白名单/校验/脱敏迁出 `src/core/40-config-admin.js`（legacy 1320→1214 行，core 40 模块）；`__debug` 新增 `sortChainByHealth`/`computeQualityHealthScore`（契约基线已同步）。
 - **产物与门禁**：构建产物 468938 bytes / 9212 行，`@version 9.11.0`；源仓 `npm test` 55 脚本全绿 + stress/mutation/verify-bundle/layer-check/docs-audit 全绿（明细见源仓 CHANGELOG/PROGRESS）。
+- **跨仓门禁夹具加固（推送后 CI 修复）**：`scripts/check_cross_repo_health_roundtrip.js` 的 X1/X2/X3 原硬编码当前版本 `8.16.0` 与未来版本 `9.9.9`，源仓升到 9.11.0 后 `9.9.9` 不再是未来版本导致 X2 失败；改为从源仓产物 `@version` 读取当前版本并动态 +1 次版本生成未来版本（现为 `9.12.0`），X1/X2/X3 分别覆盖旧账本恢复、未来版本 App/源双拒、非法结构清理（4/0）。源仓 `test/audit/aa-p3-persist.js` 同步改为动态推算未来版本，防止下次升版再过期。
 
 ## [音源 v9.10.0 架构收口同步：供应商元数据单一真源 + 按职责拆包 + K30 收口] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-19
 

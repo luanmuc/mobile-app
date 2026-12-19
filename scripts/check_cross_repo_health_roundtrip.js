@@ -86,6 +86,11 @@ const mod = loadTs('src/core/sourceHealthPersistence.ts')
 // 源仓产物是单例模块：整个脚本只 load 一次，restore 与 export 必须落在同一实例上，
 // 否则“恢复后导出为空”测出来的是模块隔离，不是恢复逻辑。
 const SRC = loadSource()
+// 当前音源版本从产物头读取；未来版本按当前版本动态推算，避免每升一版门禁夹具过期。
+const BUNDLE_VERSION = (fs.readFileSync(SRC_BUNDLE, 'utf8').match(/@version\s+(\d+\.\d+\.\d+)/) || [])[1]
+if (!BUNDLE_VERSION) throw new Error('无法从源仓产物解析 @version')
+const bumpMinor = v => { const [a, b] = v.split('.').map(Number); return `${a}.${b + 1}.0` }
+const FUTURE_VERSION = bumpMinor(BUNDLE_VERSION)
 const NOW = Date.now()
 
 const fakeStorage = () => {
@@ -135,11 +140,11 @@ const sourceApi = () => ({
   exportHealth: () => ({ promise: Promise.resolve(SRC.exportHealthState()) }),
 })
 
-check('X1 8.15.1 账本在 8.16.0 音源下完整恢复（App 不删、源不拒）', async() => {
+check(`X1 8.15.1 账本在当前 v${BUNDLE_VERSION} 音源下完整恢复（App 不删、源不拒）`, async() => {
   const st = fakeStorage()
   await st.saveData(mod.HEALTH_STATE_CANONICAL_KEY, moodState('8.15.1'))
   const apis = { suyinKuwo: sourceApi() }
-  const r = await mod.restoreSourceHealth(apis, 'suyinKuwo', '8.16.0', st, NOW)
+  const r = await mod.restoreSourceHealth(apis, 'suyinKuwo', BUNDLE_VERSION, st, NOW)
   assert(r.restored > 0, `健康态未恢复到源：${JSON.stringify(r)}`)
   // 源侧真的吃下了这份快照：立即导出应带着原熔断/摘除计数，而不是空账本。
   const exported = await apis.suyinKuwo.exportHealth().promise
@@ -162,14 +167,14 @@ check('X1b 源侧单独收到旧版本快照也必须接受（白名单不得成
   assert(s && s.breaker && s.breaker.failureCount === 3, `源侧恢复后计数丢失：${JSON.stringify(s)}`)
 })
 
-check('X2 未来版本快照在两仓都不被接受（不得回灌更新音源的元数据）', async() => {
+check(`X2 未来版本（${FUTURE_VERSION}）快照在两仓都不被接受（不得回灌更新音源的元数据）`, async() => {
   const st = fakeStorage()
-  await st.saveData(mod.HEALTH_STATE_CANONICAL_KEY, moodState('9.9.9'))
+  await st.saveData(mod.HEALTH_STATE_CANONICAL_KEY, moodState(FUTURE_VERSION))
   const apis = { suyinKuwo: sourceApi() }
-  const r = await mod.restoreSourceHealth(apis, 'suyinKuwo', '8.16.0', st, NOW)
+  const r = await mod.restoreSourceHealth(apis, 'suyinKuwo', BUNDLE_VERSION, st, NOW)
   assert(r.restored === 0, `未来版本竟被 App 恢复：${JSON.stringify(r)}`)
   // 直接绕过 App 喂给源，源也必须拒绝（两道闸都要挡住）。
-  const direct = SRC.restoreHealthState(Object.assign(moodState('9.9.9'), { sourceVersion: '9.9.9' }))
+  const direct = SRC.restoreHealthState(Object.assign(moodState(FUTURE_VERSION), { sourceVersion: FUTURE_VERSION }))
   assert(direct && direct.ok === false, `源侧未拒绝未来版本：${JSON.stringify(direct)}`)
 })
 
@@ -179,7 +184,7 @@ check('X3 空账本与非法结构仍被拒绝（跨版本放宽不得变成"什
   junk.sources = { suyinKuwo: { breaker: { state: 'nope' } } }
   await st.saveData(mod.HEALTH_STATE_CANONICAL_KEY, junk)
   const apis = { suyinKuwo: sourceApi() }
-  const r = await mod.restoreSourceHealth(apis, 'suyinKuwo', '8.16.0', st, NOW)
+  const r = await mod.restoreSourceHealth(apis, 'suyinKuwo', BUNDLE_VERSION, st, NOW)
   assert(r.restored === 0, `结构非法竟被恢复：${JSON.stringify(r)}`)
   assert(!st.map.has(mod.HEALTH_STATE_CANONICAL_KEY), '非法快照应被清理，不得留在盘上')
 })
