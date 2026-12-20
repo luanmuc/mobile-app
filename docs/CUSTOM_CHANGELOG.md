@@ -1,3 +1,13 @@
+## [音源 v9.14.0 洛雪音源包反混淆补查同步：新增三条网易补源] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/{zh-cn,zh-tw,en-us}.json` - 2026-12-20
+
+本地提交（待源仓 v9.14.0 推送后生效）；App 运行时逻辑/配置契约零改动，仅三语言健康面板新增源名称文案。
+
+- **新增 `cxzjaWy`（CXZJA 网易，wy11）**：`api.cxzja.cn/api/wymusic`，128k/320k/flac（hires 同 lossless flac16 不映射 flac24bit）；契约 `22 登记 / 20 上链 / 2 观察，默认开启 16`。
+- **新增 `bileizhenWy`（LeiZ 网易，wy12）**：`api.bileizhen.top/api/netease` 直出 206 音频流，hires 部分真 24bit、部分回退 flac16，交交付验真按实判档。
+- **新增 `nanorockyWy`（NanoRocky 网易，wy13）**：`metingapi.nanorocky.top/`，`br=999000` 实测 192kHz/24bit FLAC，flac/flac24bit 共用。
+- **文案**：三语言新增 `health_source_cxzjaWy` / `health_source_bileizhenWy` / `health_source_nanorockyWy`（CXZJA 网易 / CXZJA 網易 / CXZJA NetEase 等）；其余键不变。
+- **产物与门禁**：源仓 v9.14.0 产物 483823 bytes / 9524 行；三语言键数 1058→1061 对齐，App 侧文档与语言包 JSON 语法/键集校验通过。
+
 ## [音源 v9.13.0 洛雪音源包接入同步：星海后端扩 wy/kg + 长青海棠扩 wy] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/{zh-cn,zh-tw,en-us}.json` - 2026-12-20
 
 本地提交（待源仓 v9.13.0 推送后生效）；App 运行时逻辑/配置契约零改动，仅三语言健康面板源名称文案同步。
