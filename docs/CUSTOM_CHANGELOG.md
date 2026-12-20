@@ -1,3 +1,12 @@
+## [音源 v9.13.0 洛雪音源包接入同步：星海后端扩 wy/kg + 长青海棠扩 wy] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/{zh-cn,zh-tw,en-us}.json` - 2026-12-20
+
+本地提交（待源仓 v9.13.0 推送后生效）；App 运行时逻辑/配置契约零改动，仅三语言健康面板源名称文案同步。
+
+- **星海后端扩 wy/kg**：`xinghaiBackend` 平台 kw→kw/wy/kg（链位次 kw2/wy7/kg4）；wy `flac24bit→master` 实测 192kHz/24bit、kg `flac24bit→hires` 实测 44.1kHz/24bit 且用 `mainHash` 定位，kw 上限仍 flac；上游 429 显式归一 `RATE_LIMIT`。
+- **长青海棠（原长青kw）扩 wy**：`changqingVip` 更名长青海棠，平台 kw→kw/wy（kw6/wy10）；wy 走独立 JSON 接口 `/music/wy_song_kw.php`（主 `musicapi.haitangw.net` / 备 `music.haitangw.cc`），`standard/exhigh/lossless/sky` 四档，`flac24bit→sky` 实测 96kHz/24bit；kw 继续原 302 模板、上限 flac。
+- **文案**：`health_source_changqingVip` 三语言更新为 长青海棠（酷我/网易）/ 長青海棠（酷我/網易）/ Changqing Haitang (Kuwo/NetEase)；`health_source_xinghaiBackend` 名称无需改。
+- **产物与门禁**：源仓 v9.13.0 产物 473772 bytes / 9292 行，契约仍 19 登记 / 17 上链 / 2 观察、默认开启 13；源仓 `npm test`/stress/mutation/verify-bundle/docs-audit 全绿（明细见源仓 CHANGELOG/PROGRESS）。
+
 ## [音源 v9.12.0 架构收口同步：依赖显式化 + legacy 纯装配 + 兼容/配置冻结] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-19
 
 本地提交（待源仓 v9.12.0 推送后生效）；App 运行时代码/配置契约零改动（配置白名单键集/默认值不变，公共导出 27 项 / `__debug` 89 项不变）。
