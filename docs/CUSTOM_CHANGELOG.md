@@ -1,3 +1,14 @@
+## [音源 v10.0.0 源接入引擎 v2 同步：Manifest v2 + 故障域熔断 + 跨平台交付统一 + K32 播放反馈闭环] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-21
+
+本地提交（待源仓 v10.0.0 推送后生效）；App 运行时逻辑/配置契约/三语言文案零改动。
+
+- **Manifest v2 + 生成器**：22 个源清单声明 `handler/order/probe/endpoints/faultDomain/deliveryPlatform`；`generate-manifest` 生成 `generated.js`/`index.generated.js`/`docs/hostkeeper-allow.generated.txt` 并以 `--check` 防漂移；契约计数、源开关、探针表、跨平台交付映射全部读生成物。
+- **故障域熔断**：同上游域 2 个不同源在 60s 内基础设施失败 → 该域冷却 5min，链资格返回 `fault-domain-open` / `SOURCE_UNREACHABLE`；`NOT_FOUND` 等业务失败不计，任一源成功清零。
+- **跨平台交付统一**：`finalizeDelivery` 为所有成功/缓存/片段/过期/跨平台兜底统一补 `crossPlatform` 与 `fallback:{mode,from,to}`。
+- **K32 播放反馈闭环**：`reportPlayback` 失败清该源 `successCache` 与跨平台缓存、写最近健康窗口失败样本（不写累计取链账本）。
+- **契约面**：公共导出仍 27 项；`__debug` 89→101（新增验证/调试钩子，App 不消费）；core 46 模块；产物 514514 bytes / 10529 行；契约 22 登记 / 20 上链 / 2 观察、默认开启 16。
+- **跨仓联动**：源仓 `check-hostkeeper-allow.js` 检出 HostKeeper 缺少 `api.audius.co` / `api.vkeys.cn` / `api.xunhuisi.store` 3 条，已在 HostKeeper 仓 v1.2.0 本地提交补齐（allow 28→31，包 `HostKeeper-v1.2.0.zip` 453,919 字节，未推送）；源仓复查 24/24 域名覆盖。
+
 ## [音源 v9.15.0 可信调度修复同步：移除 verified 偏置 + 搜索源候选等待 + 健康分时间衰减] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-21
 
 本地提交（待源仓 v9.15.0 推送后生效）；App 运行时逻辑/配置契约/三语言文案零改动。
