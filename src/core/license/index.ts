@@ -36,6 +36,7 @@ import {
 } from './verify'
 
 export type { LicensePayload, RevokeList } from './verify'
+export { isLicenseCodeText, normalizeLicenseScanText } from './codec'
 
 export interface LicenseRecord {
   text: string

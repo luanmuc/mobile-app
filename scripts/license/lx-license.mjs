@@ -3,7 +3,7 @@
  * 离线授权签发工具（发布者本机使用，不进 CI、不读网络）
  *
  *   node scripts/license/lx-license.mjs keygen --dir <私钥目录>
- *   node scripts/license/lx-license.mjs issue --device ABCD-EFGH-JKMN-PQRS [--note 张三] [--days 30] [--seq 1]
+ *   node scripts/license/lx-license.mjs issue --device ABCD-EFGH-JKMN-PQRS [--note 张三] [--days 30] [--seq 1] [--qr 输出.png]
  *   node scripts/license/lx-license.mjs revoke --device ABCD-EFGH-JKMN-PQRS [--reason "转卖"] [--seq 2]
  *   node scripts/license/lx-license.mjs revoke --id LX-XXXX [--reason ...] [--seq 2]
  *   node scripts/license/lx-license.mjs verify --device ABCD-... --code "LXLIC1.xxx.yyy"
@@ -131,6 +131,16 @@ const cmdIssue = async(args) => {
   writeJson(LEDGER(dir), ledger)
   console.log(text)
   console.log(`\n# 授权 id=${id} 设备=${dev} ${payload.exp ? `到期=${new Date(payload.exp * 1000).toISOString()}` : '永久'}`)
+  if (args.qr) {
+    const qrPath = args.qr === true ? path.resolve(`${id}.png`) : path.resolve(String(args.qr))
+    fs.mkdirSync(path.dirname(qrPath), { recursive: true })
+    const qrMod = await import('qrcode')
+    const toBuffer = qrMod.toBuffer ?? qrMod.default?.toBuffer
+    if (typeof toBuffer !== 'function') throw new Error('qrcode 依赖不可用，无法生成二维码图片')
+    const png = await toBuffer(text, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 720 })
+    fs.writeFileSync(qrPath, png)
+    console.log(`# 二维码：${qrPath}`)
+  }
 }
 
 const cmdRevoke = async(args) => {

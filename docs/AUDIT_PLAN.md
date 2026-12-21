@@ -17,7 +17,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1061 键**、TS/TSX **549 文件**、`scripts/check_*.js` **56 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1325 条 = 计数型 549（文件）+ 18（文档）+ 非计数型断言 758 条**（6c 逐 ID 实算 50 脚本 / 758 条），算式 `1325 − 549 − 18 = 758` 自洽
+> - 硬数字：三语各 **1061 键**、TS/TSX **549 文件**、`scripts/check_*.js` **56 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1330 条 = 计数型 549（文件）+ 18（文档）+ 非计数型断言 763 条**（6c 逐 ID 实算 50 脚本 / 763 条），算式 `1330 − 549 − 18 = 763` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -177,7 +177,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 
 ### 6b. 全量脚本台账（56 个 `check_*.js`）
 
-> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（50 个脚本 / 758 条，ID 多重集）。
+> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（50 个脚本 / 763 条，ID 多重集）。
 
 | 脚本 | 条数 | 守什么 |
 |---|---:|---|
@@ -227,7 +227,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_download_persistence` / `_restore_runtime` / `_error_i18n` | 3 / 3 / 7 | 下载持久化/恢复/错误标点 |
 | `check_file_name_template_runtime` | 11 | 文件名 token 模板 |
 | `check_release_state_contract` | 6 | versionCode / README 同步 / 同步正则与文案不漂移 |
-| `check_license_system` | 8 | **L1~L8（离线授权）**：真跑 keygen→issue→verify→revoke（含改一位即拒）→ selftest 29 条真密码学断言 → 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 |
+| `check_license_system` | 10 | **L1~L10（离线授权）**：真跑 keygen→issue→verify→revoke（含改一位即拒）→ selftest 29 条真密码学断言 → 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → `--qr` 生成 PNG 二维码与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 |
 | `check_license_stress` | 18 | **S29 LS1~LS18（离线授权压测）**：2000 次验签 / 2000 次单字符篡改必拒 / 200 并发 / 2000 条吊销清单×1000 次查询 / 1MB 与 10MB 垃圾输入 / 10 万字符备注 / 500 组随机 fuzz / seq 边界（含 NaN）/ 1 万设备码派生 / 20 轮 100KB 往返 / 原型污染 / 中文 emoji / 两段码拼接 / 过期矩阵 / seq=2³¹；LS17/LS18 静态守 O(n²) 回退 |
 | `check_docs_consistency` | 18 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
@@ -235,7 +235,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_truth_gates` | 14 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
-### 6c. 断言 ID 台账（50 个脚本 / 761 条，ID 多重集）
+### 6c. 断言 ID 台账（50 个脚本 / 763 条，ID 多重集）
 
 > 6b 只比「条数」，抓不到**数量不变但某条断言被换掉**（把 HS3 换成 HS9、把 D5 改名 D5x）。
 > 本节要的是身份：每个脚本输出的 `✓ ID` / `✅ [ID]` 必须与下表**逐个 ID、逐个次数**相同。
@@ -243,7 +243,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 口径是**多重集**：同一个 ID 可以挂多条子断言（`H7×6`、`H6×7`、`I05×11` 表示该 ID 被印了这么多次），
 > 只比「ID 出现过」抓不到少一条子断言，所以连**次数**一起钉住。
 >
-> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（50 个 / 761 条）。尚未覆盖的脚本有断言不印 ID，
+> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（50 个 / 763 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
 > **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 549）、
@@ -308,7 +308,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_download_error_i18n` | 7 | I07-1 I07-2 I07-3 I07-4 I07-5 I07-6 I07-7 |
 | `check_file_name_template_runtime` | 11 | I05-1 I05-10 I05-11 I05-2 I05-3 I05-4 I05-5 I05-6 I05-7 I05-8 I05-9 |
 | `check_release_state_contract` | 6 | R-01-S1 R-01-S2 R-01-S3 R-01-W1 R-01-W2 R-01-W3 |
-| `check_license_system` | 8 | L1 L2 L3 L4 L5 L6 L7 L8 |
+| `check_license_system` | 10 | L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 |
 | `check_license_stress` | 18 | LS1 LS2 LS3 LS4 LS5 LS6 LS7 LS8 LS9 LS10 LS11 LS12 LS13 LS14 LS15 LS16 LS17 LS18 |
 | `check_cross_repo_linkage` | 9 | C1 C2 C3 C4 C5 C6 C7 C8 C9 |
 | `check_cross_repo_health_roundtrip` | 4 | X1 X1b X2 X3 |

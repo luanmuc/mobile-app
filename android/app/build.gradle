@@ -211,6 +211,8 @@ dependencies {
     // implementation "androidx.javascriptengine:javascriptengine:1.0.0-alpha07"
     // implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
     implementation 'wang.harlon.quickjs:wrapper-android:2.4.0'
+    // 离线授权二维码扫码：纯本地 ZXing 解码，不依赖 Google 服务/不联网
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     // 下载完成后写入音频标签（标题/歌手/专辑/封面），支持 mp3/flac/m4a 等
 
   if (hermesEnabled.toBoolean()) {

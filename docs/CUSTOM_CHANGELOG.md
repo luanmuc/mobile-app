@@ -1,3 +1,12 @@
+## [离线授权：激活码支持二维码扫码激活] `src/navigation/components/LicenseModal.tsx`、`scripts/license/lx-license.mjs` - 2026-12-21
+
+本地提交（待推送构建）；激活码格式、ed25519 验签、设备绑定与吊销逻辑零改动，原「复制设备码 → 粘贴激活码」流程完整保留。
+
+- **发布端**：`lx-license.mjs issue` 新增可选 `--qr <输出.png>`，在输出文本激活码的同时生成内容完全一致的二维码 PNG（`qrcode` 开发依赖，纠错 M，720px）；不带 `--qr` 行为不变。
+- **App 扫码激活**：激活页在粘贴框上方新增「扫码激活（二维码）」按钮与说明；Android 原生桥 `UtilsModule.scanQrCode()` 调用 `zxing-android-embedded:4.3.0`（纯本地解码，不依赖 Google 服务、不联网），仅识别 QR；扫码结果去空白后经 `isLicenseCodeText()` 形态预检，自动填入并复用现有 `activateLicense()` 验签 → 设备绑定 → 过期 → 吊销检查。
+- **错误处理**：取消扫码、拒绝相机权限、无原生桥（非 Android）与扫到非激活码二维码均有中文提示；原 `TextInput` +「激活」按钮不变，可继续粘贴。
+- **门禁**：`check_license_system` 8→10 项（L9 `--qr` 真出 PNG/魔数/内容预检与归一化；L10 原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归）；`docs/LICENSE_SYSTEM.md`、`README.md`、`docs/AGENTS.md`、`docs/AUDIT_PLAN.md` 同步。
+
 ## [音源 v10.0.0 源接入引擎 v2 同步：Manifest v2 + 故障域熔断 + 跨平台交付统一 + K32 播放反馈闭环] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-21
 
 本地提交（待源仓 v10.0.0 推送后生效）；App 运行时逻辑/配置契约/三语言文案零改动。

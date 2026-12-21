@@ -155,6 +155,56 @@ run('L6', '公钥与吊销清单产物格式正确', () => {
   assert.strictEqual(revoked.split('.').length, 3, 'revoked.json 应为三段式')
 })
 
+run('L9', '签发 --qr 生成 PNG 二维码，内容预检/归一化正常', () => {
+  const keyDir = path.join(tmpDir, 'keys-qr')
+  node([path.join('scripts/license/lx-license.mjs'), 'keygen', '--dir', keyDir])
+  const device = node(['--input-type=module', '-e', `
+    const v = await import('./src/core/license/verify.ts')
+    process.stdout.write(v.deriveDeviceCodeFromMaterial('gate-device-qr'))
+  `]).trim()
+  const qrOut = path.join(tmpDir, 'activation.png')
+  const issued = node([path.join('scripts/license/lx-license.mjs'), 'issue', '--device', device, '--note', '门禁二维码', '--qr', qrOut, '--dir', keyDir])
+  const code = issued.split('\n')[0].trim()
+  assert.ok(code.startsWith('LXLIC1.'), '带 --qr 时首行仍应是激活码文本')
+  assert.ok(fs.existsSync(qrOut), '--qr 未生成二维码文件')
+  const png = fs.readFileSync(qrOut)
+  assert.ok(png.length > 500, '二维码 PNG 太小')
+  assert.deepStrictEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], '二维码文件不是 PNG（魔数不对）')
+  const res = JSON.parse(node(['--input-type=module', '-e', `
+    const c = await import('./src/core/license/codec.ts')
+    const code = ${JSON.stringify(code)}
+    process.stdout.write(JSON.stringify({
+      valid: c.isLicenseCodeText(code),
+      spaced: c.isLicenseCodeText('  ' + code.slice(0, 24) + '\\n' + code.slice(24) + '  '),
+      rejectedUrl: c.isLicenseCodeText('https://example.com'),
+      rejectedTwoParts: c.isLicenseCodeText('LXLIC1.abc'),
+      normalized: c.normalizeLicenseScanText(' ' + code.slice(0, 10) + '\\n\\t' + code.slice(10) + ' ') === code,
+    }))
+  `]))
+  assert.strictEqual(res.valid, true, '签发内容应通过激活码形态预检')
+  assert.strictEqual(res.spaced, true, '二维码/相机带入的空白应被容忍')
+  assert.strictEqual(res.rejectedUrl, false, '非激活码 URL 必须被拒')
+  assert.strictEqual(res.rejectedTwoParts, false, '两段式垃圾必须被拒')
+  assert.strictEqual(res.normalized, true, '归一化应去掉全部空白')
+})
+
+run('L10', '扫码激活链路：原生桥/相机权限/ZXing 依赖/激活页按钮齐全', () => {
+  const java = read('android/app/src/main/java/cn/toside/music/mobile/utils/UtilsModule.java')
+  assert.ok(/public void scanQrCode\(Promise promise\)/.test(java), 'UtilsModule 缺 scanQrCode 原生桥')
+  assert.ok(/IntentIntegrator\.QR_CODE/.test(java), '扫码桥未限定二维码格式')
+  assert.ok(/MISSING_CAMERA_PERMISSION/.test(java), '扫码桥未处理拒绝相机权限的结果')
+  assert.ok(/public static void handleQrScanActivityResult/.test(java), '扫码桥缺 Activity 结果转发')
+  assert.ok(/handleQrScanActivityResult/.test(read('android/app/src/main/java/cn/toside/music/mobile/MainActivity.java')), 'MainActivity 未转发扫码结果')
+  assert.ok(/android\.permission\.CAMERA/.test(read('android/app/src/main/AndroidManifest.xml')), 'AndroidManifest 缺 CAMERA 权限')
+  assert.ok(/com\.journeyapps:zxing-android-embedded:4\.3\.0/.test(read('android/app/build.gradle')), 'build.gradle 缺 ZXing 离线扫码依赖')
+  assert.ok(/export const scanQrCode/.test(read('src/utils/nativeModules/utils.ts')), 'JS 封装缺 scanQrCode')
+  const modal = read('src/navigation/components/LicenseModal.tsx')
+  assert.ok(/handleScan/.test(modal) && /await scanQrCode\(\)/.test(modal), '激活页缺扫码按钮逻辑')
+  assert.ok(/submitCode\(text\)/.test(modal), '扫码后未复用同一激活校验入口')
+  assert.ok(/<TextInput/.test(modal) && /handleActivate/.test(modal), '原有粘贴激活入口被误删')
+  assert.ok(/export \{ isLicenseCodeText, normalizeLicenseScanText \}/.test(read('src/core/license/index.ts')), 'license 入口未导出扫码内容预检 helper')
+})
+
 run('L7', '私钥没有进仓库', () => {
   const suspicious = ['license.key', 'licensing/license.key', 'license-keys/license.key']
   for (const item of suspicious) {

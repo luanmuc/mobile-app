@@ -38,6 +38,13 @@ export const getAndroidId = async(): Promise<string | null> => {
     return null
   }
 }
+// 离线授权扫码：打开系统相机扫二维码，返回扫到的文本（取消/无权限时 reject 带 code）
+export const scanQrCode = async(): Promise<string> => {
+  if (typeof UtilsModule.scanQrCode !== 'function') {
+    throw Object.assign(new Error('当前平台不支持扫码'), { code: 'E_UNSUPPORTED' })
+  }
+  return UtilsModule.scanQrCode()
+}
 export const getAppSignatureSha256 = async(): Promise<string | null> => {
   try {
     return (await UtilsModule.getAppSignatureSha256()) ?? null

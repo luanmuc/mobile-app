@@ -151,6 +151,16 @@ export const normalizeDeviceCode = (code: string): string => {
   return code.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V')
 }
 
+// 激活码扫码结果归一化：二维码/相机可能带换行空白，验签前统一去掉。
+export const normalizeLicenseScanText = (raw: string): string => raw.replace(/\s+/g, '')
+
+// 只做二维码内容形态预检（真正的格式/签名/设备绑定校验仍由 verify.ts 负责）。
+export const isLicenseCodeText = (raw: string): boolean => {
+  const text = normalizeLicenseScanText(raw)
+  const parts = text.split('.')
+  return parts.length === 3 && parts[0] === 'LXLIC1' && /^[A-Za-z0-9_-]+$/.test(parts[1]) && /^[A-Za-z0-9_-]+$/.test(parts[2])
+}
+
 export const isValidDeviceCode = (code: string): boolean => {
   const clean = normalizeDeviceCode(code)
   if (clean.length !== DEVICE_CODE_LEN) return false

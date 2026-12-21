@@ -36,6 +36,9 @@ import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.WritableArray;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.bridge.WritableNativeArray;
+import com.google.zxing.client.android.Intents;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -55,6 +58,10 @@ import org.jaudiotagger.tag.images.ArtworkFactory;
 
 public class UtilsModule extends ReactContextBaseJavaModule {
   private final ReactApplicationContext reactContext;
+
+  // 离线授权扫码：同一时间只允许一个扫码请求，结果由 MainActivity.onActivityResult 回传
+  private static final int QR_SCAN_REQUEST_CODE = 0x4c51;
+  private static Promise qrScanPromise = null;
 
   private int listenerCount = 0;
 
@@ -687,6 +694,60 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     } catch (Exception e) {
       promise.reject("ERROR", e);
     }
+  }
+
+  /**
+   * 离线授权扫码：打开 ZXing 离线扫码页（只用相机与本地解码，不依赖 Google 服务、不联网），
+   * 返回二维码文本内容；激活页拿到后再交给现有 activateLicense() 验签。
+   */
+  @ReactMethod
+  public void scanQrCode(Promise promise) {
+    if (qrScanPromise != null) {
+      promise.reject("E_SCAN_BUSY", "扫码正在进行中");
+      return;
+    }
+    Activity activity = getCurrentActivity();
+    if (activity == null) {
+      promise.reject("E_NO_ACTIVITY", "当前页面不可用");
+      return;
+    }
+    qrScanPromise = promise;
+    try {
+      IntentIntegrator integrator = new IntentIntegrator(activity);
+      integrator.setRequestCode(QR_SCAN_REQUEST_CODE);
+      integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
+      integrator.setPrompt("扫描激活码二维码");
+      integrator.setBeepEnabled(false);
+      integrator.setOrientationLocked(true);
+      integrator.setTimeout(120000);
+      integrator.initiateScan();
+    } catch (Exception e) {
+      qrScanPromise = null;
+      promise.reject("E_SCAN_START", e);
+    }
+  }
+
+  /** 由 MainActivity.onActivityResult 转发；非扫码请求直接忽略。 */
+  public static void handleQrScanActivityResult(int requestCode, int resultCode, Intent data) {
+    if (requestCode != QR_SCAN_REQUEST_CODE) return;
+    Promise promise = qrScanPromise;
+    qrScanPromise = null;
+    if (promise == null) return;
+    if (resultCode == Activity.RESULT_CANCELED && data != null
+        && data.getBooleanExtra(Intents.Scan.MISSING_CAMERA_PERMISSION, false)) {
+      promise.reject("E_PERMISSION_DENIED", "未授予相机权限");
+      return;
+    }
+    IntentResult result = IntentIntegrator.parseActivityResult(resultCode, data);
+    if (result == null) {
+      promise.reject("E_SCAN_FAILED", "扫码结果为空");
+      return;
+    }
+    if (result.getContents() == null) {
+      promise.reject("E_SCAN_CANCELLED", "已取消扫码");
+      return;
+    }
+    promise.resolve(result.getContents());
   }
 }
 

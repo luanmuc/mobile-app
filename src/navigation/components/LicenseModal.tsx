@@ -4,12 +4,15 @@ import { Navigation } from 'react-native-navigation'
 
 import Text from '@/components/common/Text'
 import { createStyle, clipboardWriteText } from '@/utils/tools'
+import { scanQrCode } from '@/utils/nativeModules/utils'
 import { useTheme } from '@/store/theme/hook'
 import ModalContent from './ModalContent'
 import {
   activateLicense,
   deactivateLicense,
   getLicenseStatus,
+  isLicenseCodeText,
+  normalizeLicenseScanText,
   refreshRevocation,
   reloadSources,
   type LicenseStatus,
@@ -47,18 +50,23 @@ const Content = ({ componentId }: { componentId: string }) => {
     setMessage('设备码已复制，发给发布者换激活码')
   }
 
-  const handleActivate = async() => {
-    if (!code.trim()) {
+  const submitCode = async(raw: string) => {
+    const text = normalizeLicenseScanText(raw)
+    if (!text) {
       setError('先把激活码整段粘进来')
+      return
+    }
+    if (!isLicenseCodeText(text)) {
+      setError('激活码格式不对（应为完整的 LXLIC1.xxxxx.yyyyy）')
       return
     }
     setBusy(true)
     setError('')
     setMessage('')
     try {
-      const res = await activateLicense(code)
+      const res = await activateLicense(text)
       if (!res.ok) {
-        setError(res.error)
+        setError(res.error ?? '激活失败')
         return
       }
       setCode('')
@@ -73,6 +81,42 @@ const Content = ({ componentId }: { componentId: string }) => {
     } finally {
       setBusy(false)
     }
+  }
+
+  const handleActivate = () => {
+    void submitCode(code)
+  }
+
+  const handleScan = async() => {
+    if (busy) return
+    setError('')
+    setMessage('')
+    setBusy(true)
+    let raw = ''
+    try {
+      raw = await scanQrCode()
+    } catch (e) {
+      setBusy(false)
+      const errCode = (e as { code?: string })?.code
+      if (errCode === 'E_SCAN_CANCELLED') {
+        setMessage('已取消扫码')
+      } else if (errCode === 'E_PERMISSION_DENIED') {
+        setError('没有相机权限，无法扫码；请在系统设置里授权相机，或直接粘贴激活码')
+      } else if (errCode === 'E_UNSUPPORTED') {
+        setError('当前平台不支持扫码，请继续粘贴激活码')
+      } else {
+        setError(`扫码失败：${toLogText(e)}`)
+      }
+      return
+    }
+    setBusy(false)
+    const text = normalizeLicenseScanText(raw)
+    if (!isLicenseCodeText(text)) {
+      setError('扫到的不是激活码二维码（内容应以 LXLIC1. 开头）')
+      return
+    }
+    setCode(text)
+    await submitCode(text)
   }
 
   const handleDeactivate = async() => {
@@ -130,6 +174,15 @@ const Content = ({ componentId }: { componentId: string }) => {
         <Text size={12} style={styles.hint}>把这行发给发布者，换回一段只在这台设备有效的激活码。刷机、恢复出厂或换签名安装都会变。</Text>
 
         <Text style={styles.sectionLabel} size={13}>激活码</Text>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          disabled={busy}
+          onPress={() => { void handleScan() }}
+          style={{ ...styles.scanBtn, borderColor: theme['c-primary'], backgroundColor: theme['c-primary-alpha-900'], opacity: busy ? 0.6 : 1 }}
+        >
+          <Text size={14} color={theme['c-primary-font']}>扫码激活（二维码）</Text>
+        </TouchableOpacity>
+        <Text size={12} style={styles.scanHint}>扫描发布者发来的激活码二维码，自动填入并激活；也可以继续在下方粘贴。</Text>
         <TextInput
           value={code}
           onChangeText={setCode}
@@ -268,6 +321,19 @@ const styles = createStyle({
     lineHeight: 18,
     opacity: 0.65,
     marginBottom: 2,
+  },
+  scanBtn: {
+    height: 42,
+    borderWidth: 1,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  scanHint: {
+    lineHeight: 18,
+    opacity: 0.65,
+    marginBottom: 10,
   },
   input: {
     minHeight: 92,

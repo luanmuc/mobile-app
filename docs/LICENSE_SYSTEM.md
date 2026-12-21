@@ -1,7 +1,7 @@
 # 离线授权（激活码）系统设计
 
 > 目标：让这个定制版**只有拿到授权的人能用**，且授权**可撤销**；不依赖任何服务器。
-> 落地版本：`v1.9.4-b5`（2026-12-12 推送构建）。门禁脚本：`scripts/check_license_system.js`（功能，8 项）+ `scripts/check_license_stress.js`（压测，18 项），均进 CI `checks` job。
+> 落地版本：`v1.9.4-b5`（2026-12-12 推送构建）；2026-12-21 增补激活码二维码扫码（随下一构建出包，粘贴激活完整保留）。门禁脚本：`scripts/check_license_system.js`（功能，10 项）+ `scripts/check_license_stress.js`（压测，18 项），均进 CI `checks` job。
 
 ## 1. 先说边界：这套东西能防谁、不能防谁
 
@@ -24,12 +24,12 @@
 | `src/core/license/verify.ts` | 纯逻辑：授权码/吊销清单的验签与解析、seq 回滚判定（Node 侧共用同一份） | ✅ |
 | `src/core/license/index.ts` | App 胶水：采集设备指纹、AsyncStorage 落库、拉吊销清单、门禁判定、激活后热加载 | ✅ |
 | `src/core/license/pubkey.ts` | 内置公钥 + 吊销清单 URL + 前缀常量 | ✅ |
-| `src/navigation/components/LicenseModal.tsx` | 激活/状态页（设备码、粘贴激活码、吊销状态） | ✅ |
-| `android/.../UtilsModule.java` | 新增 `getAndroidId` / `getAppSignatureSha256` | ✅ |
+| `src/navigation/components/LicenseModal.tsx` | 激活/状态页（设备码复制、扫码激活、粘贴激活码、吊销状态） | ✅ |
+| `android/.../UtilsModule.java` | 新增 `getAndroidId` / `getAppSignatureSha256` / `scanQrCode`（离线 ZXing 扫码，MainActivity 回传结果） | ✅ |
 | `licensing/revoked.json` | 签名后的吊销清单（GitHub raw 静态文件） | ✅ |
-| `scripts/license/lx-license.mjs` | 签发工具：keygen / issue / revoke / publish / verify / list | ✅ |
+| `scripts/license/lx-license.mjs` | 签发工具：keygen / issue（`--qr <png>` 可选生成激活码二维码）/ revoke / publish / verify / list | ✅ |
 | `scripts/license/selftest.mjs` | 29 条真密码学自测 | ✅ |
-| `scripts/check_license_system.js` | 门禁：真跑签发链路 + 静态防回归（8 项） | ✅ |
+| `scripts/check_license_system.js` | 门禁：真跑签发链路 + `--qr` 二维码 + 静态防回归（10 项） | ✅ |
 | `scripts/check_license_stress.js` + `scripts/license/stress-worker.mjs` | 压测：大输入/并发/篡改/fuzz/边界 18 项（S29） | ✅ |
 | `~/.lx-license/license.key` | **ed25519 私钥** | ❌ 永不入库（`.gitignore` 已挡） |
 | `~/.lx-license/issued.json` | 签发台账（谁/哪台设备/何时） | ❌ 不入库（避免设备码进公开仓库） |
@@ -49,12 +49,14 @@ deviceCode = Base32Crockford(sha256(material))[:15] + 1位校验位  →  形如
 
 ## 4. 激活码
 
-文本形态三段式，整段复制粘贴，不手打：
+文本形态三段式，整段复制粘贴或扫码填入：
 
 ```
 LXLIC1.<base64url(payload JSON)>.<base64url(ed25519 签名)>
 payload = { v:1, dev:"设备码", exp:0|到期秒, seq:序号, id:"LX-XXXX-1", iat:签发秒, note?:"备注" }
 ```
+
+- **二维码扫码（2026-12-21 增补）**：二维码内容就是完整的 `LXLIC1.xxx.yyy` 文本，不新增格式、不改签名与验签分支。发布端 `issue --qr <输出.png>` 在输出文本码的同时生成一张 PNG（纠错级别 M、720px）；App 激活页「扫码激活（二维码）」调用离线 ZXing 相机扫码，扫到后去空白→`isLicenseCodeText()` 形态预检→自动填入并走同一个 `activateLicense()`（验签 → 设备码比对 → 过期判定 → 吊销检查）。取消扫码/拒绝相机权限/扫到非激活码二维码都有中文提示；原粘贴输入框与「激活」按钮保持不变。
 
 - 签名对象是**载荷的 base64url 字符串本身**（不是 JSON），避免"重新序列化后字节不一致"这类经典验签坑。
 - `exp = 0` 永久；`--days N` 可签临时码；`id` 用于按授权吊销。
@@ -93,8 +95,9 @@ node --experimental-strip-types --no-warnings scripts/license/lx-license.mjs key
 
 ```bash
 node --experimental-strip-types --no-warnings scripts/license/lx-license.mjs issue \
-  --device 0QGG-HXTZ-ME28-FV9X --note "老张" [--days 30]
-# 输出第一行就是整段激活码，直接发给对方；台账自动写到 ~/.lx-license/issued.json
+  --device 0QGG-HXTZ-ME28-FV9X --note "老张" [--days 30] [--qr activation.png]
+# 输出第一行就是整段激活码，直接发给对方；--qr 同时生成二维码图片（内容与文本码完全一致）
+# 台账自动写到 ~/.lx-license/issued.json
 ```
 
 撤销某个人的授权：
@@ -131,7 +134,7 @@ node --experimental-strip-types --no-warnings scripts/license/lx-license.mjs rev
 
 ## 10. 门禁与测试
 
-- `node scripts/check_license_system.js`：真跑 keygen→issue→verify→revoke（含"改一位即拒"）+ 跑 `selftest.mjs` + 静态核对门禁点/弹窗注册/原生桥/产物/私钥不入仓，共 **8 项**（L1~L8），已进 CI `checks` job。
+- `node scripts/check_license_system.js`：真跑 keygen→issue→verify→revoke（含"改一位即拒"）+ 跑 `selftest.mjs` + 静态核对门禁点/弹窗注册/原生桥/产物/私钥不入仓 + `issue --qr` 真出 PNG 二维码并校验魔数/内容预检/空白归一化 + 扫码原生桥/相机权限/ZXing 依赖/激活页按钮防回归，共 **10 项**（L1~L10），已进 CI `checks` job。
 - `node scripts/check_license_stress.js`：**18 项**（LS1~LS18）压力/边界——2000 次验签与 2000 次单字符篡改、200 并发、2000 条吊销清单×1000 次查询、1MB/10MB 垃圾、10 万字符备注、500 组 fuzz、seq 边界、1 万设备码派生、100KB 往返、原型污染、过期矩阵；LS17/LS18 静态钉住 `isRevokedBy` 单遍扫描与 `base32Encode` 不退化 O(n²)。首跑 17/1 的 LS2 是测试自身取位 bug（字母表 +64 绕回原字符），已修。
 - `node --experimental-strip-types --no-warnings scripts/license/selftest.mjs`：29 条密码学断言（设备码确定性/校验位/抄写容错、篡改/过期/换钥/跨设备拒收、吊销命中与 seq 回滚、编解码往返、仓库产物验签）。
 - 为什么用 `--experimental-strip-types` 直接加载 `.ts`：签发工具与 App 共用 `codec.ts` / `verify.ts`，从根上避免"两套实现漂移"。
