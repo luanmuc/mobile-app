@@ -3,6 +3,7 @@
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
 > **R90 底座变更（2026-11-28，已发布 v1.9.3-b1）**：上游 v1.9.3 已合入，App 代码基线由 `v1.9.2-b212` 推进到 `v1.9.3` 底座（已发布 `v1.9.3-b1`，CI `46126896696` success · 5m1s）。压测面新增：歌词时间标签 1 位毫秒（`.1` / `.12`）解析、wy 歌单 eapi 加载与带 token/不带 token 两种 cookie 路径、kg 搜索结果子项去重、歌词 `globalOffset` 偏移生效（原 `offset` 参数）、音频卸载开/关两态启动与播放（RNTP `3d5bae3`）。
+> **R99 变更（2026-12-22，本地提交未推送）**：衔接音源 v10.1.0：三语新增 1 个源标签 `health_source_kugouOfficial`，三语 1061→**1062**；源侧 23 登记/21 上链/2 观察、默认开启 17，新增 kg 直连源 / 落月 24bit / 汽水 WAV flac，App 平台枚举/运行时零改动；源健康面板/源管理联动文案三语对齐，压测面沿用 R95/E16。
 > **R98 变更（2026-12-20，随本次推送构建）**：衔接音源 v9.14.0：三语新增 3 个网易补源标签（`health_source_cxzjaWy`/`bileizhenWy`/`nanorockyWy`），三语 1058→**1061**；源侧 22 登记/20 上链/2 观察、默认开启 16 不变 App 平台枚举；源健康面板/源管理联动文案三语对齐，压测面沿用 R95/E16。
 > **R97 变更（2026-12-18，本地提交未推送）**：播放器仓 + 音频焦点 9 项修复配套压测/回归：RNTP 策略门禁 67→**85 条**（新增 USER_PLAY duck 恢复、duck 期间基准更新、restoreDuck、无限复核等），`check_pending_slots` 24 条、`check_resume_cancel_callsites` 9 条；App `check_volume_fade` 40→**41**（用户音量桥 vs 程序音量分流），`check_player_utils_runtime` 7→**9**（三条桥分流 + 未初始化守卫）。
 > **R95 变更（2026-12-18，随本次推送构建）**：衔接音源 v9.9.0：`check_source_platform_label` 三语补 4 个新源标签（`nianxinMcp`/`miguOfficial`/`qishuiFallback`/`kuwoStream`），三语 1054→**1058**；`check_source_contract` / `check_source_platform_label` / `check_source_health_persistence` / `check_cross_repo_linkage` 全量复跑；源侧 19 登记/17 上链/2 观察与 FLAC 24bit 判档不改变 App 平台枚举（qs 为源侧五平台兜底）。
@@ -63,7 +64,7 @@
 |---|---|---|---:|---|---|
 | E14 | 状态全枚举穷举 `check_health_state_enum.js` | L2 映射 | 22 | **已落地 22/0（R75，见 S26）** | 4 主状态 × reason × 手动/自动 × 播放态全组合（对应 G-A02） |
 | E15 | 错误码 **19** 全映射 `check_error_code_map.js` | L6 契约 | 10 | **已落地 10/0（R75，见 S27）**；并补 `player_error_unsupported` 三语文案 | **19** 个 `ERROR_CODES`（含 R71d 新增 `UNSUPPORTED_ACTION`）全部有中文文案（与 G-A01 同源） |
-| E16 | 三语 × 状态 × tone 渲染矩阵 `check_i18n_matrix.js` | L2 映射 | 12 | 待建 | 1061 键 × 三语 × tone 组合渲染 |
+| E16 | 三语 × 状态 × tone 渲染矩阵 `check_i18n_matrix.js` | L2 映射 | 12 | 待建 | 1062 键 × 三语 × tone 组合渲染 |
 | E18 | 播放所有权运行时 `check_playback_ownership_runtime.js` | L7 运行时 | 21 | **已落地 21/0**（原「未纳入矩阵」已收回） | `fallbackOwner` 所有权交接 |
 | E19 | 下载器队列压力 `check_download_queue.js` | L7 运行时 | 12 | 待建 | 并发队列、暂停/恢复、失败重排（对应 G-A03） |
 | E20 | 类型与语法全量 | L8 长稳 | 5 | **已被 `preflight` 覆盖**（`tsc --noEmit` + `eslint . --ext .js,.jsx,.ts,.tsx` + `check_ts_syntax`），不再单列 | 三道全绿即达；S24 额外要求 eslint 全仓而非只 `src` |
@@ -168,7 +169,7 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1061 键 / 549 文件 / 18 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1062 键 / 549 文件 / 18 篇 |
 
 > 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
 

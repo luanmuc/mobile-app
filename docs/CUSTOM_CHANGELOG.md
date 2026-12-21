@@ -1,3 +1,13 @@
+## [音源 v10.1.0 三源扩展同步：落月 flac24bit + 酷狗官方直连 + 汽水原始 WAV flac] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/*.json` - 2026-12-22
+
+本地提交（待源仓 v10.1.0 推送后生效）；App 运行时/配置契约零改动，仅补三语言新源标签与文档口径。
+
+- **落月 tx `flac24bit`**：`LUOYUE_TX_QUALITY` 增 `flac24bit:"14"`，`luoyueTx` 能力扩至 `flac24bit` 并四档探针；tx flac24bit 链为 `luoyueTx → nianxinMcp`。
+- **新增 `kugouOfficial`（酷狗官方直连，kg chain 2）**：`songsearch.kugou.com/song_search_v2` 搜索 + `trackercdn.kugou.com/i/v2/` tracker，纯 JS MD5 key；支持 `128k/320k/flac`，仅免费曲可出链，付费/版权曲明确 `NOT_FOUND`；登记源 22→23、上链 20→21、默认开启 16→17。
+- **汽水 `qishuiFallback` 扩 `flac`**：原始 WAV 分支走 `beta-luna.douyin.com/luna/h5/track_v2` 校验 track_id → `api-vehicle.volcengine.com/v1/video/url` 取 `data.video_list` 原始 WAV，失败不回落 320k AAC；128k/320k 仍走 AAC 链；`faultDomain` 独立为 `qishui`。
+- **契约面**：产物 537653 bytes / 11099 行；契约 **23 登记 / 21 上链 / 2 观察、默认开启 17**；端点登记 37 条；HostKeeper 派生清单 27 域名（新增 `songsearch.kugou.com`/`trackercdn.kugou.com`/`beta-luna.douyin.com`/`api-vehicle.volcengine.com`）。
+- **App 联动**：三语言新增 `health_source_kugouOfficial`（各 1062 键，原 1061）；`health_source_` 标签映射使健康面板/源管理显示「酷狗官方」；`AUDIT_PLAN` / `STRESS_PLAN` / `DOWNLOAD_DESIGN` 同步硬数字。
+
 ## [离线授权：激活码支持二维码扫码激活] `src/navigation/components/LicenseModal.tsx`、`scripts/license/lx-license.mjs` - 2026-12-21
 
 本地提交（待推送构建）；激活码格式、ed25519 验签、设备绑定与吊销逻辑零改动，原「复制设备码 → 粘贴激活码」流程完整保留。
