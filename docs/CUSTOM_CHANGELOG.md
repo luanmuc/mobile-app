@@ -1,3 +1,12 @@
+## [音源 v9.15.0 可信调度修复同步：移除 verified 偏置 + 搜索源候选等待 + 健康分时间衰减] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-21
+
+本地提交（待源仓 v9.15.0 推送后生效）；App 运行时逻辑/配置契约/三语言文案零改动。
+
+- **移除静态 `verified` 偏置**：`chainSortMetric` 删除 `verified +0.15`，`raceFirst` 删除 verified 抢先结算；冷启动排序与 `buildSourceChain` 一致。
+- **搜索匹配源不抢答**：`provider()` 由 `anchors` 派生 `matchMode`（`id`/`search`），`suyinKuwo`/`qishuiFallback`/`kuwoOfficial` 成功只写候选，仍有 ID 匹配源时等 `raceMatchWaitMs`；启用 `identityStrict` 拒绝无标签 ≥30s 片段兜底（短片段仍 `PREVIEW_FRAGMENT`）。
+- **健康分时间衰减**：最近 20 条 / 6h 半衰窗口，恢复健康态时清空；异常原曲时长 >24h 视为不可判定。
+- **产物与门禁**：源仓 v9.15.0 产物 488236 bytes / 9600 行；源仓 npm test/stress/mutation/verify-bundle/docs-audit 全绿（明细见源仓 CHANGELOG/PROGRESS）。
+
 ## [音源 v9.14.0 洛雪音源包反混淆补查同步：新增三条网易补源] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/{zh-cn,zh-tw,en-us}.json` - 2026-12-20
 
 本地提交（待源仓 v9.14.0 推送后生效）；App 运行时逻辑/配置契约零改动，仅三语言健康面板新增源名称文案。
