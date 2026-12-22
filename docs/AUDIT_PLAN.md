@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R101（2026-12-23，本地提交未推送）**：与音源 v10.3.0 联动对齐：三语言新增 `health_source_yunmgeKw` 源标签（云萌阁酷我），三语键 1063→**1064**；源侧新增 `yunmgeKw` 酷我链尾候选（kw11，仅 128k/320k/flac，按歌名+歌手查询并校验 `song_id===rid`、歌名/歌手/时长 ±5s，511/429 归一 `RATE_LIMIT`，token 来自公开脚本），契约 **25 登记 / 23 上链 / 2 观察、默认开启 19**；App 平台枚举/运行时/配置契约零改动；`MUSIC_SOURCE_GUIDE`/`CUSTOM_CHANGELOG`/`DOWNLOAD_DESIGN` 同步。
 > - **R100（2026-12-22，本地提交未推送）**：与音源 v10.2.0 联动对齐：三语言新增 `health_source_baimusicWy` 源标签，三语键 1062→**1063**；源侧新增 `baimusicWy` 网易链尾候选（wy14，128k/320k/flac，明文 HTTP 裸 IP、`flac24bit` 不映射）并将 CXZJA 429/511/514 归一 `RATE_LIMIT`；契约 24 登记 / 22 上链 / 2 观察、默认开启 18；App 平台枚举/运行时/配置契约零改动；`MUSIC_SOURCE_GUIDE`/`CUSTOM_CHANGELOG`/`DOWNLOAD_DESIGN` 同步。
 > - **R99（2026-12-22，本地提交未推送）**：与音源 v10.1.0 联动对齐：三语言新增 `health_source_kugouOfficial` 源标签，三语键 1061→**1062**；源侧新增酷狗官方直连源（契约 23 登记 / 21 上链 / 2 观察、默认开启 17），落月 tx 扩 flac24bit，汽水兜底扩原始 WAV flac；App 平台枚举/运行时/配置契约零改动；`MUSIC_SOURCE_GUIDE`/`CUSTOM_CHANGELOG`/`DOWNLOAD_DESIGN` 同步。
 > - **R98（2026-12-20，随本次推送构建）**：与音源 v9.14.0 联动对齐：三语新增 3 个网易补源标签（`health_source_cxzjaWy`/`bileizhenWy`/`nanorockyWy`），三语键 1058→**1061**；源侧契约 22 登记 / 20 上链 / 2 观察、默认开启 16，不改变 App 平台枚举；`MUSIC_SOURCE_GUIDE`/`CUSTOM_CHANGELOG`/`DOWNLOAD_DESIGN` 同步，App 代码/配置契约零改动。
@@ -19,7 +20,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1063 键**、TS/TSX **549 文件**、`scripts/check_*.js` **56 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1330 条 = 计数型 549（文件）+ 18（文档）+ 非计数型断言 763 条**（6c 逐 ID 实算 50 脚本 / 763 条），算式 `1330 − 549 − 18 = 763` 自洽
+> - 硬数字：三语各 **1064 键**、TS/TSX **549 文件**、`scripts/check_*.js` **56 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1330 条 = 计数型 549（文件）+ 18（文档）+ 非计数型断言 763 条**（6c 逐 ID 实算 50 脚本 / 763 条），算式 `1330 − 549 − 18 = 763` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -63,7 +64,7 @@
 | A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 10/0 |
 | A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 |
 | A-A07 | 配置契约 | `sourceConfig.ts` | `check_source_config_contract` 29/0；41 键（32 数字 + 9 布尔）三语 |
-| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1063 键、无重复、无缺占位符 |
+| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1064 键、无重复、无缺占位符 |
 | A-A09 | 播放/媒体/预算 | `playback*`、`media*` | 20/0、20/0、6/0 |
 | A-A10 | 日志目录/隐私 | `check_log_directory` | 15/0；无 URL/歌名/歌手 |
 | A-A11 | 仓库完成度 | 全仓 TODO/占位/半成品 | 逐条定性 |
@@ -125,7 +126,7 @@
 | 官方上游版本显示 + 更新提醒 + 一键更新顺序 | `apiSource.ts`、`Source.tsx` | 结构走查 | ✅ |
 | 听歌统计口径（playCount） | `player/playCount.ts` | 结构走查 | ✅ |
 | 内置音源自动升级（构建时统一拉取） | 构建脚本 | `check_release_state_contract`、`check_source_ci_gate` | ✅ |
-| 三语国际化（1063 键/失败标点/占位符/原生文案） | `src/lang/*.json` | `check_docs_consistency`、`check_ts_syntax` | ✅ |
+| 三语国际化（1064 键/失败标点/占位符/原生文案） | `src/lang/*.json` | `check_docs_consistency`、`check_ts_syntax` | ✅ |
 | 工程门禁（eslint/tsc/docs-audit/L4 巡检） | `scripts/check_*.js` **56 个**（`npm run preflight` 一键跑完 CI 同判据；`check_source_ci_gate` / `check_source_ci_gate_offline` 两个 API/离线专用脚本由 preflight 跳过并做等价校验。2026-11-21 补齐：`check_health_diagnostics_deep` / `_stress` 已进 `release.yml`；`check_source_ci_gate_offline` 与 `check_upstream_divergence` 按性质保留本地，前者因 CI 有 token、后者自述非阻塞） | preflight 实跑 **53/53 rc0**（2026-11-23 R85b 复跑 · 45.4s；G2 性能项单独串行，避免 8 路并发假红） / 新门禁自带负向自检 | ✅ |
 
 **状态说明**：✅ 有脚本断言且已审；📝 静态走查/待真机；车机版相关项已移出本计划。

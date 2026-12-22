@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R101 变更（2026-12-23，本地提交未推送）**：衔接音源 v10.3.0：三语新增 1 个源标签 `health_source_yunmgeKw`（云萌阁酷我），三语 1063→**1064**；源侧 25 登记/23 上链/2 观察、默认开启 19，新增 kw 链尾候选 `yunmgeKw`（仅 128k/320k/flac、song_id/歌名/歌手/时长校验、511/429 限流归一），App 平台枚举/运行时零改动；源健康面板/源管理联动文案三语对齐，压测面沿用 R95/E16。
 > **R100 变更（2026-12-22，本地提交未推送）**：衔接音源 v10.2.0：三语新增 1 个源标签 `health_source_baimusicWy`，三语 1062→**1063**；源侧 24 登记/22 上链/2 观察、默认开启 18，新增 wy 链尾候选 `baimusicWy` 与 CXZJA 514 限流归一，App 平台枚举/运行时零改动；源健康面板/源管理联动文案三语对齐，压测面沿用 R95/E16。
 > **R90 底座变更（2026-11-28，已发布 v1.9.3-b1）**：上游 v1.9.3 已合入，App 代码基线由 `v1.9.2-b212` 推进到 `v1.9.3` 底座（已发布 `v1.9.3-b1`，CI `46126896696` success · 5m1s）。压测面新增：歌词时间标签 1 位毫秒（`.1` / `.12`）解析、wy 歌单 eapi 加载与带 token/不带 token 两种 cookie 路径、kg 搜索结果子项去重、歌词 `globalOffset` 偏移生效（原 `offset` 参数）、音频卸载开/关两态启动与播放（RNTP `3d5bae3`）。
 > **R99 变更（2026-12-22，本地提交未推送）**：衔接音源 v10.1.0：三语新增 1 个源标签 `health_source_kugouOfficial`，三语 1061→**1062**；源侧 23 登记/21 上链/2 观察、默认开启 17，新增 kg 直连源 / 落月 24bit / 汽水 WAV flac，App 平台枚举/运行时零改动；源健康面板/源管理联动文案三语对齐，压测面沿用 R95/E16。
@@ -65,7 +66,7 @@
 |---|---|---|---:|---|---|
 | E14 | 状态全枚举穷举 `check_health_state_enum.js` | L2 映射 | 22 | **已落地 22/0（R75，见 S26）** | 4 主状态 × reason × 手动/自动 × 播放态全组合（对应 G-A02） |
 | E15 | 错误码 **19** 全映射 `check_error_code_map.js` | L6 契约 | 10 | **已落地 10/0（R75，见 S27）**；并补 `player_error_unsupported` 三语文案 | **19** 个 `ERROR_CODES`（含 R71d 新增 `UNSUPPORTED_ACTION`）全部有中文文案（与 G-A01 同源） |
-| E16 | 三语 × 状态 × tone 渲染矩阵 `check_i18n_matrix.js` | L2 映射 | 12 | 待建 | 1063 键 × 三语 × tone 组合渲染 |
+| E16 | 三语 × 状态 × tone 渲染矩阵 `check_i18n_matrix.js` | L2 映射 | 12 | 待建 | 1064 键 × 三语 × tone 组合渲染 |
 | E18 | 播放所有权运行时 `check_playback_ownership_runtime.js` | L7 运行时 | 21 | **已落地 21/0**（原「未纳入矩阵」已收回） | `fallbackOwner` 所有权交接 |
 | E19 | 下载器队列压力 `check_download_queue.js` | L7 运行时 | 12 | 待建 | 并发队列、暂停/恢复、失败重排（对应 G-A03） |
 | E20 | 类型与语法全量 | L8 长稳 | 5 | **已被 `preflight` 覆盖**（`tsc --noEmit` + `eslint . --ext .js,.jsx,.ts,.tsx` + `check_ts_syntax`），不再单列 | 三道全绿即达；S24 额外要求 eslint 全仓而非只 `src` |
@@ -170,7 +171,7 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1063 键 / 549 文件 / 18 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1064 键 / 549 文件 / 18 篇 |
 
 > 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
 

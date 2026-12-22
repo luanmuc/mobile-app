@@ -1,5 +1,13 @@
 ## [音源 v10.2.0 网易补源与限流修复同步：baimusicWy + CXZJA 514] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/*.json` - 2026-12-22
 
+## [音源 v10.3.0 酷我补源同步：yunmgeKw] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/*.json` - 2026-12-23
+
+本地提交（待源仓 v10.3.0 推送后生效）；App 运行时/配置契约零改动，仅补三语言新源标签与文档口径。
+
+- **新增 `yunmgeKw`（云萌阁酷我，kw chain 11，链尾候选）**：`https://api.yunmge.com/api/song_kuwo?token=<拾光公开 token>&name={歌名 歌手}&n=1&num=10`，仅接 128k/320k/flac；必须按歌名+歌手查询，返回 `song_id` 必须等于请求 rid，并校验歌名/歌手/时长 ±5s；`flac` 只取 `2000kflac` 且 `.flac` 结尾项，不接 `4000kflac/hires`；上游 1 req/s 限流 `code 511/429` 归一 `RATE_LIMIT`；token 来自公开脚本。
+- **契约面**：登记源 24→25、上链 22→23、默认开启 18→19；产物 551132 bytes / 11375 行；端点登记 39 条；HostKeeper 域名规则 29 条（新增 `api.yunmge.com`，裸 IP 仍 2 条）。
+- **App 联动**：三语言新增 `health_source_yunmgeKw`（各 1064 键，原 1063）；`health_source_` 标签映射使健康面板/源管理显示「云萌阁酷我」；`AUDIT_PLAN` / `STRESS_PLAN` / `DOWNLOAD_DESIGN` 同步硬数字。
+
 本地提交（待源仓 v10.2.0 推送后生效）；App 运行时/配置契约零改动，仅补三语言新源标签与文档口径。
 
 - **新增 `baimusicWy`（baimusic 网易，wy chain 14，链尾候选）**：`http://106.55.0.102/baimusic/musicurl.php?source=wy&musicId={wyid}&quality={128k|320k|flac}`，仅接实测有效的 128k/320k/flac；`flac24bit` 实测回退 128k mp3 不映射，`master` 未验真不映射；前置校验仅接受 `music.126.net` 直链并拒绝 `d1.music.126.net/dmusic/`；接口为明文 HTTP 裸 IP，仅作链尾候选。
