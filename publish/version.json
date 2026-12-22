@@ -1,7 +1,11 @@
 {
-  "version": "1.9.4-b17",
-  "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- f094bf77 docs(source): 同步音源 v10.1.0 酷狗官方标签与文档",
+  "version": "1.9.4-b18",
+  "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- b0f2f886 docs(source): 同步音源 v10.3.0 yunmgeKw 标签与文档\n- def4a147 docs(source): 同步音源 v10.2 baimusic 网易标签与文档",
   "history": [
+    {
+      "version": "1.9.4-b17",
+      "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- f094bf77 docs(source): 同步音源 v10.1.0 酷狗官方标签与文档"
+    },
     {
       "version": "1.9.4-b16",
       "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 01cbf150 feat(license): 激活码支持二维码扫码激活（保留粘贴激活）"
@@ -21,10 +25,6 @@
     {
       "version": "1.9.4-b12",
       "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 5d6b5a19 fix(health): traceId 改进程内单调序号，消除随机碰撞\n- 6b78be98 test(cross-repo): 跨仓未来版本夹具改为动态推算\n- 7af09b29 docs(app): 同步音源 v9.11.0 框架续作说明"
-    },
-    {
-      "version": "1.9.4-b11",
-      "desc": "基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：\n- 92724623 docs: 同步音源 v9.9.1 念心 12 秒试听闸门加固 + 裁决层收口（MUSIC_SOURCE_GUIDE / CUSTOM_CHANGELOG，待源仓推送后生效）"
     }
   ]
 }
