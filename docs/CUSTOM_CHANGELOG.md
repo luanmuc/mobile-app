@@ -1,3 +1,12 @@
+## [音源 v10.2.0 网易补源与限流修复同步：baimusicWy + CXZJA 514] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/*.json` - 2026-12-22
+
+本地提交（待源仓 v10.2.0 推送后生效）；App 运行时/配置契约零改动，仅补三语言新源标签与文档口径。
+
+- **新增 `baimusicWy`（baimusic 网易，wy chain 14，链尾候选）**：`http://106.55.0.102/baimusic/musicurl.php?source=wy&musicId={wyid}&quality={128k|320k|flac}`，仅接实测有效的 128k/320k/flac；`flac24bit` 实测回退 128k mp3 不映射，`master` 未验真不映射；前置校验仅接受 `music.126.net` 直链并拒绝 `d1.music.126.net/dmusic/`；接口为明文 HTTP 裸 IP，仅作链尾候选。
+- **`cxzjaWy` 限流归一**：429/511/514 统一归一 `RATE_LIMIT`（2026-12-22 实测上游返回 514「今日该接口请求次数已达上限」）。
+- **契约面**：登记源 23→24、上链 21→22、默认开启 17→18；产物 543098 bytes / 11223 行；端点登记 38 条；HostKeeper 域名规则仍 28 条（裸 IP 计入 `rawIpEndpoints` 2 条）。
+- **App 联动**：三语言新增 `health_source_baimusicWy`（各 1063 键，原 1062）；`health_source_` 标签映射使健康面板/源管理显示「baimusic 网易」；`AUDIT_PLAN` / `STRESS_PLAN` / `DOWNLOAD_DESIGN` 同步硬数字。
+
 ## [音源 v10.1.0 三源扩展同步：落月 flac24bit + 酷狗官方直连 + 汽水原始 WAV flac] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/*.json` - 2026-12-22
 
 本地提交（待源仓 v10.1.0 推送后生效）；App 运行时/配置契约零改动，仅补三语言新源标签与文档口径。
