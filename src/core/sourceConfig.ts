@@ -6,7 +6,7 @@
  * “面板能改、重启就回落”的两套白名单漂移。
  */
 
-export type SourceConfigValue = number | boolean
+export type SourceConfigValue = number | boolean | string
 export type NumericConfigValue = number
 
 export type ConfigErrorCode =
@@ -19,6 +19,9 @@ export type ConfigErrorCode =
   | 'above-max'
   | 'above-total-budget'
   | 'not-boolean'
+  | 'not-string'
+  | 'token-too-long'
+  | 'token-invalid'
   | 'missing'
 
 export interface NumericConfigSpec {
@@ -85,6 +88,14 @@ export const BOOL_CONFIG_KEYS = [
   'crossPlatformEnabled',
 ] as const
 
+/**
+ * v10.5.0：凭据源 token 键（只写不读，源侧 config 读模式返回 ***已设置***）。
+ * 不进 SOURCE_CONFIG_KEYS 数量契约（40 数字/9 布尔之外独立登记）；只对 active 凭据源开放。
+ */
+export const SECRET_CONFIG_KEYS = ['cxzjaWyToken', 'yunmgeKwToken'] as const
+export const SECRET_VALUE_MAX_LEN = 512
+export const SECRET_MASK = '***已设置***'
+
 export const SOURCE_CONFIG_KEYS = [...NUMERIC_CONFIG_KEYS, ...BOOL_CONFIG_KEYS] as const
 
 /** 音源 ZERO_ALLOWED_KEYS：只有这两个键允许 0 值 */
@@ -93,6 +104,15 @@ export const ZERO_ALLOWED_KEYS = ['verifyDurRatio', 'verifyDurGapSec'] as const
 const NUMERIC_KEY_SET: ReadonlySet<string> = new Set(NUMERIC_CONFIG_KEYS)
 const BOOL_KEY_SET: ReadonlySet<string> = new Set(BOOL_CONFIG_KEYS)
 const SOURCE_KEY_SET: ReadonlySet<string> = new Set(SOURCE_CONFIG_KEYS)
+const SECRET_KEY_SET: ReadonlySet<string> = new Set(SECRET_CONFIG_KEYS)
+const hasControlChar = (text: string): boolean => {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code < 32 || code === 127) return true
+  }
+  return false
+}
+const isValidSecretToken = (token: string): boolean => !/\s/.test(token) && !hasControlChar(token)
 const ZERO_ALLOWED_SET: ReadonlySet<string> = new Set(ZERO_ALLOWED_KEYS)
 
 export const CONFIG_LABEL_PREFIX = 'health_cfg_label_'
@@ -215,6 +235,14 @@ export const filterConfigForInjection = (
   const out: Record<string, SourceConfigValue> = {}
   if (!saved || typeof saved !== 'object') return out
   for (const [key, value] of Object.entries(saved as Record<string, unknown>)) {
+    if (SECRET_KEY_SET.has(key)) {
+      if (typeof value !== 'string') continue
+      const token = value.trim()
+      if (!token || token.length > SECRET_VALUE_MAX_LEN) continue
+      if (!isValidSecretToken(token)) continue
+      out[key] = token
+      continue
+    }
     if (!SOURCE_KEY_SET.has(key)) continue
     if (BOOL_KEY_SET.has(key)) {
       if (typeof value === 'boolean') out[key] = value
@@ -246,6 +274,27 @@ export interface ConfigUpdateResult {
 }
 
 /**
+ * v10.6.1：从全量校验结果中筛出真正变化的键，避免每次保存都提交 32 数字+9 布尔。
+ * 凭据键不在源侧读视图里（只回掩码），按「原为已设置掩码 or 新值非空」视为变更。
+ */
+export const pickChangedUpdates = (
+  configData: Record<string, unknown> | null | undefined,
+  updates: Record<string, SourceConfigValue>,
+): Record<string, SourceConfigValue> => {
+  const changed: Record<string, SourceConfigValue> = {}
+  if (!updates || typeof updates !== 'object') return changed
+  for (const [key, value] of Object.entries(updates)) {
+    if (SECRET_KEY_SET.has(key)) {
+      const wasSet = configData?.[key] === SECRET_MASK
+      if (wasSet || value !== '') changed[key] = value
+      continue
+    }
+    if (configData?.[key] !== value) changed[key] = value
+  }
+  return changed
+}
+
+/**
  * 保存校验：所有输入先全量校验，存在任一错误就整次不提交，
  * 由 UI 逐项提示，避免“填错了但提示已保存”的静默失败。
  */
@@ -253,6 +302,7 @@ export const buildConfigUpdates = (
   configData: Record<string, unknown> | null | undefined,
   inputs: Record<string, string>,
   bools: Record<string, boolean>,
+  secrets: Record<string, string> = {},
 ): ConfigUpdateResult => {
   const updates: Record<string, SourceConfigValue> = {}
   const errors: Record<string, ConfigErrorCode> = {}
@@ -318,12 +368,10 @@ export const buildConfigUpdates = (
   }
 
   for (const key of BOOL_CONFIG_KEYS) {
+    // v10.6.1：旧音源未暴露的布尔键直接跳过，不再让一个缺键阻断整次保存。
+    if (!(key in configData)) continue
     if (!(key in bools)) {
       errors[key] = 'missing'
-      continue
-    }
-    if (!(key in configData)) {
-      errors[key] = 'not-in-source'
       continue
     }
     const value = (bools as Record<string, unknown>)[key]
@@ -332,6 +380,32 @@ export const buildConfigUpdates = (
       continue
     }
     updates[key] = value
+  }
+
+  // v10.5.0：凭据 token（只传用户本次改动过的键；空串=清空）
+  for (const [key, raw] of Object.entries(secrets)) {
+    if (!SECRET_KEY_SET.has(key)) {
+      errors[key] = 'not-in-source'
+      continue
+    }
+    if (!configData || !(key in configData)) {
+      errors[key] = 'not-in-source'
+      continue
+    }
+    if (typeof raw !== 'string') {
+      errors[key] = 'not-string'
+      continue
+    }
+    const token = raw.trim()
+    if (token.length > SECRET_VALUE_MAX_LEN) {
+      errors[key] = 'token-too-long'
+      continue
+    }
+    if (token && !isValidSecretToken(token)) {
+      errors[key] = 'token-invalid'
+      continue
+    }
+    updates[key] = token
   }
 
   if (Object.keys(errors).length) return { updates: {}, errors }

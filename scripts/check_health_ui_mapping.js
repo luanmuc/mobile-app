@@ -103,8 +103,8 @@ check('U8 全局探测明确提示“会实际应用结果”', () => {
 })
 
 check('U9 主状态与 reason 一一映射，无未知 reason', () => {
-  const known = new Set(['ELIGIBLE', 'PENDING_SAMPLE', 'DEGRADED', 'PLAYBACK_FAILED', 'RESOLVE_FAILED', 'RATE_LIMITED', 'QUALITY_OPEN', 'QUALITY_HALF_OPEN', 'SOURCE_SLEEPING', 'AUTO_OFF_PROBE', 'USER_OFF', 'DEFAULT_OFF'])
-  const cases = [{}, { reqCount: 0, probeCount: 0 }, { state: 'open' }, { state: 'half-open' }, { rateLimitActive: true }, { successRate: 0, healthScore: -9 }, { playDead: true }, { resolveDead: true }, { enabled: false, sleeping: true }, { autoOff: true, offReason: 'AUTO_OFF_PROBE' }, { userEnabled: false, offReason: 'USER_OFF' }, { enabled: false, userEnabled: false, offReason: 'DEFAULT_OFF' }]
+  const known = new Set(['ELIGIBLE', 'PENDING_SAMPLE', 'DEGRADED', 'PLAYBACK_FAILED', 'RESOLVE_FAILED', 'RATE_LIMITED', 'QUALITY_OPEN', 'QUALITY_HALF_OPEN', 'FAULT_DOMAIN_OPEN', 'QUALITY_SHORT_CIRCUIT', 'PREVIEW_COOLDOWN', 'CHAIN_BLOCKED', 'SOURCE_SLEEPING', 'AUTO_OFF_PROBE', 'USER_OFF', 'DEFAULT_OFF'])
+  const cases = [{}, { reqCount: 0, probeCount: 0 }, { state: 'open' }, { state: 'half-open' }, { rateLimitActive: true }, { successRate: 0, healthScore: -9 }, { playDead: true }, { resolveDead: true }, { enabled: false, sleeping: true }, { autoOff: true, offReason: 'AUTO_OFF_PROBE' }, { userEnabled: false, offReason: 'USER_OFF' }, { enabled: false, userEnabled: false, offReason: 'DEFAULT_OFF' }, { eligible: false, eligibilityReason: 'fault-domain-open' }, { eligible: false, eligibilityReason: 'quality-short-circuit' }, { eligible: false, eligibilityReason: 'preview_cooldown' }, { eligible: false, eligibilityReason: 'something-new' }, { eligible: false, eligibilityReason: 'rate-limited' }]
   for (const c of cases) {
     const r = st.classifyHealthMainState({ ...base, ...c }, !(c.reqCount === 0 && c.probeCount === 0))
     assert(known.has(r.reason), `未知 reason ${r.reason}`)
@@ -145,6 +145,44 @@ check('U12 趋势弹窗下线但趋势数据仍进诊断包与 trend_decline 判
   assert(ui.includes("getQuerier('trend')"), 'loadHealth 应继续自动读取趋势')
   assert(ui.includes('setTrendData(history)'), '趋势历史应写入 state')
   assert(ui.includes('refreshDiagnostics(data, history)'), '趋势历史应参与诊断构建')
+})
+
+
+check('U13 权威资格裁决与平台风险进入页面消费', () => {
+  assert(ui.includes('getBlockedPlatforms(item)'), '未展示逐平台受限')
+  assert(ui.includes('_platformRisk'), '未消费 _platformRisk')
+  assert(ui.includes("t('health_platform_risk'"), '缺平台风险提示文案')
+  assert(ui.includes("t('health_platform_limited'"), '缺平台受限文案')
+  const blocked = st.classifyHealthMainState({ ...base, eligible: false, eligibilityReason: 'fault-domain-open' }, true)
+  assert(blocked.state === 'degraded' && blocked.reason === 'FAULT_DOMAIN_OPEN', 'fault-domain-open 未降级：' + JSON.stringify(blocked))
+  const qsc = st.classifyHealthMainState({ ...base, eligible: false, eligibilityReason: 'quality-short-circuit' }, true)
+  assert(qsc.state === 'degraded' && qsc.reason === 'QUALITY_SHORT_CIRCUIT', 'quality-short-circuit 未降级：' + JSON.stringify(qsc))
+  const unknown = st.classifyHealthMainState({ ...base, eligible: false, eligibilityReason: 'brand-new' }, true)
+  assert(unknown.state === 'degraded' && unknown.reason === 'CHAIN_BLOCKED', '未知 eligible 原因未兜底：' + JSON.stringify(unknown))
+  const list = st.getBlockedPlatforms({ platformEligibility: { kw: { eligible: true }, mg: { eligible: false, reason: 'preview_cooldown', code: 'PREVIEW_COOLDOWN' } } })
+  assert(list.length === 1 && list[0].platform === 'mg', 'getBlockedPlatforms 错：' + JSON.stringify(list))
+})
+
+check('U14 配置弹窗：凭据不回填明文、可显式清除、只提交变更、无 debug 日志', () => {
+  assert(!ui.includes('[debug] getQuerier'), '残留 debug 日志')
+  assert(!ui.includes('savedConfig[k]'), '仍把本地明文 token 回填到密码框')
+  assert(ui.includes('health_credentials_clear'), '缺凭据清除入口')
+  assert(ui.includes('pickChangedUpdates(configData'), '保存未过滤未变更键')
+})
+
+check('U15 摘要 token 输入与状态绑定为同一 setter；手动刷新不被 trend 阻塞', () => {
+  assert(ui.includes("const [digestToken, setDigestTokenValue] = useState('')"), '缺少 digestToken 状态')
+  assert(ui.includes('value={digestToken}') && ui.includes('onChangeText={setDigestTokenValue}'), '摘要输入未绑定同一状态')
+  const snapIdx = ui.indexOf('setSnapshot(data)')
+  const clearIdx = ui.indexOf('if (shouldClearHealthLoading(silent, seq, loadingOwnerSeqRef.current)) setLoading(false)', snapIdx)
+  const trendIdx = ui.indexOf("getQuerier('trend')", snapIdx)
+  assert(snapIdx > -1 && clearIdx > snapIdx && trendIdx > clearIdx, 'loading 未在 trend 之前释放')
+})
+
+check('U16 暂停源点击恢复启用 + 配置弹窗主题色', () => {
+  assert(ui.includes('resolveToggleEnabled(item)'), 'toggleSource 未使用统一目标')
+  assert(ui.includes("styles.modalContent, { backgroundColor: theme['c-content-background'] }"), '弹窗未使用主题背景')
+  assert(!/modalContent:[\s\S]{0,80}backgroundColor:\s*'#fff'/.test(ui), 'modalContent 仍写死白底')
 })
 
 console.log(`\n${passed} passed, ${failures.length} failed`)

@@ -20,6 +20,7 @@ export interface DigestEvent {
   code?: string
   latencyMs?: number
   context?: string
+  fragment?: boolean
   // 采集端早已写入（healthLog 的 quality），这里补声明才能进摘要：
   // 没有它，云端只能看到「某源失败」，看不到「哪个档失败」。
   quality?: string
@@ -58,7 +59,15 @@ export interface HealthDigest {
   window_hours: number
   probe: DigestBucket
   play: DigestBucket
-  chain: { total: number, ok: number, failures: Array<{ source: string, code: string, at: string }> }
+  /** 片段/试听交付：不计入 play 成功率，避免 12 秒试听把真机成功率抬高 */
+  preview: DigestBucket
+  chain: {
+    total: number
+    ok: number
+    failures: Array<{ source: string, code: string, at: string }>
+    /** 按采集上下文拆分（user/refresh/preload/unknown），避免预加载 attempts 混进正式播放口径 */
+    by_context: Record<string, DigestSourceCount>
+  }
   recent_events: Array<{ at: string, kind: string, source?: string, code?: string, q?: string, ms?: number }>
 }
 
@@ -85,7 +94,8 @@ export const buildDigest = (events: DigestEvent[], meta: DigestMeta): HealthDige
 
   const probe: DigestBucket = { total: 0, ok: 0, by_source: {}, by_quality: {} }
   const play: DigestBucket = { total: 0, ok: 0, by_source: {}, by_quality: {} }
-  const chain: HealthDigest['chain'] = { total: 0, ok: 0, failures: [] }
+  const preview: DigestBucket = { total: 0, ok: 0, by_source: {}, by_quality: {} }
+  const chain: HealthDigest['chain'] = { total: 0, ok: 0, failures: [], by_context: {} }
 
   for (const e of inWindow) {
     const src = e.sourceId ?? e.platform ?? 'unknown'
@@ -96,12 +106,23 @@ export const buildDigest = (events: DigestEvent[], meta: DigestMeta): HealthDige
     } else if (e.event === 'play_result') {
       // probe 上下文不是用户播放，必须排除，否则真机播放率被探测样本污染
       if (e.context === 'probe') continue
+      // 片段/试听交付不是完整播放：单独进 preview 桶，不抬高 play 成功率。
+      if (e.fragment === true) {
+        preview.total++
+        if (e.ok) preview.ok++
+        count(preview, src, e.quality, !!e.ok)
+        continue
+      }
       play.total++
       if (e.ok) play.ok++
       count(play, src, e.quality, !!e.ok)
     } else if (e.event === 'chain_result') {
       chain.total++
       if (e.ok) chain.ok++
+      const ctxKey = clip(e.context, 20) ?? 'unknown'
+      const ctxRow = chain.by_context[ctxKey] || (chain.by_context[ctxKey] = { total: 0, ok: 0 })
+      ctxRow.total++
+      if (e.ok) ctxRow.ok++
       if (!e.ok && chain.failures.length < 200) {
         chain.failures.push({
           source: clip(e.sourceId ?? e.platform, 40) ?? 'unknown',
@@ -153,6 +174,7 @@ export const buildDigest = (events: DigestEvent[], meta: DigestMeta): HealthDige
     window_hours: DIGEST_WINDOW_HOURS,
     probe,
     play,
+    preview,
     chain,
     recent_events: failures,
   }

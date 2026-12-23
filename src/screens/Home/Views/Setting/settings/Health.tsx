@@ -13,12 +13,15 @@ import {
   BOOL_CONFIG_DEFAULT,
   BOOL_CONFIG_KEYS,
   CONFIG_UNIT_CONFIG,
+  SECRET_CONFIG_KEYS,
+  SECRET_MASK,
   buildConfigUpdates,
+  pickChangedUpdates,
   configDescKey,
   configLabelKey,
   msToDisplay,
 } from '@/core/sourceConfig'
-import { buildHealthSummary, buildQualityMatrixRows, classifyHealthMainState, hasHealthSample, shouldClearHealthLoading } from '@/core/healthStatus'
+import { buildHealthSummary, buildQualityMatrixRows, classifyHealthMainState, getBlockedPlatforms, hasHealthSample, resolveToggleEnabled, shouldClearHealthLoading } from '@/core/healthStatus'
 import { bindHealthSource } from '@/core/healthSourceBinding'
 import { buildEvidencePackage, buildHealthReport, type HealthReport } from '@/core/healthDiagnostics'
 import { buildHealthDiagnosticsView, localizeHealthFinding } from '@/core/healthDiagnosticsView'
@@ -70,6 +73,15 @@ interface HealthItem {
   // 旧界面于是把"正在退避、完全不参与竞速"的源显示成正常。这两个字段分开用。
   rateLimitUntil?: number
   rateLimitActive?: boolean
+  // 源仓权威资格裁决与逐平台资格：主状态/平台受限提示消费
+  eligible?: boolean
+  eligibilityReason?: string | null
+  eligibilityCode?: string | null
+  platformEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null }>
+  offReason?: string | null
+  userEnabled?: boolean
+  autoOff?: boolean
+  resolveDead?: boolean
 }
 type HealthSnapshot = Record<string, HealthItem>
 
@@ -112,7 +124,7 @@ export default memo(() => {
   const [expandedQuality, setExpandedQuality] = useState<string | null>(null)
   const [probeInfo, setProbeInfo] = useState('')
   // v8.17：真机摘要上报（PAT 只存本机）
-  const [digestToken, setDigestTokenInput] = useState('')
+  const [digestToken, setDigestTokenValue] = useState('')
   const [digestStatus, setDigestStatus] = useState('')
   const [digestBusy, setDigestBusy] = useState(false)
 
@@ -124,7 +136,7 @@ export default memo(() => {
   useEffect(() => {
     void getDigestToken().then(token => {
       if (isUnmountedRef.current) return
-      setDigestTokenInput(token)
+      setDigestTokenValue(token)
     })
   }, [])
   const [probingId, setProbingId] = useState('')
@@ -136,6 +148,9 @@ export default memo(() => {
   const [configBools, setConfigBools] = useState<Record<string, boolean>>({})
   // v8.11.7：逐项校验错误（保存前全量校验，任一错误整次不提交）
   const [configErrors, setConfigErrors] = useState<Record<string, string>>({})
+  // v10.5.0：凭据源 token（本机保存，启动注入；只对改动过的键提交，空串=清空）
+  const [configSecrets, setConfigSecrets] = useState<Record<string, string>>({})
+  const [secretDirty, setSecretDirty] = useState<Record<string, boolean>>({})
   // v8.0：趋势图相关 state
   const [trendData, setTrendData] = useState<Array<{ timestamp: number, sources: Record<string, { score: number | null, successRate: number | null }> }>>([])
   // 2.4：本地诊断报告（最近异常 + 一键导出）
@@ -226,24 +241,29 @@ export default memo(() => {
       setSnapshot(data)
       // 成功拿到数据说明音源支持 health action，之前的 error（如"未检测到音源"）是误报，清空
       setError('')
+      // 快照已到即结束手动刷新 loading；趋势是附加信息，不能把刷新按钮拖到 23s 桥超时。
+      if (shouldClearHealthLoading(silent, seq, loadingOwnerSeqRef.current)) setLoading(false)
 
-      // 自动获取趋势数据，判断健康分连续下降（提前预警）
-      try {
-        const trendQuerier = getQuerier('trend')
-        if (trendQuerier) {
+      // 自动获取趋势数据，判断健康分连续下降（提前预警）——后台读取，不阻塞快照展示
+      void (async() => {
+        try {
+          const trendQuerier = getQuerier('trend')
+          if (!trendQuerier) {
+            void refreshDiagnostics(data, [])
+            return
+          }
           const trendPromise = trendQuerier().promise
           const trendResult = await trendPromise as { history?: Array<{ timestamp: number, sources: Record<string, { score: number | null, successRate: number | null }> }> } | null
-          // 历史快照结构固定为 { timestamp, sources }，显式声明类型，避免下游 entry/s 变成隐式 any
           const history = trendResult?.history ?? []
           if (isUnmountedRef.current || seq !== healthReqSeqRef.current) return
           setTrendData(history)
           void refreshDiagnostics(data, history)
+        } catch (e) {
+          // trend 获取失败不影响主流程，静默忽略
+          logger.warn('Health', `趋势自动加载失败: ${String(e)}`)
+          if (!isUnmountedRef.current && seq === healthReqSeqRef.current) void refreshDiagnostics(data, [])
         }
-      } catch (e) {
-        // trend 获取失败不影响主流程，静默忽略
-        logger.warn('Health', `趋势自动加载失败: ${String(e)}`)
-        if (seq === healthReqSeqRef.current) void refreshDiagnostics(data, [])
-      }
+      })()
     } catch (e: any) {
       if (!silent && seq === healthReqSeqRef.current) {
         logger.warn('Health', String(e?.message ?? e))
@@ -302,10 +322,6 @@ export default memo(() => {
     setError('')
     setConfigErrors({})
     const querier = getQuerier('config')
-    logger.info('Health', `[debug] getQuerier(config) = ${querier ? 'function' : 'null'}`)
-    const apis = globalThis.lx?.apis
-    logger.info('Health', `[debug] apis keys = ${Object.keys(apis ?? {}).join(',')}`)
-    logger.info('Health', `[debug] apis.wy keys = ${Object.keys(apis?.wy ?? {}).join(',')}`)
     if (!querier) {
       setError(t('health_no_source'))
       return
@@ -324,6 +340,10 @@ export default memo(() => {
       setConfigBools(Object.fromEntries(
         BOOL_CONFIG_KEYS.map(k => [k, typeof res?.[k] === 'boolean' ? res[k] as boolean : BOOL_CONFIG_DEFAULT[k]]),
       ))
+      // v10.6.1：不再把本地明文 token 回填到密码框；已设置状态只看源侧掩码，
+      // 未改动不提交，点「清除」才发送空串（避免明文进入 UI 状态）。
+      setConfigSecrets(Object.fromEntries(SECRET_CONFIG_KEYS.map(k => [k, ''])))
+      setSecretDirty({})
       setShowConfigModal(true)
     } catch (e: any) {
       logger.warn('Health', String(e?.message ?? e))
@@ -336,13 +356,19 @@ export default memo(() => {
     setError('')
     setConfigErrors({})
     const querier = getQuerier('config')
-    const { updates, errors } = buildConfigUpdates(configData, configInputs, configBools)
+    const secretUpdates: Record<string, string> = {}
+    for (const key of SECRET_CONFIG_KEYS) {
+      if (secretDirty[key]) secretUpdates[key] = configSecrets[key] ?? ''
+    }
+    const { updates: allUpdates, errors } = buildConfigUpdates(configData, configInputs, configBools, secretUpdates)
     const errorKeys = Object.keys(errors)
     if (errorKeys.length) {
       setConfigErrors(errors)
       setError(t('health_config_errors', { n: errorKeys.length }))
       return
     }
+    // v10.6.1：只提交真正变化的键（此前 32 数字+9 布尔每次全量提交，无改动分支不可达）
+    const updates = pickChangedUpdates(configData, allUpdates)
     try {
       if (Object.keys(updates).length === 0) {
         setShowConfigModal(false)
@@ -353,14 +379,20 @@ export default memo(() => {
         const { promise } = querier(updates)
         await promise
       }
-      await saveData('lx_source_config', updates)
+      // v10.5.0：合并本地旧配置，未改动的凭据 token 不因保存面板而丢失
+      let prevSaved: Record<string, unknown> = {}
+      try {
+        prevSaved = (await getData<Record<string, unknown>>('lx_source_config')) ?? {}
+      } catch {}
+      await saveData('lx_source_config', { ...prevSaved, ...updates })
       setShowConfigModal(false)
+      setSecretDirty({})
       setProbeInfo(t('health_config_saved', { n: Object.keys(updates).length }))
     } catch (e: any) {
       logger.warn('Health', String(e?.message ?? e))
       setError(t('health_config_save_failed'))
     }
-  }, [t, configInputs, configBools, configData])
+  }, [t, configInputs, configBools, configData, configSecrets, secretDirty])
 
 
   // v8.14：行内单源探测——只读（apply=false），不关闭/启用/暂停任何源，不改全局健康状态。
@@ -446,7 +478,8 @@ export default memo(() => {
     }
     setTogglingId(id)
     try {
-      const { promise } = querier(id, !item.enabled)
+      // v10.6.1：暂停源（休眠/摘除）点击即恢复启用并清账；不再因 enabled=true 把「暂停中」误发成关闭
+      const { promise } = querier(id, resolveToggleEnabled(item))
       await promise
       if (isUnmountedRef.current) return
       await loadHealth(true)
@@ -488,6 +521,9 @@ export default memo(() => {
       'above-max': 'above_max',
       'above-total-budget': 'above_total_budget',
       'not-boolean': 'not_boolean',
+      'not-string': 'not_string',
+      'token-too-long': 'token_too_long',
+      'token-invalid': 'token_invalid',
       missing: 'missing',
       __form: 'not_in_source',
     }
@@ -496,6 +532,11 @@ export default memo(() => {
   const platformSummary = snapshot?._platformSummary as Record<string, { degraded: boolean, activeCount: number, deadCount: number }> | undefined
   const fallbackPlatform = snapshot?._fallbackPlatform as string | undefined
   const degradedPlatforms = platformSummary ? Object.entries(platformSummary).filter(([, v]) => v.degraded).map(([k]) => platformLabel(k)) : []
+  // v10.6.1：消费源快照 _platformRisk（覆盖缺口/单源风险），不再把风险平台静默当健康
+  const platformRisks = snapshot?._platformRisk
+    ? Object.entries(snapshot._platformRisk as Record<string, { risk?: string, reason?: string, reviewAt?: string | null }>)
+      .filter(([, v]) => v && (v.risk ?? v.reason))
+    : []
 
   const items = snapshot ? Object.entries(snapshot)
     .filter(([id]) => !id.startsWith('_')) // 过滤平台聚合等特殊字段
@@ -551,16 +592,24 @@ export default memo(() => {
     setDigestBusy(true)
     setDigestStatus(t('health_digest_pushing'))
     void (async() => {
-      const r = await uploadDigestNow(digestToken || undefined)
-      setDigestStatus(r.ok ? t('health_digest_ok') : `${t('health_digest_fail')} ${r.reason}${r.detail ? ' ' + r.detail : ''}`)
+      try {
+        const r = await uploadDigestNow(digestToken || undefined)
+        setDigestStatus(r.ok ? t('health_digest_ok') : `${t('health_digest_fail')} ${r.reason}${r.detail ? ' ' + r.detail : ''}`)
+      } catch (e: any) {
+        setDigestStatus(`${t('health_digest_fail')} ${String(e?.message || e)}`)
+      }
     })().finally(() => { setDigestBusy(false) })
   }
 
   const clearDigestToken = () => {
     void (async() => {
-      await setDigestToken('')
-      setDigestTokenInput('')
-      setDigestStatus(t('health_digest_cleared'))
+      try {
+        await setDigestToken('')
+        setDigestTokenValue('')
+        setDigestStatus(t('health_digest_cleared'))
+      } catch (e: any) {
+        setDigestStatus(String(e?.message || e))
+      }
     })()
   }
 
@@ -594,16 +643,29 @@ export default memo(() => {
         {
           // v8.0：平台级降级提示条
           degradedPlatforms.length ? (
-            <View style={[styles.summary, { backgroundColor: '#fffbe6' }]}>
+            <View style={[styles.summary, { backgroundColor: theme['c-primary-background-active'] }]}>
               <Text size={12} color="#d48806">{t('health_platform_degraded', { platforms: degradedPlatforms.join(t('health_list_separator')) })}</Text>
               {fallbackPlatform ? <Text size={11} color={theme['c-font-label']}>{t('health_platform_fallback', { platform: platformLabel(fallbackPlatform) })}</Text> : null}
             </View>
           ) : null
         }
         {
+          // v10.6.1：平台风险提示（源快照 _platformRisk；不再只展示平台全挂提示）
+          platformRisks.length ? (
+            <View style={[styles.summary, { backgroundColor: theme['c-primary-background-active'] }]}>
+              {platformRisks.map(([platform, risk]) => (
+                <View key={platform}>
+                  <Text size={12} color="#d48806">{t('health_platform_risk', { platform: platformLabel(platform), risk: risk.risk ?? '-' })}</Text>
+                  {risk.reason ? <Text size={10} color={theme['c-font-label']}>{risk.reason}</Text> : null}
+                </View>
+              ))}
+            </View>
+          ) : null
+        }
+        {
           // 趋势预警单一来源：直接展示本地诊断报告里的 trend_decline finding
           trendDeclineFindings.length ? (
-            <View style={[styles.summary, { backgroundColor: '#fff2e8' }]}>
+            <View style={[styles.summary, { backgroundColor: theme['c-primary-background-active'] }]}>
               <Text size={12} color="#fa541c">{t('health_declining')} {trendDeclineFindings.map(f => f.title).join(t('health_list_separator'))}</Text>
               <Text size={11} color={theme['c-font-label']}>{t('health_decline_hint')}</Text>
             </View>
@@ -751,6 +813,7 @@ export default memo(() => {
                   const shortQualities = item.qualityShortCircuit
                     ? Object.entries(item.qualityShortCircuit).filter(([, v]) => v).map(([q]) => q.toUpperCase())
                     : []
+                  const blockedPlatforms = getBlockedPlatforms(item)
                   const stateColor = status.tone === 'ok' ? '#52c41a'
                     : status.tone === 'warn' ? '#faad14'
                       : status.tone === 'bad' ? '#ff4d4f'
@@ -772,6 +835,14 @@ export default memo(() => {
                           : null}
                         {shortQualities.length
                           ? <Text size={9} color="#faad14">{t('health_quality_short_circuit', { q: shortQualities.join('/') })}</Text>
+                          : null}
+                        {blockedPlatforms.length
+                          ? <Text size={9} color="#faad14">{t('health_platform_limited', {
+                            platforms: blockedPlatforms.map((b) => {
+                              const detail = b.code ?? b.reason
+                              return `${platformLabel(b.platform)}${detail ? `(${detail})` : ''}`
+                            }).join('/'),
+                          })}</Text>
                           : null}
                         {shortQualities.length
                           ? (
@@ -863,7 +934,7 @@ export default memo(() => {
           <Text size={11} color={theme['c-font-label']} style={{ marginTop: 4 }}>{t('health_digest_desc')}</Text>
           <TextInput
             value={digestToken}
-            onChangeText={setDigestTokenInput}
+            onChangeText={setDigestTokenValue}
             placeholder={t('health_digest_placeholder')}
             autoCapitalize={'none'}
             autoCorrect={false}
@@ -885,7 +956,7 @@ export default memo(() => {
     {/* v8.0：配置编辑弹窗 */}
     <Modal visible={showConfigModal} animationType="slide" transparent={true}>
       <View style={styles.modalOverlay}>
-        <View style={styles.modalContent}>
+        <View style={[styles.modalContent, { backgroundColor: theme['c-content-background'] }]}>
           <Text size={16} color={theme['c-font']} style={styles.modalTitle}>{t('health_config_title')}</Text>
           {error ? <Text size={11} color="#ff4d4f">{error}</Text> : null}
           <ScrollView style={styles.modalScroll}>
@@ -940,11 +1011,62 @@ export default memo(() => {
               })}
             {configData ? (
               <View style={styles.configSection}>
+                <Text size={12} color={theme['c-font']}>{t('health_credentials_title')}</Text>
+                <Text size={10} color={theme['c-font-label']}>{t('health_credentials_desc')}</Text>
+              </View>
+            ) : null}
+            {configData && SECRET_CONFIG_KEYS.map(key => {
+              const configured = configData[key] === SECRET_MASK
+              const markedClear = secretDirty[key] && (configSecrets[key] ?? '') === ''
+              return (
+                <View key={key} style={styles.configBlock}>
+                  <Text size={12} color={theme['c-font']} style={styles.configLabel}>{tt(configLabelKey(key)) || key}</Text>
+                  <Text size={10} color={theme['c-font-label']} style={styles.configDesc}>{tt(configDescKey(key))}</Text>
+                  <TextInput
+                    style={[styles.configInput, { borderColor: theme['c-border-background'], color: theme['c-font'] }]}
+                    value={configSecrets[key] ?? ''}
+                    onChangeText={(text) => {
+                      setConfigSecrets(prev => ({ ...prev, [key]: text }))
+                      setSecretDirty(prev => ({ ...prev, [key]: true }))
+                      setConfigErrors(prev => {
+                        if (!prev[key]) return prev
+                        const next = { ...prev }
+                        delete next[key]
+                        return next
+                      })
+                    }}
+                    placeholder={markedClear ? t('health_credentials_clear_placeholder') : configured ? t('health_credentials_set_placeholder') : t('health_credentials_empty_placeholder')}
+                    placeholderTextColor={theme['c-font-label']}
+                    secureTextEntry={true}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  {configured && !markedClear ? (
+                    <Button
+                      style={styles.presetBtn}
+                      onPress={() => {
+                        setConfigSecrets(prev => ({ ...prev, [key]: '' }))
+                        setSecretDirty(prev => ({ ...prev, [key]: true }))
+                        setConfigErrors(prev => {
+                          if (!prev[key]) return prev
+                          const next = { ...prev }
+                          delete next[key]
+                          return next
+                        })
+                      }}
+                    >{t('health_credentials_clear')}</Button>
+                  ) : null}
+                  {configErrors[key] ? <Text size={10} color="#ff4d4f">{configErrorText(configErrors[key])}</Text> : null}
+                </View>
+              )
+            })}
+            {configData ? (
+              <View style={styles.configSection}>
                 <Text size={12} color={theme['c-font']}>{t('health_advanced_toggle')}</Text>
                 <Text size={10} color={theme['c-font-label']}>{t('health_advanced_warning')}</Text>
               </View>
             ) : null}
-            {configData && BOOL_CONFIG_KEYS.map(key => (
+            {configData && BOOL_CONFIG_KEYS.filter(key => key in configData).map(key => (
               <View key={key} style={styles.configSwitchRow}>
                 <View style={styles.configSwitchText}>
                   <Text size={12} color={theme['c-font']}>{tt(configLabelKey(key)) || key}</Text>
@@ -1072,7 +1194,6 @@ const styles = StyleSheet.create({
     padding: 16,
     maxHeight: '80%',
     width: '100%',
-    backgroundColor: '#fff',
   },
   modalTitle: {
     marginBottom: 12,

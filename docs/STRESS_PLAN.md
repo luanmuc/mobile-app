@@ -2,6 +2,9 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R104 变更（2026-12-23，本地提交未推送）**：App 音源健康审计全量修复：主状态消费源 `eligible`（故障域熔断/档位短路/预览冷却/未知兜底）、逐平台受限与 `_platformRisk` 展示、真机摘要 fragment 单列 `preview` + chain `by_context`、启动恢复竞态（8 个 health action 等待 restore）、手动刷新 loading 快于 trend、暂停源点击恢复启用、凭据仅清除需显式标记/只提交变更键、6 源三语名称、日志倒序读到 limit 即停；三语 1075→**1089**；`ui_mapping` 16/0、`digest` 13/0、`source_config_contract` 36/0。
+> **R103 变更（2026-12-23，本地提交未推送）**：衔接音源 v10.6.0：`qishuiFallback` 默认关闭（默认开启 16），App 健康页 `DEFAULT_OFF` 展示与源管理开关回归；`health-daily` 默认启用源连续 ≥3 天全失败治理章节与 `defaultFailStreaks`；App 零代码改动（三语仍 1075 键），仅文档同步。
+> **R102 变更（2026-12-23，本地提交未推送）**：衔接音源 v10.5.0：三语新增凭据配置 UI/错误码 11 键，三语 1064→**1075**；App `check_source_config_contract` 扩 SC26（合法更新/空串清空）与 SC27（非法值整次不提交）32 通过 / 0 失败；凭据只写不读、响应/日志掩码；源侧共享基础设施域名到期 30/14/7 天三级预警（V7 四档分档 + health-daily 章节/JSON）。
 > **R101 变更（2026-12-23，本地提交未推送）**：衔接音源 v10.3.0：三语新增 1 个源标签 `health_source_yunmgeKw`（云萌阁酷我），三语 1063→**1064**；源侧 25 登记/23 上链/2 观察、默认开启 19，新增 kw 链尾候选 `yunmgeKw`（仅 128k/320k/flac、song_id/歌名/歌手/时长校验、511/429 限流归一），App 平台枚举/运行时零改动；源健康面板/源管理联动文案三语对齐，压测面沿用 R95/E16。
 > **R100 变更（2026-12-22，本地提交未推送）**：衔接音源 v10.2.0：三语新增 1 个源标签 `health_source_baimusicWy`，三语 1062→**1063**；源侧 24 登记/22 上链/2 观察、默认开启 18，新增 wy 链尾候选 `baimusicWy` 与 CXZJA 514 限流归一，App 平台枚举/运行时零改动；源健康面板/源管理联动文案三语对齐，压测面沿用 R95/E16。
 > **R90 底座变更（2026-11-28，已发布 v1.9.3-b1）**：上游 v1.9.3 已合入，App 代码基线由 `v1.9.2-b212` 推进到 `v1.9.3` 底座（已发布 `v1.9.3-b1`，CI `46126896696` success · 5m1s）。压测面新增：歌词时间标签 1 位毫秒（`.1` / `.12`）解析、wy 歌单 eapi 加载与带 token/不带 token 两种 cookie 路径、kg 搜索结果子项去重、歌词 `globalOffset` 偏移生效（原 `offset` 参数）、音频卸载开/关两态启动与播放（RNTP `3d5bae3`）。
@@ -33,11 +36,11 @@
 | S4 | 日志目录 | `check_log_directory.js` | 15 | 公共优先、500 文件回迁、1 万次补齐 | 15/0 |
 | S5 | 状态分类重构 | `check_health_status_refactor.js` | 19 | 手动/自动/休眠/播放摘除、288 结构全枚举、**业务否定分流（HS15~HS19，R71d 起）** | 19/0 |
 | S6 | 4 主状态+reason | `check_health_state_v2.js` | 7 | 4 主状态、reason、UI 消费 | 7/0 |
-| S7 | UI 映射 | `check_health_ui_mapping.js` | 12 | 文案/颜色、质量矩阵、三语 | 12/0 |
+| S7 | UI 映射 | `check_health_ui_mapping.js` | 16 | 文案/颜色、质量矩阵、三语、资格裁决、平台风险、凭据弹窗 | 16/0 |
 | S8 | 事件链路 | `check_health_event_pipeline.js` | 10 | eventId 去重、traceId、脱敏 | 10/0 |
 | S9 | 持久化 v2 | `check_health_persistence_v2.js` | 9 | v1 拒绝、容量/版本边界 | 9/0 |
 | S10 | 异常聚合 | `check_health_anomaly_v2.js` | 8 | 异常分级、错误码分组 | 8/0 |
-| S11 | 配置契约 | `check_source_config_contract.js` | 29 | 41 键、数字/布尔边界 | 29/0 |
+| S11 | 配置契约 | `check_source_config_contract.js` | 36 | 41 键、数字/布尔边界、资格裁决、pickChangedUpdates | 36/0 |
 | S12 | 音源契约 | `check_source_contract.js` | 15 | **14 action + au 默认下线**、v2 envelope、fallbackOwner | 15/0 |
 | S13 | 源健康持久化 | `check_source_health_persistence.js` | 18 | v2 导出/恢复、拒绝敏感字段、限流三字段 | 18/0 |
 | S16 | 请求档矩阵 | `check_quality_request_runtime.js` | 12 | 自定义源/内置源双裁剪、片段缓存回读 | 12/0 |
@@ -45,7 +48,7 @@
 | S18 | 片段/下载/播放服务 | `check_source_platform_label`、`check_player_service_runtime`、`check_download_persistence`、`check_download_restore_runtime` | 13+10+3+3 | 试听标签、片段不回报成功、恢复不丢任务 | 各 0 失败 |
 | S19 | 跨仓健康态往返 | `check_cross_repo_health_roundtrip.js` | 4 | 旧版本快照按数值比较接受、白名单不放宽结构 | 4/0（需双仓） |
 | S20 | 口径门禁（含计划唯一/SDK/超时清理） | `check_truth_gates.js` | 14 | 版本/脚本数/依赖 sha/**G21**/**G22**/**G23**/**G27** | 14 断言（**12 个 G 编号**，编号不连续）全一致 |
-| S21 | 真机摘要上报 | `check_health_digest.js` | 12 | 5000 事件/24h 窗口、probe 不计播放、失败明细 200 截断、20h 节流、队列 7 条 7 天、Issue 围栏格式、无硬编码凭据、三语键、**单飞锁**、**报告体字段白名单（D1~D3）** | 12/0 |
+| S21 | 真机摘要上报 | `check_health_digest.js` | 13 | 5000 事件/24h 窗口、probe 不计播放、失败明细 200 截断、20h 节流、队列 7 条 7 天、Issue 围栏格式、无硬编码凭据、三语键、**单飞锁**、**报告体字段白名单（D1~D3）** | 12/0 |
 | S22 | telemetry 入库契约（跨仓） | `lx-telemetry/test/*.test.js` | 41 | 审计 9 + 压测 29 + T5 2 + 完整性 1：合法入库/去重/围栏/非法字段/48KB 边界/深嵌套/1000·10000 行吞吐 | 41/0 |
 | S24 | **全仓裸 console 归零（R74）** | `check_log_redaction` + `eslint . --ext .js,.jsx,.ts,.tsx`（`no-console` 覆盖 `src/**/*.ts(x)`） | 4 | 唯一合法出口为 `logger.ts:48` 的 `console.warn`（带 `eslint-disable-next-line`）；其余 `src` 下 `console.*` 一律 0；`scripts/` 与 `src` 同一 lint 面，本地只跑 `eslint src` 会漏 | 4/0 + eslint 全仓 rc0 |
 | S25 | **`logger` 写盘 IO 成本（R74b）** | `check_log_redaction` 的 G3 + 人工代码走查 | —（走查项，不产断言） | `tag==='PlaySource'` 时 `info/error` 走 `force=true` 绕过 `enableDebugLog`，每次 4~6 次 RNFS 调用；**切源常规路径的 `try toggle to` 必须是 `debug` 不是 `info`** | 走查结论：`music/utils.ts` 两处已为 `debug`；G3（`logger.ts:48` 唯一 `console.warn`）由 S24 的 `check_log_redaction` 4/0 覆盖 |
@@ -117,8 +120,8 @@ node scripts/docs-audit.js --dry-run
 | 定制功能 | 压测脚本 | 条数 | 压测边界 |
 |---|---|---:|---|
 | 音源健康·诊断 | `check_health_diagnostics_stress` + `check_health_diagnostics_deep` + `check_health_diagnostics_view` | **14+51+25=90** | 1 万事件/5MB 截尾/200 错误码/10 万聚合/1 万构建 |
-| 音源健康·状态/UI/事件/持久化 | `check_health_status_refactor` + `check_health_state_v2` + `check_health_ui_mapping` + `check_health_event_pipeline` + `check_health_persistence_v2` + `check_health_anomaly_v2` + `check_source_health_persistence` | **19+7+12+10+9+8+18=93** | 状态机/去重/v1 拒绝/容量版本边界/业务否定分流 |
-| 音源管理 | `check_source_config_contract` + `check_source_contract` | **29+15=44** | 39 键/数字布尔边界/14 action + au 默认下线/envelope |
+| 音源健康·状态/UI/事件/持久化 | `check_health_status_refactor` + `check_health_state_v2` + `check_health_ui_mapping` + `check_health_event_pipeline` + `check_health_persistence_v2` + `check_health_anomaly_v2` + `check_source_health_persistence` | **19+7+16+10+9+8+18=97** | 状态机/去重/v1 拒绝/容量版本边界/业务否定分流 |
+| 音源管理 | `check_source_config_contract` + `check_source_contract` | **36+15=51** | 39 键/数字布尔边界/14 action + au 默认下线/envelope |
 | 下载管理器 | `check_download_persistence` + `check_download_restore_runtime` | 3+3 | 恢复不丢任务/路径/覆盖 |
 | 播放器核心 | `check_player_service_runtime` + `check_media_body` | 10+… | 服务运行时/媒体信封 |
 | 播放失败与预算 | `check_playback_budget` | 21 | 24s 预算/attempts 落盘/失败段不丢档 |
@@ -171,7 +174,7 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1064 键 / 549 文件 / 18 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1089 键 / 549 文件 / 18 篇 |
 
 > 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
 

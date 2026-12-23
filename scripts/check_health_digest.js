@@ -141,6 +141,23 @@ check('A12 失败明细带档位；同毫秒同源不同档不合并、同档重
   assert(dup.recent_events.length === 1, '同档同毫秒未去重：' + dup.recent_events.length)
 })
 
+
+check('A13 片段试听不计入 play，单列 preview；chain 按 context 拆分', () => {
+  const d = D.buildDigest([
+    ev({ event: 'play_result', ok: true, fragment: true, quality: '128k' }),
+    ev({ event: 'play_result', ok: false, fragment: true, code: 'FRAGMENT', quality: 'flac' }),
+    ev({ event: 'play_result', ok: true }),
+    ev({ event: 'chain_result', ok: true, context: 'preload' }),
+    ev({ event: 'chain_result', ok: false, context: 'user', code: 'NETWORK_TIMEOUT' }),
+    ev({ event: 'chain_result', ok: true, context: 'refresh' }),
+  ], meta)
+  assert(d.play.total === 1 && d.play.ok === 1, '片段被计入 play：' + JSON.stringify(d.play))
+  assert(d.preview.total === 2 && d.preview.ok === 1, 'preview 桶错：' + JSON.stringify(d.preview))
+  assert(d.preview.by_quality['128k'].total === 1 && d.preview.by_quality.flac.total === 1, 'preview 档位桶错')
+  assert(d.chain.total === 3 && d.chain.ok === 2, 'chain 总数不应变：' + JSON.stringify(d.chain))
+  assert(d.chain.by_context.preload.total === 1 && d.chain.by_context.user.ok === 0 && d.chain.by_context.refresh.ok === 1, 'chain by_context 错：' + JSON.stringify(d.chain.by_context))
+})
+
 console.log(`\n摘要契约：${passed} 通过 / ${failures.length} 失败`)
 if (require.main === module) process.exit(failures.length ? 1 : 0)
 module.exports = { failures }

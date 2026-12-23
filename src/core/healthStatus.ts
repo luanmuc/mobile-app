@@ -23,6 +23,10 @@ export type HealthMainReason =
   | 'RATE_LIMITED'
   | 'QUALITY_OPEN'
   | 'QUALITY_HALF_OPEN'
+  | 'FAULT_DOMAIN_OPEN'
+  | 'QUALITY_SHORT_CIRCUIT'
+  | 'PREVIEW_COOLDOWN'
+  | 'CHAIN_BLOCKED'
   | 'SOURCE_SLEEPING'
   | 'AUTO_OFF_PROBE'
   | 'USER_OFF'
@@ -42,8 +46,13 @@ export interface HealthStatusItem {
   rateLimitActive?: boolean
   userEnabled?: boolean
   autoOff?: boolean
-  offReason?: 'USER_OFF' | 'AUTO_OFF_PROBE' | 'SLEEPING' | 'PLAY_DEAD' | 'DEFAULT_OFF' | null
+  offReason?: string | null
   offAt?: number
+  // 音源 v10.x 快照的权威只读裁决：无样本/旧源可不带，带时必须优先于页面自行推断。
+  eligible?: boolean
+  eligibilityReason?: string | null
+  eligibilityCode?: string | null
+  platformEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null }>
 }
 
 export interface HealthMainResult {
@@ -60,6 +69,30 @@ export const hasHealthSample = (item: Pick<HealthStatusItem, 'reqCount' | 'probe
  * 单一裁决：关闭/暂停优先，其次待采样、降级、可用。
  * offReason 是开关权威；不再从旧 enabled/sleeping 字段推断第二套状态。
  */
+/**
+ * 源侧 computeEligibility 的 reason → 主状态。页面不得把「资格被挡在链外」的源算成可用。
+ * 返回 null 表示该 reason 未覆盖，由调用方落到通用 CHAIN_BLOCKED。
+ */
+const classifyIneligibleReason = (
+  reason: string | null | undefined,
+  of: (state: HealthMainState, reason: HealthMainReason, key: HealthStateKey, tone: HealthTone) => HealthMainResult,
+): HealthMainResult | null => {
+  const r = String(reason ?? '').toLowerCase()
+  if (r === 'user-off') return of('off', 'USER_OFF', 'health_main_off', 'muted')
+  if (r === 'default-off') return of('off', 'DEFAULT_OFF', 'health_main_off', 'muted')
+  if (r === 'auto-off') return of('paused', 'AUTO_OFF_PROBE', 'health_main_paused', 'muted')
+  if (r === 'sleeping') return of('paused', 'SOURCE_SLEEPING', 'health_main_paused', 'muted')
+  if (r === 'play-dead') return of('paused', 'PLAYBACK_FAILED', 'health_main_paused', 'muted')
+  if (r === 'resolve-dead') return of('paused', 'RESOLVE_FAILED', 'health_main_paused', 'muted')
+  if (r === 'fault-domain-open') return of('degraded', 'FAULT_DOMAIN_OPEN', 'health_main_degraded', 'warn')
+  if (r === 'quality-short-circuit') return of('degraded', 'QUALITY_SHORT_CIRCUIT', 'health_main_degraded', 'warn')
+  if (r === 'preview_cooldown' || r === 'preview-cooldown') return of('degraded', 'PREVIEW_COOLDOWN', 'health_main_degraded', 'warn')
+  if (r === 'rate-limited') return of('degraded', 'RATE_LIMITED', 'health_main_degraded', 'warn')
+  if (r === 'open') return of('degraded', 'QUALITY_OPEN', 'health_main_degraded', 'warn')
+  if (r === 'half-open') return of('degraded', 'QUALITY_HALF_OPEN', 'health_main_degraded', 'warn')
+  return null
+}
+
 export const classifyHealthMainState = (
   item: HealthStatusItem,
   sampled: boolean,
@@ -72,12 +105,37 @@ export const classifyHealthMainState = (
   if (offReason === 'SLEEPING') return of('paused', 'SOURCE_SLEEPING', 'health_main_paused', 'muted')
   if (offReason === 'PLAY_DEAD' || item.playDead === true) return of('paused', 'PLAYBACK_FAILED', 'health_main_paused', 'muted')
   if (item.resolveDead === true) return of('paused', 'RESOLVE_FAILED', 'health_main_paused', 'muted')
+  // 源侧权威资格裁决：故障域熔断、档位短路、预览冷却、档位限流等都不在 offReason 里，
+  // 只看 breaker/offReason 会把「链外源」误报为可用。
+  if (item.eligible === false) {
+    const blocked = classifyIneligibleReason(item.eligibilityReason, of)
+    if (blocked) return blocked
+    return of('degraded', 'CHAIN_BLOCKED', 'health_main_degraded', 'warn')
+  }
   if (!sampled) return of('available', 'PENDING_SAMPLE', 'health_main_available', 'ok')
   if (item.rateLimitActive === true || item.rateLimited === true) return of('degraded', 'RATE_LIMITED', 'health_main_degraded', 'warn')
   if (item.state === 'open') return of('degraded', 'QUALITY_OPEN', 'health_main_degraded', 'warn')
   if (item.state === 'half-open') return of('degraded', 'QUALITY_HALF_OPEN', 'health_main_degraded', 'warn')
   if (item.successRate === 0 && item.healthScore < 0) return of('degraded', 'DEGRADED', 'health_main_degraded', 'warn')
   return of('available', 'ELIGIBLE', 'health_main_available', 'ok')
+}
+
+/** 多平台源被逐平台资格门挡下的平台列表（页面用于行内提示，不再隐藏） */
+export const getBlockedPlatforms = (
+  item: Pick<HealthStatusItem, 'platformEligibility'>,
+): Array<{ platform: string, reason: string | null, code: string | null }> => {
+  const map = item.platformEligibility
+  if (!map || typeof map !== 'object') return []
+  return Object.entries(map)
+    .filter(([, v]) => v && v.eligible === false)
+    .map(([platform, v]) => ({ platform, reason: v.reason ?? null, code: v.code ?? null }))
+    .sort((a, b) => a.platform.localeCompare(b.platform))
+}
+
+/** 状态胶囊点击目标：关闭/暂停态点击即恢复启用（含休眠/摘除的一次性复活），可用/降级态点击停用 */
+export const resolveToggleEnabled = (item: HealthStatusItem, sampled: boolean = hasHealthSample(item)): boolean => {
+  const status = classifyHealthMainState(item, sampled)
+  return status.state === 'off' || status.state === 'paused'
 }
 
 export type HealthSummary = Record<HealthMainState, number>

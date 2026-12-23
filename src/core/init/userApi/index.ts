@@ -23,6 +23,11 @@ let isBridgeAttached = false
 export default async(setting: LX.AppSetting) => {
   const healthStorage: HealthStorage = { getData, saveData, removeData }
   const healthRestoreMap = new Map<string, ReturnType<typeof restoreSourceHealth>>()
+  // v10.6.1：除 musicUrl/health 外，所有会读写健康态或回传的动作也必须等启动恢复完成，
+  // 避免用户在恢复窗口点击探测/开关/回传后，被随后到达的 restoreHealthState 覆盖。
+  const waitHealthRestore = async(sourceId: string) => {
+    await healthRestoreMap.get(sourceId)
+  }
   const userApiRequestMap = new Map<string, { resolve: (value: ResponseParams['result']) => void, reject: (error: Error) => void, timeout: number }>()
   const scriptRequestMap = new Map<string, { request: Promise<any>, abort: () => void }>()
 
@@ -261,14 +266,14 @@ export default async(setting: LX.AppSetting) => {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
                     },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: {
                         source,
                         action: 'toggle',
                         info: { id, enabled },
                       },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `toggle 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -283,14 +288,14 @@ export default async(setting: LX.AppSetting) => {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
                     },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: {
                         source,
                         action: 'probe',
                         info: {},
                       },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `probe 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -305,14 +310,14 @@ export default async(setting: LX.AppSetting) => {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
                     },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: {
                         source,
                         action: 'probeSource',
                         info: { id, apply: options?.apply === true },
                       },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `probeSource 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -327,14 +332,14 @@ export default async(setting: LX.AppSetting) => {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
                     },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: {
                         source,
                         action: 'reportPlayback',
                         info: { sourceId: id, ...(info ?? {}) },
                       },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       // R71e：业务否定（该源已不存在）不往上抛；只有真正的协议/桥错误才 reject。
                       // 原先这里是裸 console.log，切换音源后每次残留回传都往控制台打一行噪音。
                       if (err?.code === 'UNSUPPORTED_ACTION') return { ok: false, code: err.code, reason: err.message }
@@ -346,21 +351,20 @@ export default async(setting: LX.AppSetting) => {
                 break
               case 'config':
                 // v8.0：配置热更新（读模式不传 info 返回当前配置；写模式传 info 更新内存值）
-                logger.info('userApi', `[debug] case config 执行了，source: ${source}`)
                 apis[source].config = (updates?: Record<string, number>) => {
                   const requestKey = `request__${Math.random().toString().substring(2)}`
                   return {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
                     },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: {
                         source,
                         action: 'config',
                         info: updates ?? {},
                       },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `config 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -375,14 +379,14 @@ export default async(setting: LX.AppSetting) => {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
                     },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: {
                         source,
                         action: 'trend',
                         info: {},
                       },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `trend 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -397,14 +401,14 @@ export default async(setting: LX.AppSetting) => {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
                     },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: {
                         source,
                         action: 'healthEvents',
                         info: query ?? {},
                       },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `healthEvents 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -441,10 +445,10 @@ export default async(setting: LX.AppSetting) => {
                   const requestKey = `request__${Math.random().toString().substring(2)}`
                   return {
                     canceleFn() { /* 同步旁路无独立取消 */ },
-                    promise: sendUserApiRequest({
+                    promise: waitHealthRestore(source).then(async() => sendUserApiRequest({
                       requestKey,
                       data: { source, action: 'forceQualityProbe', info: { id, quality } },
-                    }).then(res => unwrapSourceResult(res.data)).catch(async err => ({
+                    })).then(res => unwrapSourceResult(res.data)).catch(async err => ({
                       // R71d：把 err.code 带出去。原先把一切失败压成 { ok:false, reason }，
                       // 上层再也分不清「源不支持」和「网络超时」，failed 文案因此永远打不出来。
                       ok: false,

@@ -1,3 +1,36 @@
+## [App 音源健康审计修复 + 音源 v10.6.1 健康快照透出同步] `src/core/healthStatus.ts`、`healthDigest.ts`、`sourceConfig.ts`、`healthLog.ts`、`init/userApi/index.ts`、`Health.tsx`、`src/lang/*.json`、文档 - 2026-12-23
+
+本地提交（未推送）；待源仓 v10.6.1 推送后生效。
+
+- **主状态消费源资格裁决**：`classifyHealthMainState` 在 off/paused 后读取快照 `eligible/eligibilityReason`，新增 `FAULT_DOMAIN_OPEN` / `QUALITY_SHORT_CIRCUIT` / `PREVIEW_COOLDOWN` / `CHAIN_BLOCKED` 四个 reason（三语各 +4），故障域熔断/档位短路/预览冷却不再显示可用。
+- **平台风险与受限展示**：页面消费 `_platformRisk` 显示风险提示 banner；每行用 `getBlockedPlatforms` 展示 `platformEligibility` 中受限平台与 code/reason。
+- **跨仓质量矩阵字段**：源仓 v10.6.1 `getSourceStats().byQuality` 透出 `definitiveFail`/`linkExpired`，App 质量矩阵两列不再恒 0（`18-health*` 快照原样透传）。
+- **真机摘要口径**：`buildDigest` 将 `fragment:true` 的 play_result 单独计入 `preview` 桶不计用户播放；`chain_result` 增 `by_context`（preload/user/refresh 等）；schema 仍 `lx-health-digest/1`。
+- **启动恢复竞态**：`userApi` 中 toggle/probe/probeSource/reportPlayback/config/trend/healthEvents/forceQualityProbe 统一等待 `healthRestoreMap`，避免恢复窗口内操作被 restore 覆盖；export/restore 自身不等待。
+- **刷新与日志性能**：健康页拿到快照后立即释放手动刷新 loading，trend/诊断报告异步补齐；`readRecentHealthEvents` 改为从最新文件倒序读取，凑够 limit 即停。
+- **暂停源点击语义**：新增 `resolveToggleEnabled`，off/paused（含 SLEEPING/PLAY_DEAD/AUTO_OFF）点击恢复启用，可用/降级点击停用。
+- **配置弹窗**：不再从本机明文 `lx_source_config` 回填 token（只写不读一致）；新增「清除」入口（只提交清除键）；`pickChangedUpdates` 只提交真正变更键；旧源缺布尔键跳过不阻断保存；移除 `[debug]` 日志；弹窗/提示背景改用主题色；三语新增 `health_platform_risk`/`health_platform_limited`/`health_credentials_clear`/`health_credentials_clear_placeholder` 等（1075→**1089** 键）。
+- **源名称三语补齐**：为 6 个在役源补 `health_source_*` 标签（溯音酷我/网易云官方/酷我官方直连/晴亮(tx)/落月(tx)/Audius）。
+- **复核纠正**：上一轮审计所称「PAT 输入框无法输入」为误报——`setDigestTokenInput` 本就是 `digestToken` 的 setter，本轮仅改名为 `setDigestTokenValue` 明示绑定，未修不存在的 bug。
+- **验证**：`check_health_ui_mapping` 16/0（U13~U16 新增）、`check_health_digest` 13/0（A13 新增）、`check_source_config_contract` 36/0（SC 新增资格裁决/点击目标/pickChangedUpdates/旧源缺键）、`check_health_status_refactor` 19/0、`check_source_health_persistence` 18/0、`check_health_diagnostics_view` 25/0、`check_health_diagnostics_deep` 51/0；`tsc --noEmit` 0 error、eslint 0 error；未改 App 版本号（仍 1.9.4-b18）。
+
+## [音源 v10.6.0 真实可用性收口同步：qishuiFallback 默认关闭 + 默认启用源持续失败治理] `docs/MUSIC_SOURCE_GUIDE.md`、`docs/AUDIT_PLAN.md`、`docs/STRESS_PLAN.md` - 2026-12-23
+
+本地提交（未推送）；待源仓 v10.6.0 推送后生效。App 源码/配置契约零改动（三语仍 1075 键）。
+
+- **qishuiFallback 默认关闭**：源仓 `defaultEnabled:false`（连续 4 天 5 平台 ERR、搜索 3–6s/次超预算），默认开启 17→16；App 健康页沿用既有 `DEFAULT_OFF` 语义显示「默认关闭」，可在源管理手动开启。
+- **默认启用源持续失败治理**：`health-daily.js` 新增默认启用源连续 ≥3 天全部抽样失败章节与 JSON `defaultFailStreaks`，只统计当前默认启用源。
+- **nianxinMcp 复核**：直连 wy/tx/kg 206 正常，超时归因巡检 6s 探针/偶发慢节点（K17 观察）；契约 19 登记 / 19 上链 / 0 观察。
+- **验证**：App 侧仅文档同步，无新增 i18n 键；`check_docs_consistency` / `check_truth_gates` 与源仓 `docs-audit` 通过。
+
+## [音源 v10.5.0 可用性收口同步：凭据 token 配置 + 共享基础设施到期预警] `docs/MUSIC_SOURCE_GUIDE.md`、`src/core/sourceConfig.ts`、`Health.tsx`、`src/lang/*.json` - 2026-12-23
+
+本地提交（未推送）；待源仓 v10.5.0 推送后生效。
+
+- **凭据源 token 配置**：健康页新增「凭据源 Token（可选）」区，支持 `cxzjaWyToken`（CXZJA 网易）与 `yunmgeKwToken`（云萌阁酷我）录入；本机保存到 `lx_source_config`，启动注入与 `config` 热更新；支持空串清空、不回显源侧掩码（`***已设置***`）。
+- **校验与安全**：`filterConfigForInjection`/`buildConfigUpdates` 限制 token 为 string、trim 后 ≤512、禁空白/控制字符；非法值整次不提交；源侧只写不读，响应/日志仅掩码。
+- **契约面**：配置键 40 数字 + 9 布尔 + 2 凭据字符串；`check_source_config_contract` 扩 SC26/SC27，32 通过 / 0 失败；三语言新增 11 键（1064→1075）。
+
 ## [音源 v10.2.0 网易补源与限流修复同步：baimusicWy + CXZJA 514] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/*.json` - 2026-12-22
 
 ## [音源 v10.3.0 酷我补源同步：yunmgeKw] `docs/MUSIC_SOURCE_GUIDE.md`、`src/lang/*.json` - 2026-12-23

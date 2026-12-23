@@ -373,14 +373,17 @@ export const readRecentHealthEvents = async(limit = 800, now: Date = new Date())
       .map(item => item?.name)
       .filter((name): name is string => typeof name === 'string' && HEALTH_FILE_RE.test(name) && !isExpiredHealthFileName(name, today))
       .sort()
+    // v10.6.1：从最新文件倒序读取，凑够 limit 条即停，避免每次 30s 轮询都读满 7 天 × 2MB。
     const out: HealthLogEntry[] = []
-    for (const name of names) {
+    for (let i = names.length - 1; i >= 0; i--) {
       try {
-        const text = await fs.readFile(dir + '/' + name, 'utf8')
-        out.push(...parseHealthLines(text))
+        const text = await fs.readFile(dir + '/' + names[i], 'utf8')
+        const entries = parseHealthLines(text)
+        if (entries.length) out.unshift(...entries)
       } catch {}
+      if (out.length >= limit) break
     }
-    return out.slice(-limit)
+    return limit > 0 ? out.slice(-limit) : []
   } catch {
     return []
   }

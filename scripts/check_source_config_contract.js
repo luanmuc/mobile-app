@@ -163,6 +163,21 @@ section('contract', () => {
     assert.strictEqual(out.raceBatchStaggerMs, undefined)
     assert.strictEqual(out.memoryMapMax, 2000)
   })
+  run('v10.5.0 凭据 token 注入：trim 后接受、空串/带空白/超长/非字符串丢弃', () => {
+    const out = c.filterConfigForInjection({
+      cxzjaWyToken: '  token-abc-123  ',
+      yunmgeKwToken: 'kw-token',
+    })
+    assert.strictEqual(out.cxzjaWyToken, 'token-abc-123')
+    assert.strictEqual(out.yunmgeKwToken, 'kw-token')
+    const bad = c.filterConfigForInjection({
+      cxzjaWyToken: 'bad token',
+      yunmgeKwToken: 'x'.repeat(c.SECRET_VALUE_MAX_LEN + 1),
+    })
+    assert.strictEqual(bad.cxzjaWyToken, undefined)
+    assert.strictEqual(bad.yunmgeKwToken, undefined)
+    assert.deepStrictEqual(c.filterConfigForInjection({ cxzjaWyToken: '', yunmgeKwToken: 123 }), {})
+  })
 })
 
 section('defaults', () => {
@@ -227,6 +242,22 @@ section('status', () => {
     assert.strictEqual(sleep.state, 'paused')
     assert.strictEqual(sleep.reason, 'SOURCE_SLEEPING')
   })
+  run('v10.6.1 eligible 资格裁决：故障域/短路/预览冷却/未知兜底/旧源 fallback', () => {
+    const fd = h.classifyHealthMainState({ ...base, eligible: false, eligibilityReason: 'fault-domain-open' }, true)
+    assert.strictEqual(fd.state, 'degraded'); assert.strictEqual(fd.reason, 'FAULT_DOMAIN_OPEN')
+    const qs = h.classifyHealthMainState({ ...base, eligible: false, eligibilityReason: 'quality-short-circuit' }, true)
+    assert.strictEqual(qs.reason, 'QUALITY_SHORT_CIRCUIT')
+    const pv = h.classifyHealthMainState({ ...base, eligible: false, eligibilityReason: 'preview_cooldown' }, true)
+    assert.strictEqual(pv.reason, 'PREVIEW_COOLDOWN')
+    const unk = h.classifyHealthMainState({ ...base, eligible: false, eligibilityReason: 'x' }, true)
+    assert.strictEqual(unk.reason, 'CHAIN_BLOCKED')
+  })
+  run('v10.6.1 点击目标：关闭/暂停→启用恢复，可用/降级→停用', () => {
+    assert.strictEqual(h.resolveToggleEnabled({ ...base, offReason: 'USER_OFF' }), true)
+    assert.strictEqual(h.resolveToggleEnabled({ ...base, offReason: 'SLEEPING' }), true)
+    assert.strictEqual(h.resolveToggleEnabled({ ...base, playDead: true }), true)
+    assert.strictEqual(h.resolveToggleEnabled({ ...base, offReason: null }), false)
+  })
   run('摘要按 4 主状态统计，已摘除不落入可用', () => {
     const s = h.buildHealthSummary([
       { ...base, playDead: true },
@@ -251,6 +282,7 @@ section('validation', () => {
       data[key] = spec.default * (spec.msPerUnit || 1)
     }
     for (const key of c.BOOL_CONFIG_KEYS) data[key] = c.BOOL_CONFIG_DEFAULT[key]
+    for (const key of c.SECRET_CONFIG_KEYS) data[key] = ''
     return data
   }
   const makeInputs = () => {
@@ -262,6 +294,28 @@ section('validation', () => {
     const r = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT })
     assert.strictEqual(Object.keys(r.updates).length, 41)
     assert.strictEqual(Object.keys(r.errors).length, 0)
+  })
+  run('v10.6.1 pickChangedUpdates 只提交真正变化的键', () => {
+    const c = CFG()
+    const data = makeData()
+    const all = c.buildConfigUpdates(data, makeInputs(), { ...c.BOOL_CONFIG_DEFAULT })
+    assert.strictEqual(Object.keys(c.pickChangedUpdates(data, all.updates)).length, 0, '无改动仍产出更新')
+    const r1 = c.buildConfigUpdates(data, { ...makeInputs(), cacheTtlMs: '12' }, { ...c.BOOL_CONFIG_DEFAULT })
+    const ch1 = c.pickChangedUpdates(data, r1.updates)
+    assert.deepStrictEqual(Object.keys(ch1), ['cacheTtlMs']); assert.strictEqual(ch1.cacheTtlMs, 12 * 3600000)
+    const r2 = c.buildConfigUpdates(data, makeInputs(), { ...c.BOOL_CONFIG_DEFAULT, verifyDelivery: false })
+    const ch2 = c.pickChangedUpdates(data, r2.updates)
+    assert.deepStrictEqual(Object.keys(ch2), ['verifyDelivery']); assert.strictEqual(ch2.verifyDelivery, false)
+    assert.deepStrictEqual(c.pickChangedUpdates(data, { cxzjaWyToken: 'new-token' }), { cxzjaWyToken: 'new-token' })
+    assert.deepStrictEqual(c.pickChangedUpdates({ ...data, cxzjaWyToken: c.SECRET_MASK }, { cxzjaWyToken: '' }), { cxzjaWyToken: '' })
+    assert.deepStrictEqual(c.pickChangedUpdates({ ...data, cxzjaWyToken: '' }, { cxzjaWyToken: '' }), {})
+  })
+  run('v10.6.1 旧源缺少布尔键时直接跳过不阻断保存', () => {
+    const c = CFG()
+    const data = makeData(); delete data.crossPlatformEnabled
+    const r = c.buildConfigUpdates(data, makeInputs(), { ...c.BOOL_CONFIG_DEFAULT })
+    assert.strictEqual(r.errors.crossPlatformEnabled, undefined)
+    assert.strictEqual('crossPlatformEnabled' in r.updates, false)
   })
   run('超上限报 above-max 且整次不提交', () => {
     const r = c.buildConfigUpdates(makeData(), { ...makeInputs(), allFailShortTtlMs: '15' }, { ...c.BOOL_CONFIG_DEFAULT })
@@ -300,6 +354,23 @@ section('validation', () => {
   run('布尔非布尔值被拒', () => {
     const r = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT, verifyDelivery: 'false' })
     assert.strictEqual(r.errors.verifyDelivery, 'not-boolean')
+  })
+  run('v10.5.0 凭据 token 合法更新/空串清空', () => {
+    const r = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT }, { cxzjaWyToken: '  token-abc  ', yunmgeKwToken: '' })
+    assert.strictEqual(r.errors.cxzjaWyToken, undefined)
+    assert.strictEqual(r.updates.cxzjaWyToken, 'token-abc')
+    assert.strictEqual(r.updates.yunmgeKwToken, '')
+  })
+  run('v10.5.0 凭据 token 非法值整次不提交', () => {
+    const r1 = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT }, { cxzjaWyToken: 'bad token' })
+    assert.strictEqual(r1.errors.cxzjaWyToken, 'token-invalid')
+    assert.strictEqual(Object.keys(r1.updates).length, 0)
+    const r2 = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT }, { cxzjaWyToken: 'x'.repeat(c.SECRET_VALUE_MAX_LEN + 1) })
+    assert.strictEqual(r2.errors.cxzjaWyToken, 'token-too-long')
+    const r3 = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT }, { cxzjaWyToken: 123 })
+    assert.strictEqual(r3.errors.cxzjaWyToken, 'not-string')
+    const r4 = c.buildConfigUpdates(makeData(), makeInputs(), { ...c.BOOL_CONFIG_DEFAULT }, { unknownToken: 'x' })
+    assert.strictEqual(r4.errors.unknownToken, 'not-in-source')
   })
 })
 
@@ -349,6 +420,11 @@ section('i18n', () => {
         assert(d[`health_cfg_desc_${k}`], `缺说明 key: health_cfg_desc_${k}`)
       }
       for (const u of unitKeys) assert(d[u], `缺单位 key: ${u}`)
+      for (const k of c.SECRET_CONFIG_KEYS) {
+        assert(d[`health_cfg_label_${k}`], `缺凭据名 key: health_cfg_label_${k}`)
+        assert(d[`health_cfg_desc_${k}`], `缺凭据说明 key: health_cfg_desc_${k}`)
+      }
+      for (const k of ['health_credentials_title', 'health_credentials_desc', 'health_credentials_set_placeholder', 'health_credentials_empty_placeholder', 'health_credentials_clear', 'health_credentials_clear_placeholder', 'health_platform_risk', 'health_platform_limited', 'health_config_err_not_string', 'health_config_err_token_too_long', 'health_config_err_token_invalid']) assert(d[k], `缺 key: ${k}`)
     }
   })
 })
