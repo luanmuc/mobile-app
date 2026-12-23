@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { FlatList, ScrollView, TouchableOpacity, View, type ListRenderItemInfo } from 'react-native'
+import { SectionList, ScrollView, TouchableOpacity, View } from 'react-native'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
@@ -36,6 +36,7 @@ const failReasonText = (code: LX.Download.DownloadErrorReason | undefined, t: TF
     case 'noSource': return t('dl_fail_noSource')
     case 'noWrite': return t('dl_fail_noWrite')
     case 'noSpace': return t('dl_fail_noSpace')
+    case 'license': return t('dl_fail_license')
     case 'unknown': return t('dl_fail_unknown')
     default: return ''
   }
@@ -83,7 +84,7 @@ export default () => {
   const theme = useTheme()
   const t = useI18n()
   const list = useDownloadList()
-  const listRef = useRef<FlatList>(null)
+  const listRef = useRef<SectionList<LX.Download.ListItem, SectionData>>(null)
 
   const { activeList, completedList, activeCount, completedCount, runningCount, failedCount } = useMemo(() => {
     const active = list.filter(t => !t.isComplate)
@@ -115,7 +116,7 @@ export default () => {
     void playDownload(index)
   }
 
-  const renderItem = ({ item }: ListRenderItemInfo<LX.Download.ListItem>) => {
+  const renderItem = ({ item }: { item: LX.Download.ListItem }) => {
     const statusInfo = getStatusInfo(item, t)
     const isCompleted = item.isComplate
     const isActive = !isCompleted
@@ -268,7 +269,7 @@ export default () => {
     return result
   }, [activeList, completedList, activeCount, completedCount, t])
 
-  const renderSectionHeader = (section: SectionData) => (
+  const renderSectionHeader = ({ section }: { section: SectionData }) => (
     <View style={styles.sectionHeader}>
       <Text size={13} color={theme['c-font-label']} style={styles.sectionTitle}>{section.title}</Text>
       {
@@ -301,16 +302,6 @@ export default () => {
     </View>
   )
 
-  const renderFlatList = (data: LX.Download.ListItem[]) => (
-    <FlatList
-      ref={listRef}
-      data={data}
-      keyExtractor={item => item.id}
-      renderItem={renderItem}
-      contentContainerStyle={styles.listContent}
-    />
-  )
-
   // 没有任务时整页只有一个提示，正好把下载设置展开铺满（下载相关设置全部收在这里，不再占设置页分组）
   if (!list.length) {
     return (
@@ -328,22 +319,30 @@ export default () => {
 
   return (
     <View style={styles.container}>
-      <DownloadSettings />
-      {
-        activeCount >= 2
-          ? (
-              <View style={styles.queueRow}>
-                <Text numberOfLines={1} size={12} color={theme['c-font-label']}>{queueSummary}</Text>
-              </View>
-            )
-          : null
-      }
-      {sections.map(section => (
-        <View key={section.type}>
-          {renderSectionHeader(section)}
-          {renderFlatList(section.data)}
-        </View>
-      ))}
+      <SectionList
+        ref={listRef}
+        sections={sections}
+        keyExtractor={item => item.id}
+        renderItem={renderItem}
+        renderSectionHeader={renderSectionHeader}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={(
+          <>
+            <DownloadSettings />
+            {
+              activeCount >= 2
+                ? (
+                    <View style={styles.queueRow}>
+                      <Text numberOfLines={1} size={12} color={theme['c-font-label']}>{queueSummary}</Text>
+                    </View>
+                  )
+                : null
+            }
+          </>
+        )}
+      />
     </View>
   )
 }
@@ -371,12 +370,12 @@ const styles = createStyle({
     marginLeft: 10,
   },
   listContent: {
-    paddingLeft: 12,
-    paddingRight: 12,
     paddingBottom: 20,
   },
   item: {
     borderRadius: 6,
+    marginLeft: 12,
+    marginRight: 12,
     marginBottom: 8,
     paddingLeft: 12,
     paddingRight: 12,

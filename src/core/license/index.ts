@@ -275,6 +275,12 @@ export const reloadSources = async(): Promise<void> => {
   } catch (e) {
     logger.error('license', `重新加载音源失败: ${(e as Error)?.message ?? e}`)
   }
+  try {
+    const { resumeDownloadsAfterLicense } = await import('@/core/downloadManager')
+    resumeDownloadsAfterLicense()
+  } catch (e) {
+    logger.error('license', `唤醒下载队列失败: ${(e as Error)?.message ?? e}`)
+  }
 }
 
 export const formatDeviceCodeForShow = (code: string): string => formatDeviceCode(normalizeDeviceCode(code))

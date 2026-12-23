@@ -76,6 +76,7 @@ const setup = () => {
     },
     '@/store/download/state': { __esModule: true, default: { list: [] } },
     '@/store/setting/state': { __esModule: true, default: { setting: { 'download.maxTask': 1 } } },
+    '@/core/license': { isUnlocked: async() => true },
     '@/core/music/online': { getMusicUrl: async() => '' },
     '@/core/music/utils': { getDownloadQuality: () => '128k', FULL_QUALITYS_LIST: ['128k'] },
     '@/utils/tools': {

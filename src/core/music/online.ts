@@ -22,6 +22,7 @@ import {
 } from './utils'
 import { log } from '@/utils/log'
 import { createHealthTraceId, recordCacheHit, recordPlayResult, setPendingPlayback } from '@/core/healthLog'
+import type { HealthContext } from '@/core/healthLog'
 import type { PlaybackAttempt } from './playbackBudget'
 
 /* export const setMusicUrl = ({ musicInfo, type, url }: {
@@ -51,7 +52,16 @@ export const setPic = (datas: {
 // 单源取链总超时（外层兜底；预算计时器须先于它触发）
 const URL_FETCH_TIMEOUT_MS = 25_000
 
-export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSource = true, onToggleSource = () => {}, onQuality = () => {}, onSource = () => {}, onFragment = () => {}, recordPlay = true }: {
+let lastLicenseModalAt = 0
+const showLicenseModalThrottled = () => {
+  const now = Date.now()
+  if (now - lastLicenseModalAt < 2000) return
+  lastLicenseModalAt = now
+  // 动态引入避免 core/music → navigation → screens → core/music 的静态环
+  void import('@/navigation').then(({ showLicenseModal }) => { showLicenseModal() }).catch(() => {})
+}
+
+export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSource = true, onToggleSource = () => {}, onQuality = () => {}, onSource = () => {}, onFragment = () => {}, recordPlay = true, context }: {
   musicInfo: LX.Music.MusicInfoOnline
   quality?: LX.Quality
   isRefresh: boolean
@@ -61,14 +71,15 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   onSource?: (source: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' } | null) => void
   onFragment?: (fragment: boolean) => void
   recordPlay?: boolean
+  /** 健康统计请求上下文（下载取链传 download，避免混入用户取链） */
+  context?: HealthContext
 }): Promise<string> => {
   // 离线授权门禁（v1.9.4-b4）：取在线播放链是「这首能不能出声」的唯一出口，
   // 放在最前面是为了连原生平台（kw/kg/tx 等内置 SDK）和 URL 缓存一起挡住——
   // 只在脚本加载处设卡，未授权用户仍能靠内置 SDK 直接播放。
   if (!await isUnlocked()) {
-    // 动态引入避免 core/music → navigation → screens → core/music 的静态环
-    void import('@/navigation').then(({ showLicenseModal }) => { showLicenseModal() }).catch(() => {})
-    throw new Error('未授权：本机尚未激活，请到「设置 → 关于 → 本机授权」输入激活码')
+    showLicenseModalThrottled()
+    throw Object.assign(new Error('未授权：本机尚未激活，请到「设置 → 关于 → 本机授权」输入激活码'), { code: 'LICENSE' })
   }
   // R89：au 默认关闭。这里先于 URL 缓存/音质降级拦掉，历史/收藏里的 au 曲目不会复用旧链。
   if (!isPlaybackSourceEnabled(musicInfo.source)) throw createSourceDisabledError(musicInfo.source)
@@ -171,7 +182,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
     onQuality(targetQuality, { lowBitrate, qualityConfidence })
     onSource(source)
     onFragment(Boolean(fragment))
-    const healthContext = recordPlay ? (isRefresh ? 'refresh' : 'user') : 'preload'
+    const healthContext = context ?? (recordPlay ? (isRefresh ? 'refresh' : 'user') : 'preload')
     if (recordPlay) {
       setPendingPlayback({
         traceId,
@@ -221,7 +232,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
       sourceId: failureSourceId,
       attempts: errAttempts,
       recordPlay,
-      context: recordPlay ? (isRefresh ? 'refresh' : 'user') : 'preload',
+      context: context ?? (recordPlay ? (isRefresh ? 'refresh' : 'user') : 'preload'),
     })
     log.diagnose(`[播放诊断] 链接获取失败: 歌=${musicInfo.name} 错误=${err?.message} trace=${traceId} attempts=${errAttempts ? JSON.stringify(errAttempts) : '无'}`)
     throw err

@@ -15,6 +15,7 @@ import android.content.pm.PackageManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Environment;
+import android.os.StatFs;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Log;
@@ -189,7 +190,7 @@ public class UtilsModule extends ReactContextBaseJavaModule {
       // API24 and up has a package installer that can handle FileProvider content:// URIs
       Uri contentUri;
       try {
-        contentUri = FileProvider.getUriForFile(getReactApplicationContext(), fileProviderAuthority, file);
+        contentUri = getShareableContentUri(fileProviderAuthority, file);
       } catch (Exception e) {
         // FIXME should be a Promise.reject really
         Log.e("Utils", "installApk exception with authority name '" + fileProviderAuthority + "'", e);
@@ -381,6 +382,43 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     }
   }
 
+  // 自定义目录/外置存储路径可能不在 FileProvider 声明范围内：
+  // 先按原路径取 URI，失败则复制到 cache/shared_files（cache-path 已覆盖）再交给系统分享/打开。
+  private Uri getShareableContentUri(String authority, File file) throws Exception {
+    try {
+      return FileProvider.getUriForFile(getReactApplicationContext(), authority, file);
+    } catch (IllegalArgumentException e) {
+      File cacheDir = new File(getReactApplicationContext().getCacheDir(), "shared_files");
+      if (!cacheDir.exists() && !cacheDir.mkdirs()) throw new IllegalStateException("create shared_files failed");
+      File copy = new File(cacheDir, System.currentTimeMillis() + "_" + file.getName());
+      try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(copy)) {
+        byte[] buffer = new byte[8192];
+        int len;
+        while ((len = in.read(buffer)) > 0) out.write(buffer, 0, len);
+      }
+      return FileProvider.getUriForFile(getReactApplicationContext(), authority, copy);
+    }
+  }
+
+  @ReactMethod
+  public void getFreeSpace(String path, Promise promise) {
+    try {
+      File target = (path == null || path.isEmpty())
+        ? getReactApplicationContext().getFilesDir()
+        : new File(path);
+      File probe = target;
+      while (probe != null && !probe.exists()) probe = probe.getParentFile();
+      if (probe == null) {
+        promise.resolve(null);
+        return;
+      }
+      StatFs stat = new StatFs(probe.getAbsolutePath());
+      promise.resolve((double) stat.getAvailableBytes());
+    } catch (Exception e) {
+      promise.resolve(null);
+    }
+  }
+
   @ReactMethod
   public void shareFile(String filePath, String fileProviderAuthority, String shareTitle, String title, Promise promise) {
     File file = new File(filePath);
@@ -391,7 +429,7 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     }
     Uri contentUri;
     try {
-      contentUri = FileProvider.getUriForFile(getReactApplicationContext(), fileProviderAuthority, file);
+      contentUri = getShareableContentUri(fileProviderAuthority, file);
     } catch (Exception e) {
       Log.e("Utils", "shareFile exception with authority name '" + fileProviderAuthority + "'", e);
       promise.reject("Utils", e.getMessage());
@@ -426,7 +464,7 @@ public class UtilsModule extends ReactContextBaseJavaModule {
       return;
     }
     try {
-      Uri contentUri = FileProvider.getUriForFile(getReactApplicationContext(), fileProviderAuthority, file);
+      Uri contentUri = getShareableContentUri(fileProviderAuthority, file);
       Activity activity = reactContext.getCurrentActivity();
       if (activity == null) {
         promise.reject("Utils", "no current activity");

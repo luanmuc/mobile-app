@@ -1,3 +1,24 @@
+## [文档同步：音源 v10.6.2 拾光吸收与降档优化] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-23
+
+源仓 v10.6.2 文档同步（App 运行时零改动）：落月 `110001`/风控/限流归 `RATE_LIMIT`；咪咕搜索「歌名+歌手」无命中回退纯歌名；已知酷我线路无损请求明显有损直链早拒；非末档跳过本轮临时失败源、128k 末档保底。音源产物 545202 bytes / 11053 行，契约 19/19/0、默认开启 16。
+
+## [下载审计全量修复：D1~D18 收口] `src/core/downloadManager.ts`、`src/core/music/{online,download,index}.ts`、`src/core/license/index.ts`、`Download/{index,Settings}.tsx`、`QualitySelect.tsx`、`UtilsModule.java`、`file_paths.xml`、三语言、文档 - 2026-12-23
+
+本地提交（未推送）；未改版本号（仍 1.9.4-b19，推送由 CI 自动递增）；下载审计报告 D1~D18 全部落地。
+
+- **D1 竞态根因收口**：用 `attemptId` 代次 + `activeAttempts` 替代 `activeDownloadCount/activeJobs/cancelledJobIds`；暂停/删除使旧代次失效并停 job，旧 progress/then/catch 只清自己的 `${filePath}.${attemptId}.part`，不再删新任务临时文件、不再把已恢复任务打成失败；所有 `await` 后校验 `isAttemptActive`；落盘后旧代次仅在无新 attempt 接管时撤正式文件。
+- **D2 分享/打开 FileProvider 兜底**：`file_paths.xml` 启用 `<files-path>`；`UtilsModule.shareFile/openFileInFileManager/installApk` 先按原路径取 URI，失败自动复制到 `cache/shared_files`（cache-path 已覆盖）再取 URI，自定义目录/外置路径不再打不开。
+- **D3/D7/D17 权限与目录**：Android 11+ 默认公共目录 `mkdir` 前先 `isExternalStorageManager()` 预检，旧目录已存在也不能绕过全文件权限引导；`Download/Settings.tsx applyDir` 保存前增加 `.lxwrite` 写探针，无权限/不可写不保存并提示；SAF 物理路径同受写探针与全文件权限约束。
+- **D4 重试收窄与退避**：仅 `network` 类失败自动重试（HTTP 5xx/网络字面量/超时），退避 1s/3s/9s、最多 3 次；`noSpace/noWrite/noSource/license/unknown` 直接失败；`retryDownload/resumeDownload` 清 `retryCount/error/errorCode`；手动重试/暂停清退避定时器。
+- **D5 授权门禁联动**：`startNext` 未解锁不启动队列不占并发；`startDownload/startBatchDownload` 未授权 toast `dl_fail_license` 不入队；`online.getMusicUrl` 未授权错误带 `code=LICENSE` 并做弹窗 2s 去重；下载降级链遇 `LICENSE` 立即抛出不降档；`core/license reloadSources` 成功后调用 `resumeDownloadsAfterLicense()` 唤醒等待队列；新增失败原因 `license`（三语 `dl_fail_license`）。
+- **D6 健康口径**：下载取链传 `recordPlay:false, context:'download'`，只落 `chain_result`（`buildDigest.chain.by_context.download` 分桶），不写 `play_result`/pending，不污染用户取链。
+- **D8/D9/D11/D12 状态与文件**：`pauseAllDownload` 只处理 `run/waiting`，不改 `error`；`moveTask` 只在未完成任务段交换；URL 无扩展名时按实际音质兜底（flac/wav/ape/mp3）；同名冲突追加基于 `source:id` 的稳定短 hash 后缀，避免错绑与误删；每次 attempt 的 `partPath` 持久化，`removeDownload` 与启动恢复清理残件。
+- **D10 下载列表标签联动**：取链捕获 `onSource/onQuality/onFragment` 写入 `metadata.source`；`core/music/download.ts` 本地回放返回 `file://` 前补发三回调（旧记录按 `metadata.musicInfo.source` 兜底）；`core/music/index.ts` 下载分支透传 `onQuality/onFragment/onSource`，播放页/通知栏显示子源、实际音质与试听标签。
+- **D13/D14/D15/D16/D18**：空间检查优先原生 `UtilsModule.getFreeSpace`（StatFs 目标卷）并预留 `task.total + 100MB`，`ENOSPC` 映射 `noSpace`；监听 `configUpdated` 在 `download.maxTask` 变更时立即调度；下载页改单 `SectionList` 整页滚动；`QualitySelect` 空可用音质显示 `dl_quality_empty` 且禁用开始；新增 `download.autoStartOnLaunch`（默认开）设置项与开关，关闭时重启未完成任务恢复为 pause。
+- **文档/文案**：三语新增 `dl_fail_license`/`dl_auto_start_on_launch`/`dl_auto_start_on_launch_desc`/`dl_quality_empty`（各 1089→1093 键，`dl_*` 107 键）；`DOWNLOAD_DESIGN.md`、`README.md`、`FAQ.md`、`KNOWN_ISSUES.md`、`AUDIT_PLAN.md`、`STRESS_PLAN.md` 同步。
+- **验证**：独立 Node 探针 `probe_download_fixes.js` 15/0（D1 暂停即继续/取链窗口、D3 权限预检、D4 退避与不误重试、D5 授权唤醒、D6/D9/D10 回调与扩展名、D8/D11/D12/D13/D14/D18、静态联动）；`check_download_persistence` 3/0、`check_download_restore_runtime` 3/0、`check_download_error_i18n` 7/0、`check_file_name_template_runtime` 11/0；`check_ts_syntax` 549/0、`tsc --noEmit` 0、改动文件 eslint 0。未验证：Android 原生 Java 编译与真机 FileProvider/StatFs 路径需 CI 构建后回归（本地无 Android 构建环境）。
+
+
 ## [App 音源健康审计修复 + 音源 v10.6.1 健康快照透出同步] `src/core/healthStatus.ts`、`healthDigest.ts`、`sourceConfig.ts`、`healthLog.ts`、`init/userApi/index.ts`、`Health.tsx`、`src/lang/*.json`、文档 - 2026-12-23
 
 本地提交（未推送）；待源仓 v10.6.1 推送后生效。

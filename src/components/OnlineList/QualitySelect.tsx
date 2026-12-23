@@ -48,8 +48,10 @@ export default forwardRef<QualitySelectType, Props>(({ onConfirm }, ref) => {
   }))
 
   const handleConfirm = () => {
-    if (!musicInfoRef.current) return
-    onConfirm(musicInfoRef.current, quality)
+    const musicInfo = musicInfoRef.current
+    if (!musicInfo) return
+    if (getAvailableQualitys(musicInfo).length === 0) return
+    onConfirm(musicInfo, quality)
     popupRef.current?.setVisible(false)
     setVisible(false)
   }
@@ -76,6 +78,9 @@ export default forwardRef<QualitySelectType, Props>(({ onConfirm }, ref) => {
                   const musicInfo = musicInfoRef.current
                   if (!musicInfo) return null
                   const availableList = getAvailableQualitys(musicInfo)
+                  if (!availableList.length) {
+                    return <Text size={13} color={theme['c-font-label']} style={styles.tip}>{t('dl_quality_empty')}</Text>
+                  }
                   return availableList.map((q) => {
                     const isActive = quality == q
                     const nameKey = QUALITY_NAMES[q]
@@ -110,7 +115,11 @@ export default forwardRef<QualitySelectType, Props>(({ onConfirm }, ref) => {
                 >
                   <Text color={theme['c-font-label']} size={14}>{t('dl_quality_cancel')}</Text>
                 </Button>
-                <Button style={styles.footerBtn} onPress={handleConfirm}>
+                <Button
+                  style={styles.footerBtn}
+                  onPress={handleConfirm}
+                  disabled={!musicInfoRef.current || getAvailableQualitys(musicInfoRef.current).length === 0}
+                >
                   <Text color={theme['c-primary-font']} size={14}>{t('dl_quality_start')}</Text>
                 </Button>
               </View>

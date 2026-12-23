@@ -41,7 +41,7 @@ export const getMusicUrl = async({
   recordPlay?: boolean
 }): Promise<string> => {
   if ('progress' in musicInfo) {
-    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, onSource })
+    return getDownloadMusicUrl({ musicInfo, isRefresh, onToggleSource, allowToggleSource, onQuality, onSource, onFragment })
   } else if (musicInfo.source == 'local') {
     // 本地曲目不产生子源回调：setMusicUrl 每次取链前已 setPlaySource(null)，
     // 这里不传 onSource（local.ts 签名也没有该参数），避免用 as any 掩盖契约差异

@@ -396,6 +396,7 @@ declare global {
        * 自定义下载目录（为空则使用公共下载目录）
        */
       'download.dir': string
+      'download.autoStartOnLaunch': boolean
 
       /**
        * 是否启用同步

@@ -18,9 +18,19 @@ declare namespace LX {
     | 'noSource'
     | 'noWrite'
     | 'noSpace'
+    | 'license'
     | 'unknown'
 
-    type FileExt = 'mp3' | 'flac' | 'wav' | 'ape'
+    type FileExt = 'mp3' | 'flac' | 'wav' | 'ape' | 'm4a' | 'aac' | 'ogg' | 'opus'
+
+    interface DownloadSourceInfo {
+      id?: string
+      name?: string
+      platform?: string
+      fragment?: boolean
+      lowBitrate?: boolean
+      qualityConfidence?: string
+    }
 
     interface ProgressInfo {
       progress: number
@@ -70,6 +80,10 @@ declare namespace LX {
         ext: FileExt
         fileName: string
         filePath: string
+        /** 当前 attempt 的临时文件路径（用于崩溃/删除时清理残件） */
+        partPath?: string
+        /** 实际交付源信息（本地回放/下载列表子源标签/试听标记） */
+        source?: LX.Download.DownloadSourceInfo
       }
     }
 

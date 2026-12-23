@@ -83,6 +83,7 @@ const defaultSetting: LX.AppSetting = {
   'download.autoRetry': true,
   'download.notifyComplete': true,
   'download.dir': '',
+  'download.autoStartOnLaunch': true,
 
   'sync.enable': false,
 

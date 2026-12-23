@@ -77,6 +77,7 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
   const theme = useTheme()
   const t = useI18n()
   const onlyWifi = useSettingValue('download.onlyWifi')
+  const autoStartOnLaunch = useSettingValue('download.autoStartOnLaunch')
   const maxTask = useSettingValue('download.maxTask')
   const autoRetry = useSettingValue('download.autoRetry')
   const dir = useSettingValue('download.dir')
@@ -128,16 +129,22 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
     if (value) {
       try {
         await RNFS.mkdir(value)
+        if (!(await RNFS.exists(value))) throw new Error('dir unavailable')
+        // 目录存在≠可写：写探针确认，避免保存一个只读/被回收的目录，直到下载时才报错
+        const probe = `${value}/.lxwrite`
+        await RNFS.writeFile(probe, 'w', 'utf8')
+        try { await RNFS.unlink(probe) } catch (e) {}
       } catch (e) {
+        const msg = `${(e as { code?: string })?.code ?? ''} ${(e as Error)?.message ?? ''}`
         if (value.includes('/storage/') && !(await isExternalStorageManager())) {
           toast(t('dl_toast_dir_need_permission'), 'long')
+        } else if ((e as Error)?.message === 'dir unavailable') {
+          toast(t('dl_toast_dir_unavailable'))
+        } else if (/EACCES|EPERM|EROFS|Permission denied|Operation not permitted|read-only/i.test(msg)) {
+          toast(t('dl_err_dir_not_writable'), 'long')
         } else {
           toast(t('dl_toast_dir_invalid'))
         }
-        return
-      }
-      if (!(await RNFS.exists(value))) {
-        toast(t('dl_toast_dir_unavailable'))
         return
       }
     }
@@ -187,6 +194,10 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
               <View style={{ ...styles.body, backgroundColor: theme['c-content-background'] }}>
                 <Row label={t('dl_only_wifi')} desc={t('dl_only_wifi_desc')}>
                   <CheckBox check={onlyWifi} onChange={(v) => { updateSetting({ 'download.onlyWifi': v }) }} />
+                </Row>
+
+                <Row label={t('dl_auto_start_on_launch')} desc={t('dl_auto_start_on_launch_desc')}>
+                  <CheckBox check={autoStartOnLaunch} onChange={(v) => { updateSetting({ 'download.autoStartOnLaunch': v }) }} />
                 </Row>
 
                 <Row label={t('dl_max_task')} desc={t('dl_max_task_desc')}>

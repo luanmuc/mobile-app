@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R105 变更（2026-12-23，本地提交未推送）**：App 下载功能审计 D1~D18 全量修复：attemptId 代次隔离、FileProvider 兜底、Android 11+ 全文件权限预检与写探针、仅网络退避重试、授权门禁/激活唤醒队列、健康 context=download、下载列表回传子源/音质/试听、同名冲突短后缀、目标卷空间预留、单 SectionList、QualitySelect 空态禁用、启动自动继续开关；三语 1089→**1093**（`dl_*` 107）；独立探针 15/0、下载既有检查全绿；压测面沿用 S18 下载/片段链路并新增下载竞态/权限/空间/授权队列回归。
 > **R104 变更（2026-12-23，本地提交未推送）**：App 音源健康审计全量修复：主状态消费源 `eligible`（故障域熔断/档位短路/预览冷却/未知兜底）、逐平台受限与 `_platformRisk` 展示、真机摘要 fragment 单列 `preview` + chain `by_context`、启动恢复竞态（8 个 health action 等待 restore）、手动刷新 loading 快于 trend、暂停源点击恢复启用、凭据仅清除需显式标记/只提交变更键、6 源三语名称、日志倒序读到 limit 即停；三语 1075→**1089**；`ui_mapping` 16/0、`digest` 13/0、`source_config_contract` 36/0。
 > **R103 变更（2026-12-23，本地提交未推送）**：衔接音源 v10.6.0：`qishuiFallback` 默认关闭（默认开启 16），App 健康页 `DEFAULT_OFF` 展示与源管理开关回归；`health-daily` 默认启用源连续 ≥3 天全失败治理章节与 `defaultFailStreaks`；App 零代码改动（三语仍 1075 键），仅文档同步。
 > **R102 变更（2026-12-23，本地提交未推送）**：衔接音源 v10.5.0：三语新增凭据配置 UI/错误码 11 键，三语 1064→**1075**；App `check_source_config_contract` 扩 SC26（合法更新/空串清空）与 SC27（非法值整次不提交）32 通过 / 0 失败；凭据只写不读、响应/日志掩码；源侧共享基础设施域名到期 30/14/7 天三级预警（V7 四档分档 + health-daily 章节/JSON）。
@@ -174,7 +175,7 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1089 键 / 549 文件 / 18 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1093 键 / 549 文件 / 18 篇 |
 
 > 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
 

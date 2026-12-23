@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R105（2026-12-23，本地提交未推送）**：App 下载功能审计 D1~D18 全量修复：attemptId 代次隔离、FileProvider 兜底、Android 11+ 全文件权限预检与写探针、仅网络退避重试、授权门禁/激活唤醒队列、健康 context=download、下载列表回传子源/音质/试听、同名冲突短后缀、目标卷空间预留、单 SectionList、QualitySelect 空态禁用、启动自动继续开关；三语 1089→**1093**（`dl_*` 107）；独立探针 15/0、下载既有检查全绿；`downloadManager.ts` 998→1314 行。
 > - **R104（2026-12-23，本地提交未推送）**：App「音源健康」定制功能审计全量修复（主状态消费 `eligible`、平台风险/受限展示、真机摘要 fragment/preview 与 chain by_context、启动恢复竞态、刷新 loading 独立、暂停源点击语义、配置弹窗凭据清除/只提交变更/主题色、6 源三语名称、日志倒序读取）+ 同步源仓 v10.6.1 `byQuality` 透出 `definitiveFail/linkExpired`；三语 1075→**1089**；`ui_mapping` 16、`digest` 13、`source_config_contract` 36。
 > - **R103（2026-12-23，本地提交未推送）**：与音源 v10.6.0「真实可用性收口版」联动：源侧 `qishuiFallback` 默认关闭、默认开启 17→16，`health-daily` 新增默认启用源连续 ≥3 天全失败治理章节与 `defaultFailStreaks`；App 复用既有 `DEFAULT_OFF` 语义与三语 `health_reason_DEFAULT_OFF` 展示「默认关闭」，无源码/契约/三语键改动（仍 1075 键），仅同步文档口径与审计面。
 > - **R102（2026-12-23，本地提交未推送）**：与音源 v10.5.0「可用性收口版」联动：App 健康页支持凭据源 token（`cxzjaWyToken`/`yunmgeKwToken`）录入、本机 `lx_source_config` 保存、启动注入与配置热更新（源侧只写不读、响应/日志掩码，App 侧 `filterConfigForInjection`/`buildConfigUpdates` 校验 ≤512 且禁空白/控制字符，空串=清空）；三语言新增凭据区/标签/描述/占位/错误码共 11 键，键数 1064→**1075**；源侧契约仍 19 登记 / 19 上链 / 0 观察、默认开启 17，产物 541212 bytes / 10992 行；配置契约 40 数字 + 9 布尔 + 2 凭据字符串（SC26/SC27）；源侧域名到期三级预警（30/14/7 天）接入 `shared-infra-audit` 与 `health-daily`。
@@ -23,7 +24,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1089 键**、TS/TSX **549 文件**、`scripts/check_*.js` **56 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1342 条 = 计数型 549（文件）+ 18（文档）+ 非计数型断言 775 条**（6c 逐 ID 实算 50 脚本 / 775 条），算式 `1342 − 549 − 18 = 775` 自洽
+> - 硬数字：三语各 **1093 键**、TS/TSX **549 文件**、`scripts/check_*.js` **56 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1342 条 = 计数型 549（文件）+ 18（文档）+ 非计数型断言 775 条**（6c 逐 ID 实算 50 脚本 / 775 条），算式 `1342 − 549 − 18 = 775` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -67,7 +68,7 @@
 | A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 10/0 |
 | A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 |
 | A-A07 | 配置契约 | `sourceConfig.ts` | `check_source_config_contract` 36/0；41 键（32 数字 + 9 布尔）三语 |
-| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1089 键、无重复、无缺占位符 |
+| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1093 键、无重复、无缺占位符 |
 | A-A09 | 播放/媒体/预算 | `playback*`、`media*` | 20/0、20/0、6/0 |
 | A-A10 | 日志目录/隐私 | `check_log_directory` | 15/0；无 URL/歌名/歌手 |
 | A-A11 | 仓库完成度 | 全仓 TODO/占位/半成品 | 逐条定性 |

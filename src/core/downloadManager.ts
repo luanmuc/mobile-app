@@ -11,37 +11,74 @@ import { toast, requestStoragePermission, checkStoragePermissions } from '@/util
 import { formatFileNameTemplate } from '@/utils/fileNameTemplate'
 import { existsFile, moveFile, unlink } from '@/utils/fs'
 import { playList } from '@/core/player/player'
-import { shareFile as nativeShareFile, getWIFIIPV4Address, openFileInFileManager, writeAudioTag, isExternalStorageManager } from '@/utils/nativeModules/utils'
+import { isUnlocked } from '@/core/license'
+import {
+  shareFile as nativeShareFile,
+  getWIFIIPV4Address,
+  openFileInFileManager,
+  writeAudioTag,
+  isExternalStorageManager,
+  getFreeSpace as getNativeFreeSpace,
+} from '@/utils/nativeModules/utils'
 
 const DOWNLOAD_STORAGE_KEY = storageDataPrefix.downloadList
 
-// 并发下载控制：记录正在下载的任务数
-let activeDownloadCount = 0
-// 记录正在下载的 jobId -> taskId，用于暂停
-const activeJobs = new Map<number, string>()
-// 已被主动停止（暂停/删除/全部暂停）的底层 jobId：停止后旧 promise 可能晚到 reject，
-// 用集合区分"主动取消"与真实失败，并防止旧 job 的进度回调污染已重新开始的任务
-const cancelledJobIds = new Set<number>()
+// 每次下载尝试一个自增代次（attemptId）：暂停/删除/重试都会使旧代次失效，
+// 旧 job 晚到的 progress/then/catch 只能清理自己的临时文件，不能再改任务状态或触碰新 attempt。
+interface RunAttempt {
+  attemptId: number
+  taskId: string
+  jobIds: Set<number>
+}
+let attemptSeq = 0
+const activeAttempts = new Map<string, RunAttempt>()
+const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
+let configListenerBound = false
 
-const isTaskActive = (taskId: string): boolean => {
+const isAttemptActive = (taskId: string, attemptId: number): boolean => {
+  if (activeAttempts.get(taskId)?.attemptId !== attemptId) return false
   const current = downloadState.list.find(t => t.id === taskId)
   return !!current && !current.isComplate && current.status === 'run'
 }
 
-const cancelActiveJobs = (matchTaskId: (id: string) => boolean) => {
-  for (const [jobId, id] of [...activeJobs]) {
-    if (!matchTaskId(id)) continue
-    cancelledJobIds.add(jobId)
-    activeJobs.delete(jobId)
+const clearRetryTimer = (taskId: string) => {
+  const timer = retryTimers.get(taskId)
+  if (!timer) return
+  clearTimeout(timer)
+  retryTimers.delete(taskId)
+}
+
+const scheduleRetry = (taskId: string, delayMs: number) => {
+  clearRetryTimer(taskId)
+  const timer = setTimeout(() => {
+    retryTimers.delete(taskId)
+    void startNext()
+  }, delayMs)
+  retryTimers.set(taskId, timer)
+}
+
+const cancelTaskAttempt = (taskId: string) => {
+  clearRetryTimer(taskId)
+  const attempt = activeAttempts.get(taskId)
+  if (!attempt) return
+  // 先摘除当前代次：之后任何 await 回来的旧代码都会看到 isAttemptActive === false
+  activeAttempts.delete(taskId)
+  for (const jobId of attempt.jobIds) {
     try { RNFS.stopDownload(jobId) } catch (e) {}
   }
+  attempt.jobIds.clear()
+}
+
+const cancelAllAttempts = () => {
+  for (const taskId of [...activeAttempts.keys()]) cancelTaskAttempt(taskId)
 }
 
 const MAX_RETRY_COUNT = 3
+// 退避重试间隔：仅网络类错误自动重试；连续失败按 1s / 3s / 9s 退避
+const RETRY_DELAYS_MS = [1000, 3000, 9000]
 
 // 带错误码的业务错误：失败分类只认 code，不再靠中文子串判断
-// （界面切到英文/繁中后，中文 includes('权限') 会失效，导致权限错误被当成可重试错误反复弹窗）
-const makeError = (message: string, code: 'PERMISSION' | 'NO_SPACE' | 'NO_SOURCE' | 'NO_URL') =>
+const makeError = (message: string, code: 'PERMISSION' | 'NO_SPACE' | 'NO_SOURCE' | 'NO_URL' | 'LICENSE') =>
   Object.assign(new Error(message), { code })
 
 const stripStatusText = (item: LX.Download.ListItem): LX.Download.ListItem => {
@@ -50,6 +87,13 @@ const stripStatusText = (item: LX.Download.ListItem): LX.Download.ListItem => {
   const copy: Partial<LX.Download.ListItem> = { ...item }
   delete copy.statusText
   return copy as LX.Download.ListItem
+}
+
+const clearPartPath = (metadata: LX.Download.ListItem['metadata']): LX.Download.ListItem['metadata'] => {
+  if (!metadata.partPath) return metadata
+  const copy = { ...metadata }
+  delete copy.partPath
+  return copy
 }
 
 const save = () => {
@@ -68,6 +112,7 @@ const getFailReasonText = (reason: LX.Download.DownloadErrorReason): string => {
     case 'noSource': return global.i18n.t('dl_fail_noSource')
     case 'noWrite': return global.i18n.t('dl_fail_noWrite')
     case 'noSpace': return global.i18n.t('dl_fail_noSpace')
+    case 'license': return global.i18n.t('dl_fail_license')
     default: return global.i18n.t('dl_fail_unknown')
   }
 }
@@ -76,16 +121,20 @@ const failTask = (task: LX.Download.ListItem, err: any, failReason: LX.Download.
   // error 只存原始信息（HTTP 码 / 异常文本），中文部分交给 UI 按语言渲染，
   // 否则切到英文/繁体后这条失败原因仍然是简体
   const errMsg = (err as Error)?.message ?? ''
+  const current = downloadState.list.find(t => t.id === task.id) ?? task
   updateItem({
-    ...task,
+    ...current,
     status: 'error',
     statusText: global.i18n.t('dl_status_error'),
     statusKey: 'dl_status_error',
+    statusParams: undefined,
     error: errMsg,
     errorCode: failReason,
+    speed: '',
+    metadata: clearPartPath(current.metadata),
   })
   save()
-  // 下载失败立即提示原因（含"权限/链接/空间"等具体原因），避免只显示"重试"让用户无从下手
+  // 下载失败立即提示原因（含"权限/链接/空间/授权"等具体原因），避免只显示"重试"让用户无从下手
   const reasonText = getFailReasonText(failReason)
   const status = global.i18n.t('dl_status_error')
   toast(errMsg ? global.i18n.t('dl_error_status_detail', { status, reason: reasonText, detail: errMsg }) : global.i18n.t('dl_error_status', { status, reason: reasonText }), 'long')
@@ -108,19 +157,31 @@ const safeVibrate = (duration: number = 200) => {
   }
 }
 
-// 存储空间检查（借鉴 MusicFree checkStorage）：剩余空间低于阈值时拒绝下载，避免写满磁盘
-const MIN_FREE_SPACE = 100 * 1024 * 1024 // 100MB
-const checkFreeSpace = async(): Promise<boolean> => {
+// 查目标目录所在卷的剩余空间：优先原生 StatFs（支持 SD 卡/自定义目录），回退 RNFS.getFSInfo
+const getAvailableSpace = async(dir?: string): Promise<number | null> => {
+  if (dir && typeof getNativeFreeSpace === 'function') {
+    try {
+      const free = await getNativeFreeSpace(dir)
+      if (typeof free === 'number' && isFinite(free) && free > 0) return free
+    } catch (e) {}
+  }
   try {
     const info = await RNFS.getFSInfo()
     const freeSpace = info?.freeSpace
     // 部分机型/ROM 的 getFSInfo 返回 0 或异常值，此时不应误判为空间不足阻断下载
-    if (freeSpace == null || !isFinite(freeSpace) || freeSpace <= 0) return true
-    return freeSpace >= MIN_FREE_SPACE
+    if (freeSpace == null || !isFinite(freeSpace) || freeSpace <= 0) return null
+    return freeSpace
   } catch (e) {
-    // 获取失败不阻断下载
-    return true
+    return null
   }
+}
+
+// 存储空间检查（借鉴 MusicFree checkStorage）：除 100MB 安全余量外，已知任务大小也要预留
+const MIN_FREE_SPACE = 100 * 1024 * 1024
+const checkFreeSpace = async(expectedBytes: number = 0, dir?: string): Promise<boolean> => {
+  const freeSpace = await getAvailableSpace(dir)
+  if (freeSpace == null) return true
+  return freeSpace >= MIN_FREE_SPACE + Math.max(0, expectedBytes)
 }
 
 // 是否处于 WiFi 环境（Android 原生探测，非 Android 恒为 true）
@@ -134,10 +195,25 @@ const isWifiConnected = async(): Promise<boolean> => {
   }
 }
 
+const promptAllFilesPermission = async(): Promise<void> => {
+  const wantOpen = await new Promise<boolean>((resolve) => {
+    Alert.alert(
+      global.i18n.t('dl_alert_all_files_title'),
+      global.i18n.t('dl_alert_all_files_msg'),
+      [
+        { text: global.i18n.t('cancel'), onPress: () => { resolve(false) } },
+        { text: global.i18n.t('dl_alert_all_files_open'), onPress: () => { resolve(true) } },
+      ],
+    )
+  })
+  if (wantOpen) void Linking.openSettings()
+}
+
 // 获取下载目录（公共下载目录或用户自定义目录）
 const getDownloadDir = async(): Promise<string> => {
   const customDir = settingState.setting['download.dir']
   if (customDir) {
+    // 保留底层错误码（EACCES 等），由失败分类统一映射 noWrite
     await RNFS.mkdir(customDir)
     // 目录存在≠可写（只读挂载、被系统回收的 SD 卡常见）：写探针文件确认，失败即提示换目录，
     // 不要把错误拖到真正下载时才暴露
@@ -159,27 +235,22 @@ const getDownloadDir = async(): Promise<string> => {
     if (granted !== true) throw makeError(global.i18n.t('dl_err_no_storage_permission'), 'PERMISSION')
   }
 
-  // Android 11+：向公共下载目录直接写入必须拥有"所有文件访问"权限
-  // （READ_MEDIA_AUDIO 等媒体权限只读，不能授权写入公共目录）
-  // 先尝试创建目录，失败则弹窗引导用户去设置页开启全文件访问
-  // b64：公共目录父文件夹结构 Download/lx-music/{music, logs}——下载音乐进 music 子目录
+  // Android 11+：向公共下载目录直接写入必须拥有"所有文件访问"权限。
+  // RNFS.mkdir 在目录已存在时会直接 resolve(true)，所以必须先查权限，避免旧目录绕过权限引导。
   const dir = `${RNFS.DownloadDirectoryPath}/lx-music/music`
+  if (Platform.OS === 'android' && sdkInt >= 30) {
+    const isManager = await isExternalStorageManager()
+    if (!isManager) {
+      await promptAllFilesPermission()
+      throw makeError(global.i18n.t('dl_alert_all_files_title'), 'PERMISSION')
+    }
+  }
   try {
     await RNFS.mkdir(dir)
     return dir
   } catch (e) {
     if (Platform.OS === 'android' && sdkInt >= 30) {
-      const wantOpen = await new Promise<boolean>((resolve) => {
-        Alert.alert(
-          global.i18n.t('dl_alert_all_files_title'),
-          global.i18n.t('dl_alert_all_files_msg'),
-          [
-            { text: global.i18n.t('cancel'), onPress: () => { resolve(false) } },
-            { text: global.i18n.t('dl_alert_all_files_open'), onPress: () => { resolve(true) } },
-          ],
-        )
-      })
-      if (wantOpen) void Linking.openSettings()
+      await promptAllFilesPermission()
       throw makeError(global.i18n.t('dl_alert_all_files_title'), 'PERMISSION')
     }
     throw e
@@ -204,15 +275,45 @@ const trimToBytes = (text: string, maxBytes: number): string => {
   }
   return out
 }
+
+const resolveExtFromQuality = (quality: LX.Quality): LX.Download.FileExt => {
+  switch (String(quality)) {
+    case 'flac':
+    case 'flac24bit':
+      return 'flac'
+    case 'wav':
+      return 'wav'
+    case 'ape':
+      return 'ape'
+    default:
+      return 'mp3'
+  }
+}
+
 const buildFileName = (musicInfo: LX.Music.MusicInfoOnline, url: string, quality: LX.Quality, fragment = false): string => {
   // 遵循「下载设置 - 文件命名」模板（{title}/{artist} 占位符，旧「歌名/歌手」自动迁移）
   const name = trimToBytes(formatFileNameTemplate(settingState.setting['download.fileName'], musicInfo).replace(invalidFileNameChars, '_').trim(), 100).trim() || 'untitled'
-  const extMatch = url.match(/\.(flac|mp3|m4a|aac|wav|ogg)(?:\?|$)/i)
-  const ext = extMatch ? extMatch[1].toLowerCase() : 'mp3'
+  const extMatch = url.match(/\.(flac|mp3|m4a|aac|wav|ogg|opus|ape)(?:\?|#|$)/i)
+  const ext: LX.Download.FileExt = extMatch ? extMatch[1].toLowerCase() as LX.Download.FileExt : resolveExtFromQuality(quality)
   // 文件名带音质标识，避免同一首歌不同音质互相覆盖
   const qualityTag = quality && quality !== '128k' ? ` [${quality}]` : ''
   const fragmentTag = fragment ? ' [试听]' : ''
   return `${name}${fragmentTag}${qualityTag}.${ext}`
+}
+
+// 同名文件冲突时追加稳定短 hash（来自 source:id），避免不同歌曲因模板撞名而互相覆盖/绑定
+const appendCollisionSuffix = (fileName: string, musicInfo: LX.Music.MusicInfoOnline): string => {
+  const seed = `${musicInfo.source ?? ''}:${musicInfo.id ?? ''}`
+  let hash = 2166136261
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  const suffix = (hash >>> 0).toString(36).slice(0, 6)
+  const dotIndex = fileName.lastIndexOf('.')
+  return dotIndex > 0
+    ? `${fileName.slice(0, dotIndex)} [${suffix}]${fileName.slice(dotIndex)}`
+    : `${fileName} [${suffix}]`
 }
 
 // 是否已选择"全部替换"已存在的文件（本次会话内生效，借鉴 Spotube ReplaceDownloadedDialog）
@@ -243,8 +344,9 @@ const writeAudioTagAsync = async(filePath: string, musicInfo: LX.Music.MusicInfo
     let coverPath = ''
     // G-A07：`picUrl` 已在 `MusicInfoMetaBase` 上声明，这里原先的 `as any` 是多余的，去掉后 TS 仍可校验字段名
     const picUrl = musicInfo.meta?.picUrl
+    let tmpCover = ''
     if (picUrl) {
-      const tmpCover = `${RNFS.TemporaryDirectoryPath}/lx-cover-${Date.now()}.jpg`
+      tmpCover = `${RNFS.TemporaryDirectoryPath}/lx-cover-${Date.now()}.jpg`
       try {
         const job = RNFS.downloadFile({ fromUrl: picUrl, toFile: tmpCover })
         // 封面只是锦上添花：CDN 卡住会把"已完成"拖住，COVER_TIMEOUT_MS 后放弃并停掉底层任务
@@ -270,30 +372,43 @@ const writeAudioTagAsync = async(filePath: string, musicInfo: LX.Music.MusicInfo
         // 封面下载失败则跳过封面，只写文本标签
       }
     }
-    await writeAudioTag(
-      filePath,
-      musicInfo.name ?? '',
-      musicInfo.singer ?? '',
-      String((musicInfo.meta as { albumName?: unknown })?.albumName ?? ''),
-      coverPath,
-    )
-    if (coverPath) {
-      void RNFS.unlink(coverPath).catch(() => {})
+    try {
+      await writeAudioTag(
+        filePath,
+        musicInfo.name ?? '',
+        musicInfo.singer ?? '',
+        String((musicInfo.meta as { albumName?: unknown })?.albumName ?? ''),
+        coverPath,
+      )
+    } finally {
+      // 无论标签写入成功与否都清掉临时封面（成功用过的、失败残留的）
+      const cleanupPath = coverPath || tmpCover
+      if (cleanupPath) void RNFS.unlink(cleanupPath).catch(() => {})
     }
   } catch (e) {
     // 标签写入失败不影响下载
   }
 }
 
-const runDownload = async(task: LX.Download.ListItem): Promise<void> => {
+const runDownload = async(task: LX.Download.ListItem, attempt: RunAttempt, onSourceInfo: LX.Download.DownloadSourceInfo | undefined): Promise<void> => {
   const { url, filePath } = task.metadata
   if (!url || !filePath) return Promise.reject(makeError(global.i18n.t('dl_err_no_url'), 'NO_URL'))
-  // 缓存路径：先下载到 .part，完成后原子移动到正式路径。
-  // 中断/失败只留下缓存残件，正式目录永远是完整文件，不会出现半成品（借鉴 MusicFree）
-  const partPath = `${filePath}.part`
+  // 缓存路径：每次 attempt 独占一个 .part 文件，完成后原子移动到正式路径。
+  // 中断/失败只留下本次的残件，旧 attempt 的清理逻辑永远不会碰到新 attempt 的下载。
+  const partPath = `${filePath}.${attempt.attemptId}.part`
+  const latestTask = downloadState.list.find(t => t.id === task.id) ?? task
+  const taskWithPart: LX.Download.ListItem = {
+    ...latestTask,
+    status: 'run',
+    statusText: global.i18n.t('dl_status_running'),
+    statusKey: 'dl_status_running',
+    statusParams: undefined,
+    metadata: { ...latestTask.metadata, ...task.metadata, partPath },
+  }
+  updateItem(taskWithPart)
+  save()
 
   return new Promise<void>((resolve, reject) => {
-    // 清理上一次中断留下的缓存残件
     void RNFS.unlink(partPath).catch(() => {})
 
     let lastProgress = 0
@@ -309,9 +424,10 @@ const runDownload = async(task: LX.Download.ListItem): Promise<void> => {
       discretionary: false,
       progressDivider: 1024 * 10, // 每 10KB 回调一次进度
       progress: (res) => {
-        // 任务已被暂停/停止或 job 已被取消时忽略进度回调，避免把状态改回"下载中"
+        // 旧代次 / 已暂停/删除的任务忽略进度回调，避免把状态改回"下载中"
+        if (!isAttemptActive(task.id, attempt.attemptId)) return
         const current = downloadState.list.find(t => t.id === task.id)
-        if (cancelledJobIds.has(job.jobId) || !current || current.status !== 'run') return
+        if (!current || current.status !== 'run') return
 
         // 兼容不同版本 react-native-fs 的字段名
         // G-A07：`totalBytes*` 是原生侧字段、RNFS 类型未声明；用「自身类型 & 可选补充字段」表达，
@@ -368,13 +484,12 @@ const runDownload = async(task: LX.Download.ListItem): Promise<void> => {
       },
     })
 
-    activeJobs.set(job.jobId, task.id)
+    attempt.jobIds.add(job.jobId)
 
     job.promise.then(async(result) => {
-      activeJobs.delete(job.jobId)
-      const wasCancelled = cancelledJobIds.delete(job.jobId)
-      const currentAtDone = downloadState.list.find(t => t.id === task.id)
-      if (wasCancelled || !currentAtDone || currentAtDone.status !== 'run') {
+      attempt.jobIds.delete(job.jobId)
+      if (!isAttemptActive(task.id, attempt.attemptId)) {
+        // 旧代次：只清自己的临时文件，绝不触碰正式文件与任务状态
         void RNFS.unlink(partPath).catch(() => {})
         resolve()
         return
@@ -399,10 +514,9 @@ const runDownload = async(task: LX.Download.ListItem): Promise<void> => {
         return
       }
 
-      // 落盘途中被暂停/删除：撤掉刚移入的文件，按主动取消收口（不能把暂停任务改成完成）
-      const currentAtMoved = downloadState.list.find(t => t.id === task.id)
-      if (cancelledJobIds.delete(job.jobId) || !currentAtMoved || currentAtMoved.status !== 'run') {
-        void RNFS.unlink(filePath).catch(() => {})
+      // 落盘途中被暂停/删除：若没有更新的 attempt 接管同一路径，撤掉刚移入的文件，按主动取消收口
+      if (!isAttemptActive(task.id, attempt.attemptId)) {
+        if (!activeAttempts.has(task.id)) void RNFS.unlink(filePath).catch(() => {})
         resolve()
         return
       }
@@ -410,18 +524,32 @@ const runDownload = async(task: LX.Download.ListItem): Promise<void> => {
       // 写音频标签（异步，失败不影响下载结果）
       void writeAudioTagAsync(filePath, task.metadata.musicInfo)
 
-      // 下载成功，更新状态
+      // 下载成功，更新状态（以最新任务为底，保留 total/progress 等中途写入字段）
+      const latest = downloadState.list.find(t => t.id === task.id) ?? taskWithPart
       const bytesWritten = result.bytesWritten ?? 0
       updateItem({
-        ...task,
+        ...latest,
         isComplate: true,
         status: 'completed',
         statusText: global.i18n.t('dl_status_completed'),
         statusKey: 'dl_status_completed',
+        statusParams: undefined,
+        error: undefined,
+        errorCode: undefined,
+        retryCount: 0,
         progress: 1,
         downloaded: bytesWritten,
         total: bytesWritten,
         speed: '',
+        metadata: {
+          ...clearPartPath(latest.metadata),
+          url,
+          fileName: task.metadata.fileName,
+          filePath: task.metadata.filePath,
+          quality: task.metadata.quality,
+          fragment: task.metadata.fragment === true,
+          source: onSourceInfo,
+        },
       })
       save()
       // 下载完成提醒（可在设置里开关）
@@ -432,12 +560,9 @@ const runDownload = async(task: LX.Download.ListItem): Promise<void> => {
       }
       resolve()
     }).catch((err) => {
-      activeJobs.delete(job.jobId)
-      // 判断是否被主动暂停/删除：旧 job 可能晚到 reject（例如暂停后用户已立即继续），
-      // 此时必须按取消收口，不能把已恢复的任务打成失败
-      const wasCancelled = cancelledJobIds.delete(job.jobId)
-      const current = downloadState.list.find(t => t.id === task.id)
-      if (wasCancelled || !current || current.status !== 'run') {
+      attempt.jobIds.delete(job.jobId)
+      // 旧 job 晚到的 reject（例如暂停后已立即继续）必须按取消收口，不能把新任务打成失败
+      if (!isAttemptActive(task.id, attempt.attemptId)) {
         void RNFS.unlink(partPath).catch(() => {})
         resolve()
         return
@@ -449,28 +574,39 @@ const runDownload = async(task: LX.Download.ListItem): Promise<void> => {
   })
 }
 
-const runTask = async(task: LX.Download.ListItem) => {
-  activeDownloadCount++
-  updateItem({ ...task, status: 'run', statusText: global.i18n.t('dl_status_fetching'), statusKey: 'dl_status_fetching' })
+const runTask = async(task: LX.Download.ListItem, attempt: RunAttempt) => {
+  const attemptId = attempt.attemptId
+  updateItem({
+    ...task,
+    status: 'run',
+    statusText: global.i18n.t('dl_status_fetching'),
+    statusKey: 'dl_status_fetching',
+    statusParams: undefined,
+    error: undefined,
+    errorCode: undefined,
+    speed: '',
+  })
 
   try {
     // 仅 WiFi 下载：非 WiFi 环境下暂停任务，等待用户切换网络后继续
     if (Platform.OS === 'android' && settingState.setting['download.onlyWifi']) {
       const wifi = await isWifiConnected()
-      if (!isTaskActive(task.id)) return
+      if (!isAttemptActive(task.id, attemptId)) return
       if (!wifi) {
+        const current = downloadState.list.find(t => t.id === task.id) ?? task
         updateItem({
-          ...task,
+          ...current,
           status: 'pause',
           statusText: global.i18n.t('dl_status_wifi_paused'),
           statusKey: 'dl_status_wifi_paused',
+          speed: '',
         })
         save()
         return
       }
     }
 
-    if (!isTaskActive(task.id)) return
+    if (!isAttemptActive(task.id, attemptId)) return
     // 自动检测歌曲实际支持的最高音质
     const actualQuality = getDownloadQuality(task.metadata.quality, task.metadata.musicInfo)
 
@@ -483,18 +619,43 @@ const runTask = async(task: LX.Download.ListItem) => {
     let url: string | null = null
     let usedQuality: LX.Quality = actualQuality
     let deliveredFragment = false
+    let deliveredSource: LX.Download.DownloadSourceInfo | undefined
+    let deliveredLowBitrate: boolean | undefined
+    let deliveredConfidence: 'exact' | 'estimated' | 'unknown' = 'exact'
     let lastUrlError: Error | null = null
     for (const quality of candidateQualities.length ? candidateQualities : [actualQuality]) {
       try {
         let deliveredQuality: LX.Quality = quality
+        deliveredFragment = false
+        deliveredSource = undefined
+        deliveredLowBitrate = undefined
+        deliveredConfidence = 'exact'
         const u = await getOnlineMusicUrl({
           musicInfo: task.metadata.musicInfo,
           quality,
           isRefresh: true,
-          onQuality: (q) => { deliveredQuality = q },
+          // 下载取链不记作用户播放/预加载；健康摘要按 context=download 单独分桶
+          recordPlay: false,
+          context: 'download',
+          onQuality: (q, meta) => {
+            deliveredQuality = q
+            deliveredLowBitrate = meta?.lowBitrate
+            deliveredConfidence = meta?.qualityConfidence ?? 'exact'
+          },
           onFragment: (f) => { deliveredFragment = f },
+          onSource: (s) => {
+            if (!s) return
+            deliveredSource = {
+              id: s.id,
+              name: s.name,
+              platform: s.platform,
+              fragment: s.fragment,
+              lowBitrate: s.lowBitrate,
+              qualityConfidence: s.qualityConfidence,
+            }
+          },
         })
-        if (!isTaskActive(task.id)) return
+        if (!isAttemptActive(task.id, attemptId)) return
         if (u) {
           url = u
           // 源可能按自己的降档链返回更低档（type=128k），下载标签必须跟随实际交付档。
@@ -502,38 +663,59 @@ const runTask = async(task: LX.Download.ListItem) => {
           break
         }
       } catch (e) {
-        if (!isTaskActive(task.id)) return
+        if (!isAttemptActive(task.id, attemptId)) return
+        const code = (e as { code?: string } | null)?.code
+        // 未授权直接抛给外层标记 license，不做降档重试
+        if (code === 'LICENSE') throw e
         // 该音质获取失败，继续向下降级；记录最后一个错误便于排查
         lastUrlError = e as Error
       }
     }
-    if (!url) throw makeError(`${global.i18n.t('dl_err_fetch_url')}${lastUrlError ? `：${lastUrlError.message}` : ''}`, 'NO_SOURCE')
+    if (!url) {
+      const reasonMsg = `${global.i18n.t('dl_err_fetch_url')}${lastUrlError ? `：${lastUrlError.message}` : ''}`
+      const rawCode = typeof (lastUrlError as { code?: unknown } | null)?.code === 'string' ? (lastUrlError as { code?: string }).code! : ''
+      const rawMsg = lastUrlError?.message ?? ''
+      const networkFailure = ['ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH', 'EPIPE'].includes(rawCode) || /HTTP 5\d\d|ERR_NETWORK|Network request failed|timeout|timed out/i.test(rawMsg)
+      if (networkFailure) throw Object.assign(new Error(reasonMsg), { code: rawCode || 'NETWORK' })
+      throw makeError(reasonMsg, 'NO_SOURCE')
+    }
 
-    if (!isTaskActive(task.id)) return
+    if (!isAttemptActive(task.id, attemptId)) return
     // 准备目录和文件名
     const dir = await getDownloadDir()
-    if (!isTaskActive(task.id)) return
-    // 存储空间检查（借鉴 MusicFree）：空间不足直接失败，不进入下载
-    const hasFreeSpace = await checkFreeSpace()
-    if (!isTaskActive(task.id)) return
+    if (!isAttemptActive(task.id, attemptId)) return
+    // 存储空间检查（借鉴 MusicFree）：按目标卷剩余空间 + 任务已知大小；空间不足直接失败，不进入下载
+    const hasFreeSpace = await checkFreeSpace(task.total > 0 ? task.total : 0, dir)
+    if (!isAttemptActive(task.id, attemptId)) return
     if (!hasFreeSpace) throw makeError(global.i18n.t('dl_err_no_space'), 'NO_SPACE')
     const fileName = buildFileName(task.metadata.musicInfo, url, usedQuality, deliveredFragment)
-    const filePath = `${dir}/${fileName}`
+    let finalFileName = fileName
+    let filePath = `${dir}/${fileName}`
+
+    // 同名冲突：不同歌曲共用同一模板时不能直接把现有文件当成自己的文件（会 skip 错绑、删除时误删另一首）。
+    // 追加基于 source:id 的稳定短后缀，再检查/询问；同 id 再次冲突仍可走替换/跳过。
+    const baseExists = await existsFile(filePath)
+    if (!isAttemptActive(task.id, attemptId)) return
+    if (baseExists) {
+      const suffixedName = appendCollisionSuffix(fileName, task.metadata.musicInfo)
+      finalFileName = suffixedName
+      filePath = `${dir}/${suffixedName}`
+    }
 
     // 检查文件是否已存在且是完整文件（借鉴 lx-music-desktop 的判定：
     // 已知预期大小（total>0）时须完整；未知时以 size>100 为有效文件，更小的视为残件）
     const fileExists = await existsFile(filePath)
-    if (!isTaskActive(task.id)) return
+    if (!isAttemptActive(task.id, attemptId)) return
     if (fileExists) {
       try {
         const stat = await RNFS.stat(filePath)
-        if (!isTaskActive(task.id)) return
+        if (!isAttemptActive(task.id, attemptId)) return
         const expectedTotal = task.total > 0 ? task.total : null
         const isComplete = expectedTotal ? stat.size >= expectedTotal : stat.size > 100
         if (isComplete) {
           // 借鉴 Spotube：完整文件已存在时让用户选择替换/跳过（不直接覆盖）
           const action = await confirmReplaceFile(task.metadata.musicInfo.name)
-          if (!isTaskActive(task.id)) return
+          if (!isAttemptActive(task.id, attemptId)) return
           if (action === 'skip') {
             updateItem({
               ...task,
@@ -541,10 +723,30 @@ const runTask = async(task: LX.Download.ListItem) => {
               status: 'completed',
               statusText: global.i18n.t('dl_status_completed'),
               statusKey: 'dl_status_completed',
+              statusParams: undefined,
+              error: undefined,
+              errorCode: undefined,
+              retryCount: 0,
               progress: 1,
               downloaded: stat.size,
               total: stat.size,
-              metadata: { ...task.metadata, url, fileName, filePath, quality: usedQuality, fragment: deliveredFragment },
+              speed: '',
+              metadata: {
+                ...clearPartPath(task.metadata),
+                url,
+                fileName: finalFileName,
+                filePath,
+                quality: usedQuality,
+                fragment: deliveredFragment,
+                source: deliveredSource ?? {
+                  id: '',
+                  name: '',
+                  platform: task.metadata.musicInfo.source,
+                  fragment: deliveredFragment,
+                  lowBitrate: deliveredLowBitrate,
+                  qualityConfidence: deliveredConfidence,
+                },
+              },
             })
             save()
             const showNotify = settingState.setting['download.notifyComplete'] ?? true
@@ -556,43 +758,64 @@ const runTask = async(task: LX.Download.ListItem) => {
           }
           // 用户选择替换：删除旧文件后重新下载
           try { await RNFS.unlink(filePath) } catch (e) {}
-          if (!isTaskActive(task.id)) return
+          if (!isAttemptActive(task.id, attemptId)) return
         } else {
           // 残件/部分文件：删除后重新下载
           try { await RNFS.unlink(filePath) } catch (e) {}
-          if (!isTaskActive(task.id)) return
+          if (!isAttemptActive(task.id, attemptId)) return
         }
       } catch (e) {
         // stat 失败按文件不存在处理，继续下载
       }
     }
 
-    if (!isTaskActive(task.id)) return
+    if (!isAttemptActive(task.id, attemptId)) return
     // 开始真正下载
-    await runDownload({ ...task, metadata: { ...task.metadata, url, fileName, filePath, quality: usedQuality, fragment: deliveredFragment } })
+    const sourceInfo: LX.Download.DownloadSourceInfo = deliveredSource ?? {
+      id: '',
+      name: '',
+      platform: task.metadata.musicInfo.source,
+      fragment: deliveredFragment,
+      lowBitrate: deliveredLowBitrate,
+      qualityConfidence: deliveredConfidence,
+    }
+    sourceInfo.fragment = deliveredFragment
+    await runDownload({
+      ...task,
+      metadata: {
+        ...task.metadata,
+        url,
+        fileName: finalFileName,
+        filePath,
+        quality: usedQuality,
+        fragment: deliveredFragment,
+        source: sourceInfo,
+      },
+    }, attempt, sourceInfo)
   } catch (err) {
     // 暂停/删除发生在 await 窗口期时，错误是停止下载的副产物，不能覆盖暂停状态
-    if (!isTaskActive(task.id)) return
-    // 权限类错误不自动重试：用户未授权时重试只会反复弹权限弹窗，直接标记失败等待用户处理后手动重试
+    if (!isAttemptActive(task.id, attemptId)) return
+    // 只认结构化 code / 底层技术字面量，不依赖界面语言文案
     const errorMsg = (err as Error)?.message ?? ''
-    const errCode = (err as { code?: string })?.code
-    // A01-001：分类只认 code（`makeError` 抛的码 / 底层技术字面量）；
-    // 中文子串（'权限'/'访问'/'存储空间'/'空间不足'/'网络'）已删——切英文/繁中后
-    // 底层错误文本不含这些词，兜底会静默失效并把权限/空间错误降级成 network/unknown。
-    // 无 code 的底层错误统一归 unknown，由 UI 提示用户重试或反馈。
-    const isPermissionError = errCode === 'PERMISSION'
-    const failReason: LX.Download.DownloadErrorReason = errCode === 'PERMISSION' ? 'noWrite'
-      : errCode === 'NO_SPACE' ? 'noSpace'
-        : errCode === 'NO_SOURCE' || errCode === 'NO_URL' ? 'noSource'
-          : /HTTP 4\d\d/.test(errorMsg) ? 'noSource'
-            : errCode === 'SAVE_FAILED' ? 'noWrite'
-              // 下面这些是技术字面量（Node/RN 网络错误码），与界面语言无关，可以继续用作兜底
-              : errCode === 'ENOTFOUND' || errCode === 'ETIMEDOUT' || errCode === 'EAI_AGAIN' || errCode === 'ECONNREFUSED' || errCode === 'ECONNRESET' || /HTTP \d\d\d/.test(errorMsg) ? 'network'
+    const rawCode = (err as { code?: unknown } | null)?.code
+    const errCode = typeof rawCode === 'string' ? rawCode : ''
+    const isLicenseError = errCode === 'LICENSE'
+    // 权限类错误不自动重试：用户未授权时重试只会反复弹权限弹窗，直接标记失败等待用户处理后手动重试
+    const isPermissionError = errCode === 'PERMISSION' || /EACCES|EPERM|EROFS|Permission denied|Operation not permitted/i.test(`${errCode} ${errorMsg}`)
+    const isNoSpaceError = errCode === 'NO_SPACE' || errCode === 'ENOSPC' || /No space left on device/i.test(errorMsg)
+    const failReason: LX.Download.DownloadErrorReason = isLicenseError ? 'license'
+      : isPermissionError || errCode === 'SAVE_FAILED' ? 'noWrite'
+        : isNoSpaceError ? 'noSpace'
+          : errCode === 'NO_SOURCE' || errCode === 'NO_URL' || /HTTP 4\d\d/.test(errorMsg) ? 'noSource'
+            // 下面这些是技术字面量（Node/RN 网络错误码），与界面语言无关，可以继续用作兜底
+            : ['NETWORK', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH', 'EPIPE'].includes(errCode) || /ERR_NETWORK|Network request failed/i.test(`${errCode} ${errorMsg}`) || /HTTP \d\d\d/.test(errorMsg) || errorMsg.includes('URL获取超时') ? 'network'
                 : 'unknown'
     const retryCount = task.retryCount ?? 0
-    if (!isPermissionError && settingState.setting['download.autoRetry'] && retryCount < MAX_RETRY_COUNT) {
+    const current = downloadState.list.find(t => t.id === task.id) ?? task
+    // 只有网络类错误自动重试；权限/空间/无源/未授权/未知错误直接失败，避免无意义重试
+    if (failReason === 'network' && settingState.setting['download.autoRetry'] && retryCount < MAX_RETRY_COUNT) {
       updateItem({
-        ...task,
+        ...current,
         retryCount: retryCount + 1,
         status: 'waiting',
         statusText: global.i18n.t('dl_status_retrying', { num: retryCount + 1, max: MAX_RETRY_COUNT }),
@@ -601,33 +824,51 @@ const runTask = async(task: LX.Download.ListItem) => {
         // A01-002：error 只存原始报错，无报错时留空（中文兜底会跨语言残留）
         error: errorMsg,
         errorCode: failReason,
+        speed: '',
+        metadata: clearPartPath(current.metadata),
       })
       save()
+      scheduleRetry(task.id, RETRY_DELAYS_MS[Math.min(retryCount, RETRY_DELAYS_MS.length - 1)])
     } else {
-      failTask(task, err, failReason)
+      failTask(current, err, failReason)
     }
   } finally {
-    activeDownloadCount--
+    if (activeAttempts.get(task.id)?.attemptId === attemptId) activeAttempts.delete(task.id)
     void startNext()
   }
 }
 
 const startNext = async() => {
+  // 未授权不启动任何下载（恢复/新加任务都保留 waiting，激活后 resumeDownloadsAfterLicense 唤醒）
+  if (!await isUnlocked()) return
   // 按设置的并发数启动下载任务
   const maxTask = Math.max(1, settingState.setting['download.maxTask'] || 1)
-  // runTask 同步段会先递增 activeDownloadCount，ESLint 看不到这条跨函数修改，属误报
-  // eslint-disable-next-line no-unmodified-loop-condition
-  while (activeDownloadCount < maxTask) {
-    const task = downloadState.list.find(t => !t.isComplate && t.status === 'waiting')
+  while (activeAttempts.size < maxTask) {
+    const task = downloadState.list.find(t => !t.isComplate && t.status === 'waiting' && !retryTimers.has(t.id))
     if (!task) break
-    void runTask(task)
+    const attempt: RunAttempt = {
+      attemptId: ++attemptSeq,
+      taskId: task.id,
+      jobIds: new Set(),
+    }
+    activeAttempts.set(task.id, attempt)
+    void runTask(task, attempt)
   }
+}
+
+/** 激活成功后唤醒等待中的下载队列（由 core/license reloadSources 调用） */
+export const resumeDownloadsAfterLicense = () => {
+  void startNext()
 }
 
 /**
  * 添加下载任务
  */
 export const startDownload = async(musicInfo: LX.Music.MusicInfoOnline, quality: LX.Quality = settingState.setting['player.playQuality']) => {
+  if (!await isUnlocked()) {
+    toast(global.i18n.t('dl_fail_license'), 'long')
+    return
+  }
   const taskId = musicInfo.id
   const exists = downloadState.list.find(t => t.id === taskId)
   if (exists) {
@@ -669,6 +910,10 @@ export const startDownload = async(musicInfo: LX.Music.MusicInfoOnline, quality:
  * 批量下载
  */
 export const startBatchDownload = async(musicList: LX.Music.MusicInfoOnline[], quality: LX.Quality = settingState.setting['player.playQuality']) => {
+  if (!await isUnlocked()) {
+    toast(global.i18n.t('dl_fail_license'), 'long')
+    return
+  }
   let added = 0
   for (const musicInfo of musicList) {
     const taskId = musicInfo.id
@@ -708,6 +953,9 @@ export const startBatchDownload = async(musicList: LX.Music.MusicInfoOnline[], q
 export const retryDownload = async(taskId: string) => {
   const task = downloadState.list.find(t => t.id === taskId)
   if (!task) return
+  clearRetryTimer(taskId)
+  cancelTaskAttempt(taskId)
+  if (task.metadata.partPath) void RNFS.unlink(task.metadata.partPath).catch(() => {})
   toast(global.i18n.t('toast_retrying_download'))
   updateItem({
     ...task,
@@ -717,6 +965,9 @@ export const retryDownload = async(taskId: string) => {
     statusKey: 'dl_status_waiting',
     statusParams: undefined,
     error: '',
+    errorCode: undefined,
+    speed: '',
+    metadata: clearPartPath(task.metadata),
   })
   save()
   void startNext()
@@ -727,19 +978,19 @@ export const retryDownload = async(taskId: string) => {
  */
 export const pauseDownload = async(taskId: string) => {
   const task = downloadState.list.find(t => t.id === taskId)
-  if (!task || task.isComplate || task.status === 'pause') return
+  if (!task || task.isComplate || task.status === 'pause' || task.status === 'error') return
 
-  // 先标记为暂停，再停止底层下载（runDownload 的 catch 检测到暂停状态时不会当作失败）
+  // 先失效代次/清重试定时器，再停止底层下载并标记暂停；旧 job 晚到回调不会覆盖暂停状态
+  cancelTaskAttempt(taskId)
   updateItem({
     ...task,
     status: 'pause',
     statusText: global.i18n.t('dl_status_paused'),
     statusKey: 'dl_status_paused',
+    statusParams: undefined,
     speed: '',
   })
   save()
-
-  cancelActiveJobs(id => id === taskId)
   toast(global.i18n.t('toast_paused'))
 }
 
@@ -748,13 +999,20 @@ export const pauseDownload = async(taskId: string) => {
  */
 export const resumeDownload = async(taskId: string) => {
   const task = downloadState.list.find(t => t.id === taskId)
-  if (!task) return
+  if (!task || task.isComplate) return
+  cancelTaskAttempt(taskId)
+  if (task.metadata.partPath) void RNFS.unlink(task.metadata.partPath).catch(() => {})
   updateItem({
     ...task,
     status: 'waiting',
     statusText: global.i18n.t('dl_status_waiting'),
     statusKey: 'dl_status_waiting',
     statusParams: undefined,
+    retryCount: 0,
+    error: '',
+    errorCode: undefined,
+    speed: '',
+    metadata: clearPartPath(task.metadata),
   })
   save()
   void startNext()
@@ -793,9 +1051,16 @@ export const migrateDownloadDir = async() => {
         const updated = stored.map(t => {
           // filePath 在 metadata 下，旧实现读的是顶层字段（永远 undefined），迁移后记录不会更新
           const oldPath = t.metadata?.filePath
-          if (oldPath?.startsWith(oldPrefix) && !oldPath.startsWith(musicDir + '/')) {
+          const oldPartPath = t.metadata?.partPath
+          const nextFile = oldPath?.startsWith(oldPrefix) && !oldPath.startsWith(musicDir + '/')
+            ? musicDir + '/' + oldPath.slice(oldPrefix.length)
+            : oldPath
+          const nextPart = oldPartPath?.startsWith(oldPrefix) && !oldPartPath.startsWith(musicDir + '/')
+            ? musicDir + '/' + oldPartPath.slice(oldPrefix.length)
+            : oldPartPath
+          if (nextFile !== oldPath || nextPart !== oldPartPath) {
             changed = true
-            return { ...t, metadata: { ...t.metadata, filePath: musicDir + '/' + oldPath.slice(oldPrefix.length) } }
+            return { ...t, metadata: { ...t.metadata, filePath: nextFile, partPath: nextPart } }
           }
           return t
         })
@@ -814,18 +1079,41 @@ export const migrateDownloadDir = async() => {
 
 // 初始化：从存储恢复下载列表
 export const initDownloadList = async() => {
-  const list = await getData(DOWNLOAD_STORAGE_KEY)
+  if (!configListenerBound && typeof global !== 'undefined' && (global as { state_event?: { on?: (event: string, handler: (keys: string[]) => void) => void } }).state_event?.on) {
+    configListenerBound = true
+    global.state_event.on('configUpdated', (keys: string[]) => {
+      if (Array.isArray(keys) && (keys.includes('download.maxTask') || keys.includes('download.autoStartOnLaunch'))) void startNext()
+    })
+  }
+  const list = await getData<LX.Download.ListItem[]>(DOWNLOAD_STORAGE_KEY)
+  const autoStartSetting = settingState.setting['download.autoStartOnLaunch']
+  const autoStart = typeof autoStartSetting === 'boolean' ? autoStartSetting : true
   if (list) {
-    // 重启后：进行中（run）的任务实际已被中断，恢复为等待重新下载
-    const restored = (list as LX.Download.ListItem[]).map(t => {
-      if (!t.isComplate && t.status === 'run') {
-        return {
-          ...t,
-          status: 'waiting' as const,
+    let changed = false
+    // 重启后：进行中（run）的任务实际已被中断，恢复为等待重新下载；
+    // 同时清理上次进程遗留的 .part 临时文件，避免重试/删除后残件堆积
+    const restored = list.map(t => {
+      let item = t
+      const metadata: LX.Download.ListItem['metadata'] | undefined = t.metadata
+      const staleParts = new Set<string>()
+      if (metadata?.partPath) staleParts.add(metadata.partPath)
+      if (!t.isComplate && metadata?.filePath) staleParts.add(`${metadata.filePath}.part`)
+      for (const partPath of staleParts) void RNFS.unlink(partPath).catch(() => {})
+      if (metadata?.partPath) {
+        changed = true
+        const nextMetadata = { ...metadata }
+        delete nextMetadata.partPath
+        item = { ...item, metadata: nextMetadata }
+      }
+      if (!item.isComplate && item.status === 'run') {
+        changed = true
+        item = {
+          ...item,
+          status: autoStart ? 'waiting' as const : 'pause' as const,
           // statusKey 必须一起改：UI 优先读 statusKey，只改 status 会继续显示上一轮的
           // 「获取歌曲信息…」「等待重试 1/3」，看起来永远卡住
-          statusText: global.i18n.t('dl_status_waiting'),
-          statusKey: 'dl_status_waiting',
+          statusText: global.i18n.t(autoStart ? 'dl_status_waiting' : 'dl_status_paused'),
+          statusKey: autoStart ? 'dl_status_waiting' : 'dl_status_paused',
           statusParams: undefined,
           progress: 0,
           downloaded: 0,
@@ -833,23 +1121,41 @@ export const initDownloadList = async() => {
           error: '',
           errorCode: undefined,
         }
+      } else if (!autoStart && !item.isComplate && item.status === 'waiting') {
+        changed = true
+        item = {
+          ...item,
+          status: 'pause',
+          statusText: global.i18n.t('dl_status_paused'),
+          statusKey: 'dl_status_paused',
+          statusParams: undefined,
+          speed: '',
+        }
       }
-      return t
+      return item
     })
     downloadActions.setList(restored)
+    if (changed) save()
   }
-  // 启动时继续处理等待中的任务
-  void startNext()
+  // 启动时继续处理等待中的任务（关闭自动继续时等待任务已转为 pause，不会自动开跑）
+  if (autoStart) void startNext()
 }
 
 /**
- * 删除下载任务（同时删除已下载的文件）
+ * 删除下载任务（同时删除已下载的文件与临时残件）
  */
 export const removeDownload = async(taskId: string) => {
   const task = downloadState.list.find(t => t.id === taskId)
   if (!task) return
-  // 如果正在下载，先停止（标记取消，旧 job 晚到的 reject 不再影响状态）
-  cancelActiveJobs(id => id === taskId)
+  // 如果正在下载，先使代次失效并停止底层任务（旧 job 晚到回调不再影响状态）
+  cancelTaskAttempt(taskId)
+  // 清理临时残件（含当前 attempt 的 partPath 与旧版固定 .part）
+  const partPaths = new Set<string>()
+  if (task.metadata.partPath) partPaths.add(task.metadata.partPath)
+  if (task.metadata.filePath) partPaths.add(`${task.metadata.filePath}.part`)
+  for (const partPath of partPaths) {
+    try { await RNFS.unlink(partPath) } catch (e) {}
+  }
   // 如果已经下载完成，删除文件
   if (task.isComplate && task.metadata.filePath) {
     try { await unlink(task.metadata.filePath) } catch (e) {}
@@ -871,38 +1177,42 @@ export const clearCompleted = async() => {
 }
 
 /**
- * 移动任务顺序（上移/下移）
+ * 移动任务顺序（上移/下移）：只在未完成的活跃任务段内交换，不跨越已完成任务
  */
 export const moveTask = async(taskId: string, direction: 'up' | 'down') => {
   const list = [...downloadState.list]
-  const index = list.findIndex(t => t.id === taskId)
-  if (index < 0) return
-  const targetIndex = direction === 'up' ? index - 1 : index + 1
-  if (targetIndex < 0 || targetIndex >= list.length) return
-  // 交换位置
-  [list[index], list[targetIndex]] = [list[targetIndex], list[index]]
-  downloadActions.setList(list)
+  const active = list.filter(t => !t.isComplate)
+  const activeIndex = active.findIndex(t => t.id === taskId)
+  if (activeIndex < 0) return
+  const targetActiveIndex = direction === 'up' ? activeIndex - 1 : activeIndex + 1
+  if (targetActiveIndex < 0 || targetActiveIndex >= active.length) return
+  ;[active[activeIndex], active[targetActiveIndex]] = [active[targetActiveIndex], active[activeIndex]]
+  // 按原列表中未完成任务的槽位回填新顺序，已完成任务位置保持不变
+  let cursor = 0
+  const reordered = list.map(t => t.isComplate ? t : active[cursor++])
+  downloadActions.setList(reordered)
   save()
 }
 
 /**
- * 全部暂停
+ * 全部暂停：只暂停 run/waiting，不把 error 失败任务改成 pause
  */
 export const pauseAllDownload = async() => {
   for (const task of downloadState.list) {
-    if (!task.isComplate && task.status !== 'pause') {
-      updateItem({
-        ...task,
-        status: 'pause',
-        statusText: global.i18n.t('dl_status_paused'),
-        statusKey: 'dl_status_paused',
-        speed: '',
-      })
-    }
+    if (task.isComplate) continue
+    if (task.status !== 'run' && task.status !== 'waiting') continue
+    cancelTaskAttempt(task.id)
+    updateItem({
+      ...task,
+      status: 'pause',
+      statusText: global.i18n.t('dl_status_paused'),
+      statusKey: 'dl_status_paused',
+      statusParams: undefined,
+      speed: '',
+    })
   }
   save()
-  // 停止所有正在下载的底层任务
-  cancelActiveJobs(() => true)
+  cancelAllAttempts()
   toast(global.i18n.t('toast_paused_all'))
 }
 
@@ -912,12 +1222,18 @@ export const pauseAllDownload = async() => {
 export const resumeAllDownload = async() => {
   for (const task of downloadState.list) {
     if (!task.isComplate && task.status === 'pause') {
+      if (task.metadata.partPath) void RNFS.unlink(task.metadata.partPath).catch(() => {})
       updateItem({
         ...task,
         status: 'waiting',
         statusText: global.i18n.t('dl_status_waiting'),
         statusKey: 'dl_status_waiting',
         statusParams: undefined,
+        retryCount: 0,
+        error: '',
+        errorCode: undefined,
+        speed: '',
+        metadata: clearPartPath(task.metadata),
       })
     }
   }

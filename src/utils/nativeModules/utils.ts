@@ -30,6 +30,16 @@ export const getDeviceName = async(): Promise<string> => {
 export const isNotificationsEnabled = UtilsModule.isNotificationsEnabled as () => Promise<boolean>
 // Android 11+ 判断"所有文件访问"权限；Android 10- 判断普通存储写权限（日志公共目录写入前置条件）
 export const isExternalStorageManager = UtilsModule.isExternalStorageManager as () => Promise<boolean>
+// 下载空间检查：按目标目录所在卷查询可用字节数（SD 卡/自定义目录）；不可用时返回 null
+const getFreeSpaceNative = UtilsModule.getFreeSpace as ((path: string) => Promise<number | null>) | undefined
+export const getFreeSpace = async(path: string): Promise<number | null> => {
+  if (typeof getFreeSpaceNative !== 'function') return null
+  try {
+    return (await getFreeSpaceNative(path)) ?? null
+  } catch {
+    return null
+  }
+}
 // 离线授权用：ANDROID_ID（按「签名+用户+设备」派生，8.0+）与 APK 签名证书 SHA-256；不可用时返回 null
 export const getAndroidId = async(): Promise<string | null> => {
   try {
