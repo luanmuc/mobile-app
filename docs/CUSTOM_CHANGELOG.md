@@ -1,3 +1,7 @@
+## [文档同步：音源 v10.7.0 念心 kw 旧直链并回] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-23
+
+源仓 v10.7.0 文档同步（App 运行时零改动）：`nianxinMcp` 扩展 `kw` 平台（kw 链位 7，`changqingVip` 后 / `kuwoStream` 前），走旧直链 `music.nxinxz.com/kw.php` 接 128k/320k/flac 备援（kw 上限 flac、`flac24bit` 拒绝；偶发 12s 试听片段由交付前验真拦截），wy/tx/kg 原通道不变；共享基础设施组补 `music.nxinxz.com`，端点 32 条 / HostKeeper 24 规则；音源产物 546385 bytes / 11075 行，契约 19/19/0、默认开启 16。
+
 ## [文档同步：音源 v10.6.2 拾光吸收与降档优化] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-23
 
 源仓 v10.6.2 文档同步（App 运行时零改动）：落月 `110001`/风控/限流归 `RATE_LIMIT`；咪咕搜索「歌名+歌手」无命中回退纯歌名；已知酷我线路无损请求明显有损直链早拒；非末档跳过本轮临时失败源、128k 末档保底。音源产物 545202 bytes / 11053 行，契约 19/19/0、默认开启 16。
