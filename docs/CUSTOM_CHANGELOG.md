@@ -1,3 +1,7 @@
+## [文档同步：音源 v10.11.0 源本体通读缺陷修复] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-24
+
+源仓 v10.11.0 文档同步（App 运行时零改动）：修复 B1~B12 确认缺陷与 7 项次级风险（固定 ID 探针不轮换、分片/未知总字节不伪造时长、BOM m3u8 与 STREAM_PLAYLIST 拒收、只读快照不写 deadline、half-open 并发不回退、成功时同步复位请求档 breaker、interval 时长、晴亮备用 429/取消保留原码、au 零跨平台、UNKNOWN 不计统计、验真取消不污染账本、跨平台缓存探活异常回退、慢主平台不杀在飞跨平台；补歌手标签/206 totalBytes/咪咕时长/本地拦截不写失败缓存/档位小写熔断重置/死缓存清理）；单文件构建期剥离正文注释（保留行号与元数据头，代码语义等价校验），新增 `v1011-fixes` 22/0；产物 525848 bytes / 11143 行，契约 19/19/0、默认开启 16，端点 32 / HostKeeper 24 不变。
+
 ## [文档同步：音源 v10.10.0 生命周期裁决接入日报/告警] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-24
 
 源仓 v10.10.0 文档同步（App 运行时零改动）：`health-daily` 日报新增「生命周期自动裁决（改单草案，不改 manifest）」章节并透出 JSON `lifecycleAuto`（汇总 + 可执行 items + blocked），`health-alert` 在 `handle` 之外消费 `lifecycleAuto.items`（非空即告警，只告警不改 manifest），可播口径下沉 `scripts/lib/playable.js`；运行时行为不变、端点 32 条 / HostKeeper 24 规则不变；音源产物 546383 bytes / 11075 行，契约 19/19/0、默认开启 16。
