@@ -1,3 +1,15 @@
+## [文档同步：音源 v10.10.0 生命周期裁决接入日报/告警] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-24
+
+源仓 v10.10.0 文档同步（App 运行时零改动）：`health-daily` 日报新增「生命周期自动裁决（改单草案，不改 manifest）」章节并透出 JSON `lifecycleAuto`（汇总 + 可执行 items + blocked），`health-alert` 在 `handle` 之外消费 `lifecycleAuto.items`（非空即告警，只告警不改 manifest），可播口径下沉 `scripts/lib/playable.js`；运行时行为不变、端点 32 条 / HostKeeper 24 规则不变；音源产物 546383 bytes / 11075 行，契约 19/19/0、默认开启 16。
+
+## [文档同步：音源 v10.9.0 生命周期自动裁决] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-24
+
+源仓 v10.9.0 文档同步（App 运行时零改动）：新增 `scripts/lifecycle-auto.js`（manifest + chain-sample 证据 → sleep/demote/revive/promote/retire-review 自动裁决与改单草案，不直接改 manifest），`source-pipeline` 下一步指向它；运行时行为不变、端点 32 条 / HostKeeper 24 规则不变；音源产物 546370 bytes / 11075 行，契约 19/19/0、默认开启 16。
+
+## [文档同步：音源 v10.8.0 源准入体检流水线] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-24
+
+源仓 v10.8.0 文档同步（App 运行时零改动）：新增 `scripts/source-intake.js`（候选脚本/URL 的 vm mock 加载 + 静态提取 + 8 道准入闸门/冲突/名额/HostKeeper 体检 + provider 草稿骨架），`source-pipeline` discover 下一步指向它；运行时行为不变、端点 32 条 / HostKeeper 24 规则不变；音源产物 546350 bytes / 11075 行，契约 19/19/0、默认开启 16。
+
 ## [文档同步：音源 v10.7.0 念心 kw 旧直链并回] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-23
 
 源仓 v10.7.0 文档同步（App 运行时零改动）：`nianxinMcp` 扩展 `kw` 平台（kw 链位 7，`changqingVip` 后 / `kuwoStream` 前），走旧直链 `music.nxinxz.com/kw.php` 接 128k/320k/flac 备援（kw 上限 flac、`flac24bit` 拒绝；偶发 12s 试听片段由交付前验真拦截），wy/tx/kg 原通道不变；共享基础设施组补 `music.nxinxz.com`，端点 32 条 / HostKeeper 24 规则；音源产物 546385 bytes / 11075 行，契约 19/19/0、默认开启 16。
