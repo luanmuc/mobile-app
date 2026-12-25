@@ -1,3 +1,11 @@
+## [文档同步：音源 v10.13.0 官方备援与汽水 molan 加支] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-25
+
+源仓 v10.13.0 文档同步（App 运行时零改动）：`helloworldKw` 增 `nmsublist.kuwo.cn` 官方第二主机备援（主通道失败/410 不可播才切，主通道 `LINK_EXPIRED` 优先保留、取消不切）；`qishuiFallback` 搜索命中后优先走 molan 网关三档取链（Q08/Q06/Q02 → higher/highest/lossless 严格校验，失败回落原 qs.php 取链 / 官方 track_v2+vehicle WAV，仍 `defaultEnabled:false`）；不新增源、链序不变；端点 34 条 / HostKeeper 26 规则；新增 `v1013-sources` 8/0；产物 531569 bytes / 11196 行，契约 19/19/0、默认开启 16。
+
+## [文档同步：音源 v10.12.0 生命周期复核与探针样例修正] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-25
+
+源仓 v10.12.0 文档同步（App 运行时零改动）：复核 9 个 CI 生命周期草案候选源全部真实可用并保留 active/defaultEnabled=true，不执行 demote/sleep；`source-audit`/`probe-songs` 支持源级样例覆盖，修 `kugouOfficial`/`wyOuter` 免费样例与 `nianxinMcp` 探针，`nianxinMcp` 收口为 wy/kw（tx/kg 128k 404 移出链与 handler）；新增 `v1012-lifecycle` 5/0；产物 526759 bytes / 11128 行，契约 19/19/0、默认开启 16，端点 32 / HostKeeper 24 不变。
+
 ## [文档同步：音源 v10.11.0 源本体通读缺陷修复] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-24
 
 源仓 v10.11.0 文档同步（App 运行时零改动）：修复 B1~B12 确认缺陷与 7 项次级风险（固定 ID 探针不轮换、分片/未知总字节不伪造时长、BOM m3u8 与 STREAM_PLAYLIST 拒收、只读快照不写 deadline、half-open 并发不回退、成功时同步复位请求档 breaker、interval 时长、晴亮备用 429/取消保留原码、au 零跨平台、UNKNOWN 不计统计、验真取消不污染账本、跨平台缓存探活异常回退、慢主平台不杀在飞跨平台；补歌手标签/206 totalBytes/咪咕时长/本地拦截不写失败缓存/档位小写熔断重置/死缓存清理）；单文件构建期剥离正文注释（保留行号与元数据头，代码语义等价校验），新增 `v1011-fixes` 22/0；产物 525848 bytes / 11143 行，契约 19/19/0、默认开启 16，端点 32 / HostKeeper 24 不变。
