@@ -12,6 +12,7 @@
  */
 'use strict'
 
+const { readHealthUiSource } = require('./lib/health-ui-source')
 const fs = require('fs')
 const path = require('path')
 
@@ -329,7 +330,7 @@ check('H9 新模块无任何上传通道', () => {
 })
 
 check('H8 健康页接入最近异常 + 导出诊断包', () => {
-  const src = read('src/screens/Home/Views/Setting/settings/Health.tsx')
+  const src = readHealthUiSource()
   assert(hasCode(src, literalRe('health_recent_anomaly')), '健康页缺最近异常文案键')
   assert(hasCode(src, literalRe('health_export_diag')) || hasCode(src, literalRe('exportDiagnostics')), '健康页缺导出诊断包入口')
 })
@@ -517,7 +518,7 @@ check('H26 汇总必须标明未加权历史成功样本', () => {
 })
 
 check('H27 本地诊断窗口按可信度/总体/错误码/其他线索分层', () => {
-  const src = read('src/screens/Home/Views/Setting/settings/Health.tsx')
+  const src = readHealthUiSource()
   const view = read('src/core/healthDiagnosticsView.ts')
   for (const key of ['health_diag_coverage_short', 'health_diag_h24', 'health_diag_codes', 'health_diag_other', 'diagnosticsExpanded', 'buildHealthDiagnosticsView']) {
     assert(hasCode(src, literalRe(key)), `窗口缺少分层元素：${key}`)
@@ -528,7 +529,7 @@ check('H27 本地诊断窗口按可信度/总体/错误码/其他线索分层', 
 })
 
 check('H22 趋势预警单一来源：页面不得维护第二套阈值', () => {
-  const src = read('src/screens/Home/Views/Setting/settings/Health.tsx')
+  const src = readHealthUiSource()
   assert(!hasCode(src, literalRe('decliningSources')), '健康页仍在维护 decliningSources 独立判定')
   assert(hasCode(src, /f\.id\s*===\s*'trend_decline'/), '健康页未复用报告 trend_decline finding')
   assert(hasCode(src, /trendDeclineFindings\.map\(\s*f\s*=>\s*f\.title\s*\)/), '多源趋势下降未聚合展示')
@@ -544,7 +545,7 @@ check('H23 日志死 API 清零且运行日志页仍可读 debug', () => {
 check('H28 日志公共优先、私有回迁、目录逐级重建且四类日志文件自动补齐', () => {
   const log = read('src/utils/log.ts')
   const health = read('src/core/healthLog.ts')
-  const page = read('src/screens/Home/Views/Setting/settings/Health.tsx')
+  const page = readHealthUiSource()
   assert(log.includes('migratePrivateLogsToPublic'), '日志模块缺少私有日志回迁函数')
   assert(log.includes('await migratePrivateLogsToPublic()'), '权限恢复分支未调用私有日志回迁')
   assert(log.includes('PRIVATE_LOGS_DIR') && log.includes('LOGS_DIR'), '日志模块未同时维护公共/私有目录')

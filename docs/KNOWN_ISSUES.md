@@ -5,7 +5,7 @@
 
 | # | 缺陷/限制 | 影响 | 位置 | 状态 |
 |---|---|---|---|---|
-| K1 | **下载无断点续传**：暂停后重新从头下载，`.part` 残件直接删除 | 大文件/弱网下载体验差 | `core/downloadManager.ts` | ⬜ 待实现（扩展方案见 [DOWNLOAD_DESIGN.md](./DOWNLOAD_DESIGN.md) 第九节） |
+| K1 | **下载断点续传**：暂停/网络失败保留 `.part`，继续时 `Range` 续传并分块并入；服务端忽略 Range 回 200 时整文件替换；重启恢复保留 `.part` 与进度 | 大文件/弱网可续下，不再从头重下 | `core/downloadManager.ts`、`core/download/*` | ✅ 2026-12-26 已实现（`check_download_resume_runtime.js` 5/0；设计见 [DOWNLOAD_DESIGN.md](./DOWNLOAD_DESIGN.md) 第四/八节） |
 | K2 | **进度条默认不可拖**（定制默认值） | 与部分用户习惯不一致 | `config/defaultSetting.ts` | ✅ 默认设计（用户可在设置中开启） |
 | K3 | **flac24bit 默认优先**，但多数音源不支持该音质，依赖降级链；自定义源此前还会被内置搜索 `_qualitys` 误裁成 128k | 高音质偏好用户实际拿到 flac/320k | `config/defaultSetting.ts` + `core/music/utils.ts` + 音质链 | ✅ 已修请求档（`getAvailableQualitys` 对自定义源只按 `qualityList`；设置页无源支持 flac24bit 时隐藏该档）；仍受源实际能力限制 |
 | K4 | **与上游 lyswhut 分叉**（fork 点 `fb848072`；已合并至 v1.9.2），v1.9.2 之后的新功能/修复未跟踪 | 原版后续改进缺失 | 全仓库 | 🟡 已合并 v1.9.2（v1.9.2-b1），后续差异由 [UPSTREAM_LIFECYCLE.md](./UPSTREAM_LIFECYCLE.md) 管理 |

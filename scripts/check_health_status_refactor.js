@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable no-new-func */
 'use strict'
+const { readHealthUiSource } = require('./lib/health-ui-source')
 const fs = require('fs')
 const path = require('path')
 const ROOT = path.resolve(__dirname, '..')
@@ -98,7 +99,7 @@ check('HS15', '手动刷新被静默请求覆盖后 loading 仍由手动请求�
   if (!shouldClearHealthLoading(false, 2, 2)) throw new Error('新手动必须清自己的 loading')
 })
 check('HS16', 'loadHealth 的 loading 归属写入点与清理点一致（静态契约）', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/screens/Home/Views/Setting/settings/Health.tsx'), 'utf-8')
+  const src = readHealthUiSource()
   if (!/loadingOwnerSeqRef\.current = seq/.test(src)) throw new Error('setLoading(true) 前未登记 loading 主人')
   if (!/shouldClearHealthLoading\(silent, seq, loadingOwnerSeqRef\.current\)/.test(src)) throw new Error('finally 未按 loading 主人序号清 loading')
   if (/seq === healthReqSeqRef\.current\) setLoading\(false\)/.test(src)) throw new Error('仍用快照序号清 loading（修复前的卡死实现）')
@@ -133,7 +134,7 @@ check('HS19', '业务否定白名单只认 UNSUPPORTED_ACTION，且包装层与�
   const idx = fs.readFileSync(path.join(ROOT, 'src/core/init/userApi/index.ts'), 'utf-8')
   if (!idx.includes("code: typeof err?.code === 'string'")) throw new Error('forceQualityProbe 包装层未透出 err.code')
   // 静态 2：retryQuality 必须按 code 三分流，且 failed 分支真实存在
-  const health = fs.readFileSync(path.join(ROOT, 'src/screens/Home/Views/Setting/settings/Health.tsx'), 'utf-8')
+  const health = readHealthUiSource()
   if (!health.includes("res?.code === 'UNSUPPORTED_ACTION'")) throw new Error('retryQuality 未按 code 识别业务否定')
   if (!health.includes("setError(t('health_quality_retry_failed'))")) throw new Error('health_quality_retry_failed 分支不存在')
 })

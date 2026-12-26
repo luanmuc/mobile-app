@@ -5,6 +5,7 @@
  * 源仓 test/audit/budget-admission.js。
  */
 'use strict'
+const { readHealthUiSource } = require('./lib/health-ui-source')
 const { hasCode, flexRe } = require('./lib/ast-match')
 const fs = require('fs')
 const path = require('path')
@@ -34,7 +35,7 @@ check('C1 配置 32 数字 / 9 布尔 / 41 总键', (() => {
 })(), 'sourceConfig.ts（NUMERIC 32 / BOOL 9 / 合计 41）')
 
 check('C2 诊断包优先读 active_source_version', (() => {
-  const h = read('src/screens/Home/Views/Setting/settings/Health.tsx')
+  const h = readHealthUiSource()
   const i = h.indexOf('active_source_version')
   const j = h.indexOf('imported_builtin_source_version')
   return i >= 0 && j >= 0 && i < j
@@ -89,8 +90,8 @@ const readSourceAll = () => {
 check(
   'C9 档位短路强制探路有 App 侧入口并透传到源 action',
   hasCode(read('src/core/healthSourceBinding.ts'), flexRe("'forceQualityProbe'")) &&
-    hasCode(read('src/screens/Home/Views/Setting/settings/Health.tsx'), flexRe("getQuerier('forceQualityProbe'")) &&
-    hasCode(read('src/screens/Home/Views/Setting/settings/Health.tsx'), flexRe('retryQuality')),
+    hasCode(readHealthUiSource(), flexRe("getQuerier('forceQualityProbe'")) &&
+    hasCode(readHealthUiSource(), flexRe('retryQuality')),
   'healthSourceBinding.ts + Health.tsx',
 )
 

@@ -1,9 +1,13 @@
 import { memo, useState, useEffect, useCallback, useRef } from 'react'
-import { StyleSheet, View, ScrollView, TextInput, Modal, Switch, Pressable } from 'react-native'
+import { View, ScrollView, Pressable } from 'react-native'
 
 import Section from '../components/Section'
 import SubTitle from '../components/SubTitle'
 import Button from '../components/Button'
+import HealthConfigModal from './health/HealthConfigModal'
+import HealthDigestBox from './health/HealthDigestBox'
+import HealthSourceTable from './health/HealthSourceTable'
+import { styles } from './health/styles'
 import { useI18n } from '@/lang'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
@@ -14,76 +18,19 @@ import {
   BOOL_CONFIG_KEYS,
   CONFIG_UNIT_CONFIG,
   SECRET_CONFIG_KEYS,
-  SECRET_MASK,
   buildConfigUpdates,
   pickChangedUpdates,
-  configDescKey,
-  configLabelKey,
   msToDisplay,
 } from '@/core/sourceConfig'
-import { buildHealthSummary, buildQualityMatrixRows, classifyHealthMainState, getBlockedPlatforms, hasHealthSample, resolveToggleEnabled, shouldClearHealthLoading } from '@/core/healthStatus'
+import { buildHealthSummary, classifyHealthMainState, hasHealthSample, resolveToggleEnabled, shouldClearHealthLoading } from '@/core/healthStatus'
 import { bindHealthSource } from '@/core/healthSourceBinding'
 import { buildEvidencePackage, buildHealthReport, type HealthReport } from '@/core/healthDiagnostics'
 import { buildHealthDiagnosticsView, localizeHealthFinding } from '@/core/healthDiagnosticsView'
 import { REPORT_EVENT_LIMIT, ensureHealthLogsDir, exportAndShareDiagnostics, readDiagnoseLogTail, readRecentHealthEvents } from '@/core/healthLog'
 import { clipboardWriteText, confirmDialog } from '@/utils/tools'
 import { getDigestToken, setDigestToken, uploadDigestNow } from '@/core/healthDigestUpload'
+import type { HealthItem, HealthSnapshot } from './health/types'
 
-// 音源健康快照（音源 getHealthSnapshot 聚合查询；v4.0：无样本 successRate/avgTime 为 null + 样本计数；v4.0：sleeping 休眠字段）
-interface HealthItem {
-  [key: string]: unknown
-  id?: string
-  name: string
-  maxQuality: string
-  enabled: boolean
-  successRate: number | null
-  avgTime: number | null
-  state: 'closed' | 'open' | 'half-open'
-  reqCount: number
-  probeCount: number
-  sleeping: boolean
-  healthScore: number
-  // v6.0：真实播放请求最后使用时间戳（音源快照提供；0=从未用过）——4 主状态排序"使用中"判定
-  lastUsedAt?: number
-  // 音源快照 v26.1 / v17.2 提供：播放连续失败进入暂停、连续 429 被限流
-  playDead?: boolean
-  qualityShortCircuit?: Partial<Record<'128k' | '320k' | 'flac' | 'flac24bit', boolean>>
-  // F35/F15：快照最近探测/下次探测 ETA，用于行内展示“下一次什么时候探”。
-  lastProbe?: number
-  probeEtaMs?: number
-  // F19/F60：源快照携带的平台列表，用于把 toggle/probeSource 绑定到对应 API。
-  platforms?: string[]
-  // F16：逐档质量矩阵（源快照 byQuality：req/success/fail/businessFail/rate/avgTime/state）
-  byQuality?: Partial<Record<'128k' | '320k' | 'flac' | 'flac24bit', {
-    req?: number
-    success?: number
-    fail?: number
-    businessFail?: number
-    definitiveFail?: number
-    linkExpired?: number
-    rate?: number | null
-    avgTime?: number | null
-    state?: 'closed' | 'open' | 'half-open'
-    rateLimited?: boolean
-  }>>
-  rateLimited?: boolean
-  // 第五轮审计：429 退避期的"当前不可用"状态。
-  // rateLimited 需要连续 3 次被上游真拒才置位，而第一次 429 就把该源退避 30s、
-  // 后续请求被本地拦下不构成新证据——串行使用中它几乎永远为 false，
-  // 旧界面于是把"正在退避、完全不参与竞速"的源显示成正常。这两个字段分开用。
-  rateLimitUntil?: number
-  rateLimitActive?: boolean
-  // 源仓权威资格裁决与逐平台资格：主状态/平台受限提示消费
-  eligible?: boolean
-  eligibilityReason?: string | null
-  eligibilityCode?: string | null
-  platformEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null }>
-  offReason?: string | null
-  userEnabled?: boolean
-  autoOff?: boolean
-  resolveDead?: boolean
-}
-type HealthSnapshot = Record<string, HealthItem>
 
 // 音源熔断器语义：closed=正常放行、open=熔断(冷却中)、half-open=半开试探
 // 状态 → 文案/颜色/摘要桶统一由 @/core/healthStatus 判定，这里不再维护第二套 if。
@@ -787,134 +734,23 @@ export default memo(() => {
             </View>
           ) : null
         }
-        {
-          snapshot && items.length ? (
-            <View style={styles.tableWrap}>
-              <View style={[styles.row, styles.headRow, { backgroundColor: theme['c-primary-background-active'] }]}>
-                <Text size={12} style={styles.colName}>{t('health_col_source')}</Text>
-                <Text size={12} style={styles.colSmall}>{t('health_col_quality')}</Text>
-                <Text size={12} style={styles.colSmall}>{t('health_col_success')}</Text>
-                <Text size={12} style={styles.colSmall}>{t('health_col_time')}</Text>
-                <Text size={12} style={styles.colSmall}>{t('health_col_state')}</Text>
-                <Text size={12} style={styles.colSmall}>{t('health_col_score')}</Text>
-              </View>
-              {
-                // v4.0：全部行直接渲染，表格随音源数量自动撑高（整页滚动，不再 maxHeight 截断）
-                // v4.0：状态胶囊可点按开关源
-                items.map((item) => {
-                  const id = item.id || item.name
-                  const sampled = hasSample(item)
-                  const rateText = item.successRate == null ? '-' : `${(item.successRate * 100).toFixed(0)}%`
-                  const timeText = item.avgTime == null ? '-' : `${Math.round(item.avgTime)}ms`
-                  const status = classifyHealthMainState(item, sampled)
-                  const stateText = tt(status.key)
-                  // reason 本地化展示；原始技术码保留在无障碍标签/诊断包，排障时可追溯。
-                  const reasonText = tt(`health_reason_${status.reason}`) || status.reason
-                  const shortQualities = item.qualityShortCircuit
-                    ? Object.entries(item.qualityShortCircuit).filter(([, v]) => v).map(([q]) => q.toUpperCase())
-                    : []
-                  const blockedPlatforms = getBlockedPlatforms(item)
-                  const stateColor = status.tone === 'ok' ? '#52c41a'
-                    : status.tone === 'warn' ? '#faad14'
-                      : status.tone === 'bad' ? '#ff4d4f'
-                        : theme['c-font-label']
-                  // 健康分 10 分制（音源 v7.0 起快照 ×10）：一位小数；阈值 ≥3 绿 / ≥−5 默认 / <−5 红
-                  const scoreText = !sampled ? '-' : item.healthScore.toFixed(1)
-                  const scoreColor = !sampled ? theme['c-font-label']
-                    : item.healthScore >= 3 ? '#52c41a' : item.healthScore >= -5 ? theme['c-font'] : '#ff4d4f'
-                  const rateColor = !sampled || item.successRate == null ? theme['c-font-label']
-                    : item.successRate >= 0.6 ? theme['c-font'] : '#ff4d4f'
-                  return (
-                    <View key={id}>
-                    <View style={[styles.row, { borderBottomColor: theme['c-border-background'] }]}>
-                      <View style={styles.colName}>
-                        <Text numberOfLines={1} size={12} color={item.enabled ? theme['c-font'] : theme['c-font-label']}>{sourceLabel(id, item.name)}</Text>
-                        <Text size={9} color={theme['c-font-label']} onPress={() => { void probeOne(id, item.name, item.platforms) }}>{probingId === id ? '…' : t('health_probe_one')}</Text>
-                        {item.enabled && Number(item.probeEtaMs) > 0
-                          ? <Text size={8} color={theme['c-font-label']}>{t('health_probe_eta', { m: Math.max(1, Math.ceil(Number(item.probeEtaMs) / 60000)) })}</Text>
-                          : null}
-                        {shortQualities.length
-                          ? <Text size={9} color="#faad14">{t('health_quality_short_circuit', { q: shortQualities.join('/') })}</Text>
-                          : null}
-                        {blockedPlatforms.length
-                          ? <Text size={9} color="#faad14">{t('health_platform_limited', {
-                            platforms: blockedPlatforms.map((b) => {
-                              const detail = b.code ?? b.reason
-                              return `${platformLabel(b.platform)}${detail ? `(${detail})` : ''}`
-                            }).join('/'),
-                          })}</Text>
-                          : null}
-                        {shortQualities.length
-                          ? (
-                            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                              {shortQualities.map(q => (
-                                <Pressable key={q} disabled={!!probingId} onPress={() => { void retryQuality(item, id, q.toLowerCase()) }}>
-                                  <Text size={9} color={theme['c-primary']}>{t('health_quality_retry_probe_quality', { q })}</Text>
-                                </Pressable>
-                              ))}
-                            </View>
-                            )
-                          : null}
-                      </View>
-                      <Pressable
-                        style={styles.colSmall}
-                        onPress={() => { setExpandedQuality(expandedQuality === id ? null : id) }}
-                      >
-                        <Text size={12}>{item.maxQuality.toUpperCase()}{expandedQuality === id ? ' ▾' : ' ▸'}</Text>
-                      </Pressable>
-                      <Text size={12} style={styles.colSmall} color={rateColor}>{rateText}</Text>
-                      <Text size={12} style={styles.colSmall} color={sampled ? theme['c-font'] : theme['c-font-label']}>{timeText}</Text>
-                      <View style={styles.colSmall}>
-                        <View
-                          style={[styles.stateChip, { borderColor: stateColor, opacity: togglingId === id ? 0.5 : 1 }]}
-                          onTouchEnd={() => { void toggleSource(item, id) }}
-                        >
-                          <Text size={10} color={stateColor}>{togglingId === id ? '…' : stateText}</Text>
-                        </View>
-                        <Text size={8} color={theme['c-font-label']} numberOfLines={1} accessibilityLabel={`${reasonText} (${status.reason})`}>{reasonText}</Text>
-                      </View>
-                      <Text size={12} style={styles.colSmall} color={scoreColor}>{scoreText}</Text>
-                    </View>
-                    {
-                      expandedQuality === id ? (
-                        <View style={styles.qualityMatrix}>
-                          <Text size={9} color={theme['c-font-label']}>{t('health_quality_matrix_tip')}{boundSourceId(item) ? ` · ${t('health_source_binding', { id: boundSourceId(item) })}` : ''}</Text>
-                          <View style={styles.qualityMatrixRows}>
-                            {
-                              buildQualityMatrixRows(item).map(q => {
-                                const tone = q.rateLimited || q.state === 'open' ? '#ff4d4f'
-                                  : q.state === 'half-open' ? '#faad14'
-                                    : q.hasSample ? theme['c-font'] : theme['c-font-label']
-                                const avg = q.avgTime == null ? '-' : `${Math.round(q.avgTime)}ms`
-                                return (
-                                  <Text key={q.quality} size={10} style={styles.qualityMatrixCell} color={tone}>
-                                    {[
-                                      q.quality.toUpperCase(),
-                                      t('health_q_req', { n: q.req }),
-                                      t('health_q_ok', { n: q.success }),
-                                      t('health_q_fail', { n: q.fail }),
-                                      q.businessFail ? t('health_q_biz', { n: q.businessFail }) : '',
-                                      q.definitiveFail ? t('health_q_def', { n: q.definitiveFail }) : '',
-                                      q.linkExpired ? t('health_q_exp', { n: q.linkExpired }) : '',
-                                      avg,
-                                      q.state !== 'closed' ? q.state : '',
-                                      q.rateLimited ? t('health_q_limited') : '',
-                                    ].filter(Boolean).join(' · ')}
-                                  </Text>
-                                )
-                              })
-                            }
-                          </View>
-                        </View>
-                      ) : null
-                    }
-                    </View>
-                  )
-                })
-              }
-            </View>
-          ) : null
-        }
+        <HealthSourceTable
+          items={items}
+          snapshot={snapshot}
+          theme={theme}
+          t={t}
+          tt={tt}
+          sourceLabel={sourceLabel}
+          platformLabel={platformLabel}
+          boundSourceId={boundSourceId}
+          togglingId={togglingId}
+          expandedQuality={expandedQuality}
+          setExpandedQuality={setExpandedQuality}
+          probingId={probingId}
+          probeOne={probeOne}
+          retryQuality={retryQuality}
+          toggleSource={toggleSource}
+        />
         {
           snapshot && items.length ? (
             <View style={styles.desc}>
@@ -929,406 +765,42 @@ export default memo(() => {
             </View>
           ) : null
         }
-        <View style={[styles.digestBox, { borderColor: theme['c-border-background'] }]}>
-          <Text size={12} style={{ fontWeight: 'bold' }}>{t('health_digest_title')}</Text>
-          <Text size={11} color={theme['c-font-label']} style={{ marginTop: 4 }}>{t('health_digest_desc')}</Text>
-          <TextInput
-            value={digestToken}
-            onChangeText={setDigestTokenValue}
-            placeholder={t('health_digest_placeholder')}
-            autoCapitalize={'none'}
-            autoCorrect={false}
-            secureTextEntry
-            style={[styles.digestInput, { color: theme['c-font'], borderColor: theme['c-border-background'] }]}
-          />
-          <View style={styles.btnRow}>
-            <Button onPress={saveDigestToken} disabled={digestBusy}>{t('health_digest_save')}</Button>
-            <View style={styles.btnGap} />
-            <Button onPress={pushDigestNow} disabled={digestBusy}>{t('health_digest_now')}</Button>
-            <View style={styles.btnGap} />
-            <Button onPress={clearDigestToken} disabled={digestBusy}>{t('health_digest_clear')}</Button>
-          </View>
-          {digestStatus ? <Text size={11} color={theme['c-font-label']} style={{ marginTop: 6 }}>{digestStatus}</Text> : null}
-        </View>
+        <HealthDigestBox
+          digestToken={digestToken}
+          setDigestTokenValue={setDigestTokenValue}
+          digestBusy={digestBusy}
+          digestStatus={digestStatus}
+          saveDigestToken={saveDigestToken}
+          pushDigestNow={pushDigestNow}
+          clearDigestToken={clearDigestToken}
+          t={t}
+          theme={theme}
+        />
       </SubTitle>
     </Section>
 
-    {/* v8.0：配置编辑弹窗 */}
-    <Modal visible={showConfigModal} animationType="slide" transparent={true}>
-      <View style={styles.modalOverlay}>
-        <View style={[styles.modalContent, { backgroundColor: theme['c-content-background'] }]}>
-          <Text size={16} color={theme['c-font']} style={styles.modalTitle}>{t('health_config_title')}</Text>
-          {error ? <Text size={11} color="#ff4d4f">{error}</Text> : null}
-          <ScrollView style={styles.modalScroll}>
-            {configData && Object.keys(configData)
-              .filter(key => !!CONFIG_UNIT_CONFIG[key])
-              .map(key => {
-                const unitCfg = CONFIG_UNIT_CONFIG[key]
-                const unit = tt(unitCfg.unit)
-                const presets = unitCfg.presets
-                const currentVal = configInputs[key] ?? ''
-                return (
-                  <View key={key} style={styles.configBlock}>
-                    <Text size={12} color={theme['c-font']} style={styles.configLabel}>{tt(configLabelKey(key)) || key}</Text>
-                    {<Text size={10} color={theme['c-font-label']} style={styles.configDesc}>{tt(configDescKey(key))}</Text>}
-                    <View style={styles.configInputLine}>
-                      <TextInput
-                        style={[styles.configInput, { borderColor: theme['c-border-background'], color: theme['c-font'] }]}
-                        value={currentVal}
-                        onChangeText={(text) => {
-                          setConfigInputs(prev => ({ ...prev, [key]: text }))
-                          setConfigErrors(prev => {
-                            if (!prev[key]) return prev
-                            const next = { ...prev }
-                            delete next[key]
-                            return next
-                          })
-                        }}
-                        keyboardType="numeric"
-                      />
-                      {unit ? <Text size={11} color={theme['c-font-label']} style={styles.configUnit}>{unit}</Text> : null}
-                    </View>
-                    {configErrors[key] ? <Text size={10} color="#ff4d4f">{configErrorText(configErrors[key])}</Text> : null}
-                    {/* 预设按钮 */}
-                    {presets.length > 0 && (
-                      <View style={styles.presetRow}>
-                        {presets.map(p => {
-                          const isActive = currentVal === String(p)
-                          return (
-                            <Button
-                              key={p}
-                              style={styles.presetBtn}
-                              onPress={() => { setConfigInputs(prev => ({ ...prev, [key]: String(p) })) }}
-                            >
-                              <Text size={11} color={isActive ? theme['c-primary'] : theme['c-font-label']}>{p}{unit}</Text>
-                            </Button>
-                          )
-                        })}
-                      </View>
-                    )}
-                  </View>
-                )
-              })}
-            {configData ? (
-              <View style={styles.configSection}>
-                <Text size={12} color={theme['c-font']}>{t('health_credentials_title')}</Text>
-                <Text size={10} color={theme['c-font-label']}>{t('health_credentials_desc')}</Text>
-              </View>
-            ) : null}
-            {configData && SECRET_CONFIG_KEYS.map(key => {
-              const configured = configData[key] === SECRET_MASK
-              const markedClear = secretDirty[key] && (configSecrets[key] ?? '') === ''
-              return (
-                <View key={key} style={styles.configBlock}>
-                  <Text size={12} color={theme['c-font']} style={styles.configLabel}>{tt(configLabelKey(key)) || key}</Text>
-                  <Text size={10} color={theme['c-font-label']} style={styles.configDesc}>{tt(configDescKey(key))}</Text>
-                  <TextInput
-                    style={[styles.configInput, { borderColor: theme['c-border-background'], color: theme['c-font'] }]}
-                    value={configSecrets[key] ?? ''}
-                    onChangeText={(text) => {
-                      setConfigSecrets(prev => ({ ...prev, [key]: text }))
-                      setSecretDirty(prev => ({ ...prev, [key]: true }))
-                      setConfigErrors(prev => {
-                        if (!prev[key]) return prev
-                        const next = { ...prev }
-                        delete next[key]
-                        return next
-                      })
-                    }}
-                    placeholder={markedClear ? t('health_credentials_clear_placeholder') : configured ? t('health_credentials_set_placeholder') : t('health_credentials_empty_placeholder')}
-                    placeholderTextColor={theme['c-font-label']}
-                    secureTextEntry={true}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  {configured && !markedClear ? (
-                    <Button
-                      style={styles.presetBtn}
-                      onPress={() => {
-                        setConfigSecrets(prev => ({ ...prev, [key]: '' }))
-                        setSecretDirty(prev => ({ ...prev, [key]: true }))
-                        setConfigErrors(prev => {
-                          if (!prev[key]) return prev
-                          const next = { ...prev }
-                          delete next[key]
-                          return next
-                        })
-                      }}
-                    >{t('health_credentials_clear')}</Button>
-                  ) : null}
-                  {configErrors[key] ? <Text size={10} color="#ff4d4f">{configErrorText(configErrors[key])}</Text> : null}
-                </View>
-              )
-            })}
-            {configData ? (
-              <View style={styles.configSection}>
-                <Text size={12} color={theme['c-font']}>{t('health_advanced_toggle')}</Text>
-                <Text size={10} color={theme['c-font-label']}>{t('health_advanced_warning')}</Text>
-              </View>
-            ) : null}
-            {configData && BOOL_CONFIG_KEYS.filter(key => key in configData).map(key => (
-              <View key={key} style={styles.configSwitchRow}>
-                <View style={styles.configSwitchText}>
-                  <Text size={12} color={theme['c-font']}>{tt(configLabelKey(key)) || key}</Text>
-                  {<Text size={10} color={theme['c-font-label']} style={styles.configDesc}>{tt(configDescKey(key))}</Text>}
-                  {configErrors[key] ? <Text size={10} color="#ff4d4f">{configErrorText(configErrors[key])}</Text> : null}
-                </View>
-                <Switch
-                  value={configBools[key] ?? BOOL_CONFIG_DEFAULT[key]}
-                  onValueChange={(v) => {
-                    setConfigBools(prev => ({ ...prev, [key]: v }))
-                    setConfigErrors(prev => {
-                      if (!prev[key]) return prev
-                      const next = { ...prev }
-                      delete next[key]
-                      return next
-                    })
-                  }}
-                />
-              </View>
-            ))}
-          </ScrollView>
-          <View style={styles.modalBtnRow}>
-            <Button
-              onPress={() => {
-                // 恢复默认值
-                const defaults: Record<string, string> = {}
-                for (const [key, cfg] of Object.entries(CONFIG_UNIT_CONFIG)) {
-                  if (key in (configData ?? {})) {
-                    defaults[key] = String(cfg.default)
-                  }
-                }
-                setConfigInputs(prev => ({ ...prev, ...defaults }))
-                setConfigBools(prev => ({ ...prev, ...BOOL_CONFIG_DEFAULT }))
-              }}
-            >
-              {t('health_restore_default')}
-            </Button>
-            <View style={styles.btnGap} />
-            <Button onPress={() => { setShowConfigModal(false) }}>{t('health_cancel')}</Button>
-            <View style={styles.btnGap} />
-            <Button onPress={() => { ignored(saveConfig()) }}>{t('health_save')}</Button>
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <HealthConfigModal
+      visible={showConfigModal}
+      theme={theme}
+      t={t}
+      tt={tt}
+      error={error}
+      configData={configData}
+      configInputs={configInputs}
+      setConfigInputs={setConfigInputs}
+      configBools={configBools}
+      setConfigBools={setConfigBools}
+      configErrors={configErrors}
+      setConfigErrors={setConfigErrors}
+      configSecrets={configSecrets}
+      setConfigSecrets={setConfigSecrets}
+      secretDirty={secretDirty}
+      setSecretDirty={setSecretDirty}
+      configErrorText={configErrorText}
+      onClose={() => { setShowConfigModal(false) }}
+      onSave={() => { ignored(saveConfig()) }}
+    />
 
     </ScrollView>
   )
-})
-
-const styles = StyleSheet.create({
-  digestBox: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 6,
-    padding: 10,
-    marginTop: 10,
-    marginBottom: 8,
-  },
-  digestInput: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 4,
-    marginTop: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    fontSize: 12,
-  },
-  desc: {
-    marginTop: 10,
-    marginBottom: 8,
-  },
-  diagnosticsBox: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 6,
-    padding: 10,
-    marginBottom: 8,
-  },
-  diagHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  diagStats: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-    marginTop: 10,
-  },
-  diagStat: {
-    minWidth: 64,
-  },
-  diagSection: {
-    marginTop: 10,
-    marginBottom: 2,
-    fontWeight: 'bold',
-  },
-  btnRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
-  },
-  // 音源健康页 5 个按钮一行均分：去掉 Button 自带的 10dp 右外边距，靠 gap 控制间距
-  btnRow5: {
-    flexDirection: 'row',
-    gap: 6,
-    marginBottom: 8,
-  },
-  btnFlex: {
-    flex: 1,
-    alignItems: 'center',
-    marginRight: 0,
-    paddingLeft: 4,
-    paddingRight: 4,
-  },
-  btnGap: {
-    width: 12,
-  },
-  // v8.0：配置弹窗样式
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    padding: 20,
-  },
-  modalContent: {
-    borderRadius: 10,
-    padding: 16,
-    maxHeight: '80%',
-    width: '100%',
-  },
-  modalTitle: {
-    marginBottom: 12,
-    fontWeight: 'bold',
-  },
-  modalScroll: {
-    marginBottom: 12,
-  },
-  configRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  // v8.11.7：配置块（名称 + 说明 + 输入行 + 预设）
-  configBlock: {
-    marginBottom: 14,
-  },
-  configDesc: {
-    marginTop: 2,
-    lineHeight: 15,
-  },
-  configInputLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  configSection: {
-    marginTop: 6,
-    marginBottom: 8,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#ddd',
-  },
-  configSwitchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  configSwitchText: {
-    flex: 1,
-    marginRight: 10,
-  },
-  configLabel: {
-    flex: 1,
-    marginRight: 8,
-  },
-  configInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    fontSize: 12,
-  },
-  // v8.0：配置输入行（输入框 + 单位）
-  configInputRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  configUnit: {
-    marginLeft: 6,
-    width: 36,
-  },
-  // v8.0：预设按钮行
-  presetRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 6,
-    marginLeft: 'auto',
-    flex: 2,
-  },
-  presetBtn: {
-    marginLeft: 0,
-  },
-  modalBtnRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-  summary: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    marginBottom: 4,
-  },
-  summaryItems: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  tableWrap: {
-    marginTop: 4,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headRow: {
-    paddingVertical: 5,
-    borderRadius: 4,
-  },
-  colName: {
-    flex: 1,
-    minWidth: 0,
-    paddingRight: 4,
-  },
-  colSmall: {
-    width: 58,
-    alignItems: 'center',
-  },
-  qualityMatrix: {
-    paddingLeft: 8,
-    paddingRight: 8,
-    paddingBottom: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  qualityMatrixRows: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 2,
-  },
-  qualityMatrixCell: {
-    minWidth: 132,
-  },
-  stateChip: {
-    borderRadius: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
 })

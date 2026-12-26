@@ -8,6 +8,7 @@
  * 用法：node scripts/check_health_ui_mapping.js
  */
 'use strict'
+const { readHealthUiSource } = require('./lib/health-ui-source')
 const fs = require('fs')
 const path = require('path')
 const Module = require('module')
@@ -33,7 +34,7 @@ const loadTs = rel => {
   return mod.exports
 }
 const st = loadTs('src/core/healthStatus.ts')
-const ui = fs.readFileSync(path.join(ROOT, 'src/screens/Home/Views/Setting/settings/Health.tsx'), 'utf8')
+const ui = readHealthUiSource()
 const langs = {}
 for (const l of ['zh-cn', 'zh-tw', 'en-us']) langs[l] = JSON.parse(fs.readFileSync(path.join(ROOT, `src/lang/${l}.json`), 'utf8'))
 const assert = (c, m) => { if (!c) throw new Error(m) }

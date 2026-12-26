@@ -21,17 +21,19 @@ const check = (name, fn) => {
 }
 
 const manager = read('src/core/downloadManager.ts')
+const storage = read('src/core/download/downloadStorage.ts')
 const ui = read('src/screens/Home/Views/Download/index.tsx')
 
 // K33：接线断言改用 AST 判定——注释掉即不成立（防假绿），换行/空格不误伤（防假红）
 const ast = require('./lib/ast-match')
 const managerSf = ast.parseSource('src/core/downloadManager.ts', manager)
+const storageSf = ast.parseSource('src/core/download/downloadStorage.ts', storage)
 
 check('D1 stripStatusText 用副本删除字段，save() 对整表剥离', () => {
-  assert(ast.findDecls(managerSf, 'stripStatusText').length > 0, '缺 stripStatusText 声明')
-  assert(ast.hasDeleteOf(managerSf, 'copy.statusText'), 'stripStatusText 未 delete copy.statusText')
+  assert(ast.findDecls(storageSf, 'stripStatusText').length > 0, 'downloadStorage 缺 stripStatusText 声明')
+  assert(ast.hasDeleteOf(storageSf, 'copy.statusText'), 'stripStatusText 未 delete copy.statusText')
   assert(
-    ast.hasCallWithArgs(managerSf, 'saveData', [/^DOWNLOAD_STORAGE_KEY$/, /downloadState\.list\.map\(\s*stripStatusText\s*\)/]),
+    ast.hasCallWithArgs(storageSf, 'saveData', [/^DOWNLOAD_STORAGE_KEY$/, /downloadState\.list\.map\(\s*stripStatusText\s*\)/]),
     'save() 未对整表剥离 statusText（AST 判定：saveData 第二参不是 downloadState.list.map(stripStatusText)）',
   )
 })

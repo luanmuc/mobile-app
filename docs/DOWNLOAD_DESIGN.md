@@ -6,7 +6,8 @@
 
 | 代码 | 职责 |
 |---|---|
-| `src/core/downloadManager.ts`（1314 行） | 下载核心：任务状态机、并发、重试、音质、文件、标签、通知 |
+| `src/core/downloadManager.ts`（1045 行） | 下载调度核心：任务状态机、并发、代次取消、断点续传、重试、音质降级、通知 |
+| `src/core/download/` | 下载子模块：`downloadFs.ts`（目录/权限/空间/命名/标签/Range 分段合并）、`downloadStorage.ts`（持久化/失败归类/提示）、`downloadUiActions.ts`（清空/排序/播放/打开/分享）、`downloadErrors.ts`（失败原因分类） |
 | `src/store/download/{state,action,hook}.ts` | Redux 风格状态管理（任务列表、进度、UI 联动） |
 | `src/screens/Home/Views/Download/index.tsx` | 下载页 UI（单 `SectionList`：进行中/已完成分组 + 设置头） |
 | `src/screens/Home/Views/Download/Settings.tsx` | 下载设置折叠卡（含目录写探针、启动自动继续开关） |
@@ -21,7 +22,7 @@
 ```
 waiting ──→ run ──→ completed
    ↑         │
-   │         ├─→ pause ──→ (重新开始) ──→ run
+   │         ├─→ pause ──→ (保留 .part，Range 续传) ──→ run
    │         └─→ error（noWrite/noSpace/noSource/license/unknown）
    │         └─→ (仅 network，退避 1s/3s/9s，≤3 次) ──→ waiting → run
    └─────────── (重启恢复：run 状态回 waiting；关闭自动继续时恢复为 pause)
@@ -50,8 +51,9 @@ waiting ──→ run ──→ completed
 
 ## 四、原子下载与文件处理
 
-1. 先下载到 `<目标>.<attemptId>.part` 缓存文件（`progressDivider: 10KB` 回调，5% 节流更新 UI）
-   - `metadata.partPath` 持久化当前临时路径，`removeDownload` 与启动恢复会清理；旧版固定 `<目标>.part` 也会在启动恢复/删除时兜底清理
+1. 先下载到稳定的 `<目标>.part` 前缀文件（`progressDivider: 10KB` 回调，5% 节流更新 UI）
+   - 断点续传：暂停/网络失败/进程被杀后保留 `.part`；继续时请求头带 `Range: bytes=<part长度>-` 下载到独立 `<part>.<attemptId>.seg`，成功后用 RNFS 分块 base64 追加（512KB/块）并入 `.part`，再原子移动到正式路径；服务端忽略 Range 回 200 时丢弃旧前缀用整文件替换；`Content-Range` 起点与 offset 不符按失败处理；删除/手动重试/终态失败会清理 `.part`
+   - `metadata.partPath` 持久化当前 `.part` 路径；启动恢复保留 `.part` 并按实际大小恢复 downloaded/progress，不再清空进度
    - 界面：6px 进度条 + 右侧百分比同行；速度与「已下载/总量」在下一行
    - **响应无 `Content-Length` 时 `total` 为 0**：不渲染空进度条（避免「永远 0%」的错觉），只显示「速度 · 已下载 x」
    - **批量汇总**：`activeCount ≥ 2` 时列表顶部显示「已完成 x/y · 下载中 n · 失败 m」
@@ -95,15 +97,14 @@ waiting ──→ run ──→ completed
 ## 八、持久化与重启恢复
 
 - 存储：AsyncStorage `@download_list`（任务列表 + 状态 + `metadata.partPath`/`metadata.source` 可选字段）
-- 重启恢复：读取列表后先清理遗留 `.part` 文件并从 metadata 去掉 `partPath`；`run` 状态任务重置为 `waiting`（`statusKey=dl_status_waiting`，清 progress/downloaded/speed/error/errorCode）；若 `download.autoStartOnLaunch=false`，`run`/`waiting` 未完成任务都恢复为 `pause` 不自动开跑；默认 `true` 时恢复 `waiting` 并 `startNext()`
-- 取消/重试清理：暂停/继续/删除/手动重试/全部继续都会删除旧 `partPath` 并清重试定时器；`initDownloadList` 也清理旧版固定 `.part`
-- 断点续传：**当前未实现**（暂停后重新从头下载），扩展点见下；续传实现时需按 attempt 隔离临时文件并记录已下载字节
+- 重启恢复：读取列表后保留稳定 `.part` 前缀，旧版带 attemptId 的临时文件删除；按 `.part` 实际字节恢复 `downloaded` 与 `progress`（total>0 时）；`run` 状态任务重置为 `waiting`（清 error/errorCode/speed）；若 `download.autoStartOnLaunch=false`，`run`/`waiting` 未完成任务都恢复为 `pause` 不自动开跑；默认 `true` 时恢复 `waiting` 并 `startNext()`
+- 取消/重试清理：暂停/全部暂停保留 `.part`；删除/手动重试/终态失败清理 `.part` 并清重试定时器；暂停时若旧 job 仍在退出或有 `.seg` 待并入，通过 `pendingFinalizes` 串行收尾，同任务新 attempt 必须等收尾完成后再启动
+- 断点续传：**已实现（2026-12-26，K1）**：稳定 `.part` + Range 206 分段并入；200 忽略 Range 自动整文件覆盖；无 Range/416 走失败清理；旧版残件不可复用时从 0 重下
 
 ## 九、扩展点（待实现）
 
 | 扩展 | 方案 | 涉及 |
 |---|---|---|
-| 断点续传 | 请求加 `Range` 头续下 `.part` 文件，记录已下载字节数 | `downloadManager.ts` + 任务状态字段 |
 | 下载优先级 | 任务加 `priority` 字段，`startNext` 按优先级+时间排序 | state + startNext |
 | 批量音质选择 | QualitySelect 支持"应用到所有选中" | QualitySelect + action |
 | 按歌单批量下载 | 歌单详情页"全部下载" | 歌单页 + action |

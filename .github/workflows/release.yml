@@ -160,6 +160,7 @@ jobs:
           node scripts/check_health_ui_mapping.js
           node scripts/check_download_persistence.js
           node scripts/check_download_restore_runtime.js
+          node scripts/check_download_resume_runtime.js
           node scripts/check_health_digest.js
           node scripts/check_error_code_map.js
           node scripts/check_persistence_roundtrip.js

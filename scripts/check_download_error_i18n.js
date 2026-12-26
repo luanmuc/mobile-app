@@ -50,7 +50,7 @@ run('I07-5 繁体模板保留全角标点', () => {
   assert.strictEqual(format(tw.dl_error_status_detail, { status: '下載失敗', reason: '網路錯誤', detail: 'HTTP 403' }), '下載失敗：網路錯誤（HTTP 403）')
 })
 run('I07-6 downloadManager 不再拼中文冒号/括号', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'src/core/downloadManager.ts'), 'utf8')
+  const src = fs.readFileSync(path.join(ROOT, 'src/core/downloadManager.ts'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'src/core/download/downloadStorage.ts'), 'utf8')
   assert.ok(!hasCode(src, flexRe("dl_status_error')}：")), '仍存在中文冒号拼接')
   assert.ok(!hasCode(src, flexRe(['$', '{errMsg}）'].join(''))), '仍存在中文括号拼接')
   assert.ok(hasCode(src, flexRe('dl_error_status_detail')))

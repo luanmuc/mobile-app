@@ -18,6 +18,7 @@
  */
 'use strict'
 
+const { readHealthUiSource } = require('./lib/health-ui-source')
 const { hasCode, flexRe } = require('./lib/ast-match')
 const fs = require('fs')
 const path = require('path')
@@ -384,7 +385,7 @@ section('init', () => {
 })
 
 section('i18n', () => {
-  const health = read('src/screens/Home/Views/Setting/settings/Health.tsx')
+  const health = readHealthUiSource()
   run('Health.tsx 不再硬编码三种状态', () => {
     assert(!hasCode(health, flexRe("'已摘除'")), '仍硬编码已摘除')
     assert(!hasCode(health, flexRe("'限流中'")), '仍硬编码限流中')

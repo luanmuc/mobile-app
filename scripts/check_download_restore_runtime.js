@@ -19,7 +19,7 @@ try {
 }
 
 const loadTs = (rel, stubs) => {
-  const file = path.join(ROOT, rel)
+  const file = path.isAbsolute(rel) ? rel : path.join(ROOT, rel)
   const source = fs.readFileSync(file, 'utf-8')
   const output = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
@@ -28,6 +28,11 @@ const loadTs = (rel, stubs) => {
   const mod = { exports: {} }
   const localRequire = (id) => {
     if (id in stubs) return stubs[id]
+    if (id.startsWith('.')) {
+      let target = path.resolve(path.dirname(file), id)
+      if (!target.endsWith('.ts')) target += '.ts'
+      return loadTs(target, stubs)
+    }
     return require(id)
   }
   // eslint-disable-next-line no-new-func
@@ -66,6 +71,10 @@ const setup = () => {
         unlink: async() => {},
         getFSInfo: async() => ({ freeSpace: 1024 * 1024 * 1024 }),
         downloadFile: () => ({ promise: Promise.resolve({}) }),
+        stat: async() => { throw new Error('ENOENT') },
+        exists: async() => false,
+        read: async() => '',
+        appendFile: async() => {},
       },
     },
     '@/config/constant': { LIST_IDS: { DOWNLOAD: 'download' }, storageDataPrefix: { downloadList: 'downloadList' } },

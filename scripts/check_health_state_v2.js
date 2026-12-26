@@ -8,6 +8,7 @@
  * 用法：node scripts/check_health_state_v2.js
  */
 'use strict'
+const { readHealthUiSource } = require('./lib/health-ui-source')
 const fs = require('fs')
 const path = require('path')
 const Module = require('module')
@@ -99,7 +100,7 @@ check('S7 汇总只给 4 主状态计数，合计等于源数', () => {
 })
 
 check('S8 UI 消费主状态汇总且显示 reason；三语键齐备', () => {
-  const ui = fs.readFileSync(path.join(ROOT, 'src/screens/Home/Views/Setting/settings/Health.tsx'), 'utf8')
+  const ui = readHealthUiSource()
   assert(ui.includes('buildHealthSummary'), 'Health.tsx 未消费主状态汇总')
   assert(ui.includes('classifyHealthMainState'), 'Health.tsx 未消费主状态分类')
   assert(ui.includes('status.reason'), 'Health.tsx 未保留 raw reason（诊断追溯）')

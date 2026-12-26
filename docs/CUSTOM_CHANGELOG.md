@@ -1,3 +1,18 @@
+## [文档同步：音源 v10.14.0 provider handler 拆分与文档口径自动同步] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-26
+
+源仓 v10.14.0 文档同步（App 运行时零改动）：`src/core/25-handlers.js` 1545→185 行收口为注册表，19 个 provider 实现拆到 `src/handlers/*.js`（shared/runtime 分层），行为/链序/契约不变；`docs-audit` 新增规则 20 自动对齐端点/HostKeeper 计数与 ARCHITECTURE 产物头；产物 544810 bytes / 11393 行，新增 `v1014-structure` 5/0，`npm test` 68 脚本。
+
+## [定制结构治理 + 下载断点续传（K1）] `src/core/downloadManager.ts`、`src/core/download/*`、`Setting/settings/Health.tsx`、`Setting/settings/health/*`、门禁、文档 - 2026-12-26
+
+本地提交（未推送）；未改版本号（仍 1.9.4，推送由 CI 自动递增）。
+
+- **下载管理器分层**：`downloadManager.ts` 1314→1045 行，只保留调度核心（attempt 代次、并发、重试、断点续传编排）；抽出 `src/core/download/downloadFs.ts`（目录/权限/空间/文件命名/音频标签/Range 分段合并）、`downloadStorage.ts`（持久化/失败提示/终态失败）、`downloadUiActions.ts`（清空/排序/播放/打开/分享）、`downloadErrors.ts`（失败原因纯分类）；`downloadManager` 对外导出保持不变。
+- **断点续传（K1，替换旧实现）**：暂停/自动重试/进程被杀不再删 `.part`；同一任务用稳定 `<目标>.part` 作为已下载前缀，继续时发 `Range: bytes=<长度>-` 下载到独立 `<part>.<attemptId>.seg`，成功后按 512KB 分块 base64 并入 `.part` 再原子移动到正式路径；服务端忽略 Range 回 200 时丢弃旧前缀用整文件替换；`Content-Range` 起点不符按失败处理；暂停时用 `pendingFinalizes` 串行收尾，暂停中继续/删除/重试会等待旧 job 退出与分段并入，避免并发写同一 `.part`。删除/手动重试/终态失败清理 `.part`；重启恢复保留 `.part` 并恢复 downloaded/progress；`retryDownload` 仍从头重下。
+- **健康页拆分**：`Health.tsx` 1334→约 810 行，主文件只保留状态/加载/配置/探测/诊断逻辑；抽出 `settings/health/HealthConfigModal.tsx`、`HealthSourceTable.tsx`、`HealthDigestBox.tsx`、`styles.ts`、`types.ts`；6 个健康静态门禁改为聚合读取 `Health.tsx + settings/health/*`（`scripts/lib/health-ui-source.js`），断言口径不降级。
+- **测试**：新增 `scripts/check_download_resume_runtime.js` R1~R5 **5/0**（首次下载、暂停 Range 续传拼接、200 忽略 Range 不重复拼接、重启恢复保留进度、删除清理 `.part`），已进 `.github/workflows/release.yml` checks 与 `preflight`；`check_download_restore_runtime` 3/0、`check_download_persistence` 3/0、`check_download_error_i18n` 7/0。
+- **文档/口径**：`DOWNLOAD_DESIGN.md`（模块表/状态机/断点续传/恢复清理/扩展点）、`KNOWN_ISSUES.md` K1、`FAQ.md` 同步；`AUDIT_PLAN.md` 检查脚本 56→57、TS/TSX 549→558；`docs-audit` 自动更新 558 文件统计。
+- **验证**：`npm run preflight` 全量 **56 通过 / 0 失败**（含 tsc --noEmit、eslint、全部 check_*）；`check_truth_gates` 全部一致；`docs-audit` rc=0 硬失败 0。未验证：真机 Android 的 Range 下载/大文件拼接/长时间暂停恢复需推送后真机验证（本地以 RNFS mock 行为契约覆盖）。
+
 ## [文档同步：音源 v10.13.0 官方备援与汽水 molan 加支] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-25
 
 源仓 v10.13.0 文档同步（App 运行时零改动）：`helloworldKw` 增 `nmsublist.kuwo.cn` 官方第二主机备援（主通道失败/410 不可播才切，主通道 `LINK_EXPIRED` 优先保留、取消不切）；`qishuiFallback` 搜索命中后优先走 molan 网关三档取链（Q08/Q06/Q02 → higher/highest/lossless 严格校验，失败回落原 qs.php 取链 / 官方 track_v2+vehicle WAV，仍 `defaultEnabled:false`）；不新增源、链序不变；端点 34 条 / HostKeeper 26 规则；新增 `v1013-sources` 8/0；产物 531569 bytes / 11196 行，契约 19/19/0、默认开启 16。
