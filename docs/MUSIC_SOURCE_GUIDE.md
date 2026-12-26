@@ -95,7 +95,7 @@ App 侧入口：`src/core/init/userApi/index.ts`；原生 QuickJS 引擎：`andr
 >
 > **注**：`v10.14.0` 为音源本体当前版本（**provider handler 拆分与文档口径自动同步**，2026-12-26：`src/core/25-handlers.js` 1545→185 行只保留 provider 注册表/装配/兼容导出，19 个 provider 实现拆分到 `src/handlers/*.js`，`shared.js` 收口跨 provider 常量与助手，`runtime.js` 统一核心依赖；运行行为/链序/契约不变，19 登记 / 19 上链 / 0 观察、默认开启 16，端点 34 条 / HostKeeper 26 规则，产物 544810 bytes / 11393 行；新增 `v1014-structure` 5/0，`npm test` 68 脚本；`docs-audit` 规则 20 自动同步端点与 HostKeeper 计数及 ARCHITECTURE 产物头；App 侧无运行时改动，仅同步文档版本。
 >
-> **v10.14.0 同版缓存修订（2026-12-26，本地未推送）**：源仓 `22-chain` 成功缓存支持跨档回退（请求档未命中时按 `flac24bit→flac→320k→128k` 查低于请求档的最高可用档并记 `[缓存跨档降档]`），缓存命中按 `cached.quality || quality` 验真，过期缓存兜底前强制走 `verifyDelivery`（总开关关闭时放行，失败或 `unverified` 丢弃兜底），`CANCELED` 原样上抛并按实际缓存档交付；新增 `test/audit/playback-cache-repair.js` 4/0 已进 `npm test`（69 脚本）；产物 546767 bytes / 11425 行。App 侧配套同期修复播放全流程审计问题（URL 缓存 `{url,ts}` TTL 高音质 30min / 128k 6h、旧裸字符串条目失效、子源停用清缓存、跨档缓存命中回传实际档位、取链取消/看门狗/重试/预加载/队列竞态），详见 `docs/CUSTOM_CHANGELOG.md` 2026-12-26 条目。
+> **v10.14.0 同版缓存修订（2026-12-26，已随 App v1.9.4-b23 发布，源仓 CI 51917800600 success，签名 manifest e19f127）**：源仓 `22-chain` 成功缓存支持跨档回退（请求档未命中时按 `flac24bit→flac→320k→128k` 查低于请求档的最高可用档并记 `[缓存跨档降档]`），缓存命中按 `cached.quality || quality` 验真，过期缓存兜底前强制走 `verifyDelivery`（总开关关闭时放行，失败或 `unverified` 丢弃兜底），`CANCELED` 原样上抛并按实际缓存档交付；新增 `test/audit/playback-cache-repair.js` 4/0 已进 `npm test`（69 脚本）；产物 546767 bytes / 11425 行。App 侧配套同期修复播放全流程审计问题（URL 缓存 `{url,ts}` TTL 高音质 30min / 128k 6h、旧裸字符串条目失效、子源停用清缓存、跨档缓存命中回传实际档位、取链取消/看门狗/重试/预加载/队列竞态），详见 `docs/CUSTOM_CHANGELOG.md` 2026-12-26 条目。
 
 当前内置聚合源含多个后端，按需路由与降级：
 
