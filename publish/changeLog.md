@@ -2,16 +2,17 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- 1f046fdb docs: 同步音源 v10.10.0 生命周期裁决接入日报/告警（含 v10.8/10.9）
-- f622daed docs: 同步音源 v10.7.0（念心 kw 旧直链并回）
+- 86848142 feat(download): 下载管理器分层与断点续传（K1）+ 健康页拆分 + 音源 v10.14 文档同步
+- 50a4c17f docs(source): 同步音源 v10.12.0/v10.13.0 版本注记
+- aee5683e docs: 同步音源 v10.11.0 源本体通读缺陷修复
 
 ### File MD5
 ```
-a421a65628cebd53151326a4190b6620  mobile-app-v1.9.4-b21-arm64-v8a.apk
-c48957d8580c9dbb54a7f0f3d2ee3fdb  mobile-app-v1.9.4-b21-armeabi-v7a.apk
-7f2496970bb84d829c867b1dd61eab00  mobile-app-v1.9.4-b21-universal.apk
-b46ff219c80f4f2d1787171cac670128  mobile-app-v1.9.4-b21-x86.apk
-9fefaf5f698c3bb5929479f791147221  mobile-app-v1.9.4-b21-x86_64.apk
+7195c9b5aeda763130affb4ce714f3a7  mobile-app-v1.9.4-b22-arm64-v8a.apk
+660545c7f1e8cbe401761108a6a54b87  mobile-app-v1.9.4-b22-armeabi-v7a.apk
+fe0eff519ab824a20bfd4841f1a2b8fc  mobile-app-v1.9.4-b22-universal.apk
+32101c69aee20ec442f402b96fa02aae  mobile-app-v1.9.4-b22-x86.apk
+604834123eaad25a9d54e507e727ffa1  mobile-app-v1.9.4-b22-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
