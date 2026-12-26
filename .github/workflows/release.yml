@@ -101,6 +101,7 @@ jobs:
           node scripts/check_list_overwrite_rollback.js
           node scripts/check_flipper_stub.js
           node scripts/check_playback_cache_guard.js
+          node scripts/check_playback_flow_repair.js
           node scripts/check_log_redaction.js
           node scripts/check_truth_gates.js
           node scripts/check_source_health_persistence.js

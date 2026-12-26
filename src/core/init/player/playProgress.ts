@@ -12,7 +12,7 @@ import { AppState } from 'react-native'
 
 const delaySavePlayInfo = throttleBackgroundTimer(() => {
   void savePlayInfo({
-    time: playerState.progress.nowPlayTime,
+    time: settingState.setting['player.isSavePlayTime'] ? playerState.progress.nowPlayTime : 0,
     maxTime: playerState.progress.maxPlayTime,
     listId: playerState.playMusicInfo.listId!,
     index: playerState.playInfo.playIndex,
@@ -119,7 +119,7 @@ export default () => {
     handlePause()
     if (!playerState.playMusicInfo.isTempPlay) {
       void savePlayInfo({
-        time: playerState.progress.nowPlayTime,
+        time: settingState.setting['player.isSavePlayTime'] ? playerState.progress.nowPlayTime : 0,
         maxTime: playerState.progress.maxPlayTime,
         listId: playerState.playMusicInfo.listId!,
         index: playerState.playInfo.playIndex,

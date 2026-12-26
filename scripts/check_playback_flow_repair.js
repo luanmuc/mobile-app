@@ -1,0 +1,443 @@
+#!/usr/bin/env node
+/**
+ * 播放全流程修复回归：定时器可取消 / 取链可取消 / 重试分类 / 预加载锁 /
+ * URL 缓存 TTL 与子源停用 / 跨档缓存命中。
+ * 直接转译生产模块，只 mock 原生与存储边界。
+ */
+'use strict'
+
+const fs = require('fs')
+const path = require('path')
+const assert = require('assert')
+
+const ROOT = path.resolve(__dirname, '..')
+let ts
+try {
+  ts = require(path.resolve(ROOT, 'node_modules', 'typescript'))
+} catch (e) {
+  ts = require('typescript')
+}
+
+const loadTs = (rel, stubs = {}) => {
+  const file = path.join(ROOT, rel)
+  const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    fileName: file,
+  }).outputText
+  const mod = { exports: {} }
+  const localRequire = (id) => {
+    if (id in stubs) return stubs[id]
+    if (id.startsWith('@/')) {
+      const target = path.join(ROOT, 'src', id.slice(2))
+      if (fs.existsSync(target + '.ts')) return loadTs(path.relative(ROOT, target + '.ts'), stubs)
+      if (fs.existsSync(target + '.js')) return require(target + '.js')
+      const idx = path.join(target, 'index.ts')
+      if (fs.existsSync(idx)) return loadTs(path.relative(ROOT, idx), stubs)
+    }
+    if (id.startsWith('./') || id.startsWith('../')) {
+      const target = path.resolve(path.dirname(file), id)
+      if (fs.existsSync(target + '.ts')) return loadTs(path.relative(ROOT, target + '.ts'), stubs)
+      if (fs.existsSync(target + '.js')) return require(target + '.js')
+    }
+    return require(id)
+  }
+  // eslint-disable-next-line no-new-func
+  new Function('exports', 'require', 'module', '__filename', '__dirname', output)(mod.exports, localRequire, mod, file, path.dirname(file))
+  return mod.exports
+}
+
+const checks = []
+const run = (name, fn) => checks.push({
+  name,
+  fn,
+  globals: { lx: global.lx, app_event: global.app_event, state_event: global.state_event, i18n: global.i18n },
+})
+const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(resolve => setImmediate(resolve)) }
+
+// ---------- 1. 重试分类纯函数 ----------
+{
+  const guard = loadTs('src/core/music/playbackGuard.ts')
+  run('PF1 错误码/限流/瞬时错误分类', () => {
+    assert.strictEqual(guard.getPlaybackErrorCode({ message: 'LICENSE: no' }), 'LICENSE')
+    assert.strictEqual(guard.getPlaybackErrorCode({ code: 'rate_limit', message: 'x' }), 'RATE_LIMIT')
+    assert.strictEqual(guard.isRateLimitPlaybackError({ message: 'RATE_LIMIT: busy' }), true)
+    assert.strictEqual(guard.isRateLimitPlaybackError({ message: '服务器繁忙' }), true)
+    assert.strictEqual(guard.isRateLimitPlaybackError({ code: 'NOT_FOUND', message: 'NOT_FOUND: x' }), false)
+    assert.strictEqual(guard.shouldRetryPlaybackError({ code: 'NETWORK_ERROR', message: 'NETWORK_ERROR: x' }), true)
+    assert.strictEqual(guard.shouldRetryPlaybackError({ code: 'SERVER_ERROR', message: 'SERVER_ERROR: 502' }), true)
+    assert.strictEqual(guard.shouldRetryPlaybackError({ code: 'NETWORK_TIMEOUT', message: 'NETWORK_TIMEOUT: timeout' }), false)
+    assert.strictEqual(guard.shouldRetryPlaybackError({ code: 'LICENSE', message: 'LICENSE: no' }), false)
+  })
+}
+
+// ---------- 2. URL 缓存 TTL / 停用清理 ----------
+{
+  const store = new Map()
+  const clone = v => v == null ? v : JSON.parse(JSON.stringify(v))
+  const storage = {
+    getData: async(k) => store.has(k) ? clone(store.get(k)) : null,
+    saveData: async(k, v) => { store.set(k, clone(v)) },
+    removeData: async(k) => { store.delete(k) },
+    getAllKeys: async() => [...store.keys()],
+    getDataMultiple: async(keys) => keys.map(k => [k, store.has(k) ? clone(store.get(k)) : null]),
+    saveDataMultiple: async(pairs) => { for (const [k, v] of pairs) store.set(k, clone(v)) },
+    removeDataMultiple: async(keys) => { for (const k of keys) store.delete(k) },
+  }
+  let controls = {}
+  const storageDataPrefix = new Proxy({}, { get: (_t, k) => `@${String(k)}_` })
+  const data = loadTs('src/utils/data.ts', {
+    '@/plugins/storage': storage,
+    '@/config/constant': { storageDataPrefix, DEFAULT_SETTING: {}, LIST_IDS: {} },
+    './common': { throttle: fn => fn },
+    '@/core/init/userApi/builtinSource': { buildOverwrittenApiInfo: () => ({}) },
+    '@/core/sourceHealthPersistence': { readSourceHealthControls: async() => ({ v: 2, savedAt: Date.now(), controls }) },
+  })
+  const music = { id: 'cache1', name: '歌', singer: 'x', source: 'kw' }
+  run('PF2 URL 缓存带时间戳，过期与旧字符串条目都失效', async() => {
+    store.clear()
+    await data.saveMusicUrl(music, '128k', 'https://a.test/1.mp3')
+    assert.strictEqual(await data.getMusicUrl(music, '128k'), 'https://a.test/1.mp3')
+    const key = '@musicUrl_cache1_128k'
+    store.set(key, { url: 'https://a.test/old.mp3', ts: Date.now() - 7 * 60 * 60 * 1000 })
+    assert.strictEqual(await data.getMusicUrl(music, '128k'), '')
+    assert.strictEqual(store.has(key), false, '过期条目应被清理')
+    store.set(key, { url: 'https://a.test/hi.mp3', ts: Date.now() })
+    assert.strictEqual(await data.getMusicUrl(music, 'flac'), '', '不存在的档位不命中')
+    await data.saveMusicUrl(music, 'flac', 'https://a.test/f.mp3')
+    store.set('@musicUrl_cache1_flac', { url: 'https://a.test/f.mp3', ts: Date.now() - 31 * 60 * 1000 })
+    assert.strictEqual(await data.getMusicUrl(music, 'flac'), '', '高音质 30 分钟过期')
+    store.set(key, 'https://a.test/legacy.mp3')
+    assert.strictEqual(await data.getMusicUrl(music, '128k'), '', '旧版裸字符串视为过期')
+  })
+  run('PF3 子源停用判断与按子源清缓存', async() => {
+    store.clear()
+    controls = { bad: { enabled: false }, good: { enabled: true } }
+    assert.strictEqual(await data.isMusicSourceDisabled('bad'), true)
+    assert.strictEqual(await data.isMusicSourceDisabled('good'), false)
+    assert.strictEqual(await data.isMusicSourceDisabled(''), false)
+    const a = { id: 'sa', name: 'A', singer: 'x', source: 'kw' }
+    const b = { id: 'sb', name: 'B', singer: 'x', source: 'kw' }
+    await data.saveMusicUrl(a, '128k', 'https://a.test/a.mp3')
+    await data.saveMusicSource(a, '128k', { id: 'bad', name: '坏源' })
+    await data.saveMusicUrl(b, '128k', 'https://a.test/b.mp3')
+    await data.saveMusicSource(b, '128k', { id: 'good', name: '好源' })
+    await data.clearMusicUrlBySource('bad')
+    assert.strictEqual(await data.getMusicUrl(a, '128k'), '')
+    assert.strictEqual(await data.getStoreMusicSource(a, '128k'), null)
+    assert.strictEqual(await data.getMusicUrl(b, '128k'), 'https://a.test/b.mp3')
+    assert.strictEqual((await data.getStoreMusicSource(b, '128k')).id, 'good')
+  })
+}
+
+// ---------- 3. online.ts 跨档缓存命中与停用子源跳过 ----------
+{
+  const cache = new Map()
+  const deleted = []
+  const disabled = new Set()
+  let networkCalls = 0
+  const qualities = []
+  const online = loadTs('src/core/music/online.ts', {
+    '@/utils/data': {
+      saveLyric: async() => {},
+      saveMusicUrl: async() => {},
+      saveMusicSource: async() => {},
+      getMusicUrl: async(music, q) => cache.get(`${music.id}_${q}`) || '',
+      getStoreMusicSource: async(music, q) => cache.get(`src_${music.id}_${q}`) || null,
+      deleteMusicUrl: async(music, q) => { deleted.push(`${music.id}_${q}`); cache.delete(`${music.id}_${q}`) },
+      isMusicSourceDisabled: async(id) => disabled.has(id),
+    },
+    '@/core/list': { updateListMusics: async() => {} },
+    '@/store/setting/state': { __esModule: true, default: { setting: { 'player.playQuality': 'flac' } } },
+    './utils': {
+      buildLyricInfo: x => x,
+      getPlayQuality: () => 'flac',
+      handleGetOnlineLyricInfo: async() => ({}),
+      handleGetOnlinePicUrl: async() => ({}),
+      getCachedLyricInfo: async() => null,
+      handleGetOnlineMusicUrl: async({ onToggleSource }) => {
+        networkCalls++
+        return {
+          url: 'https://net.test/song.mp3',
+          quality: 'flac',
+          musicInfo: { id: 's1', name: '歌', singer: 'x', source: 'kw' },
+          isFromCache: false,
+          subSource: 'suyin',
+          subSourceName: '溯音',
+          sourcePlatform: 'kw',
+          fragment: false,
+          qualityConfidence: 'exact',
+          requestedQuality: 'flac',
+          attempts: [],
+        }
+      },
+    },
+    '@/utils/log': { log: { diagnose: () => {}, info: () => {}, warn: () => {}, error: () => {} } },
+    '@/core/healthLog': {
+      createHealthTraceId: () => 'trace',
+      recordCacheHit: async() => {},
+      recordPlayResult: async() => {},
+      setPendingPlayback: () => {},
+    },
+    './playbackGuard': loadTs('src/core/music/playbackGuard.ts'),
+    '@/config/sourceAvailability': loadTs('src/config/sourceAvailability.ts'),
+    '@/core/license': { isUnlocked: async() => true },
+  })
+  const musicInfo = { id: 's1', name: '歌', singer: 'x', source: 'kw' }
+  run('PF4 降档缓存跨档命中（请求 flac 命中 320k）并回传实际档位', async() => {
+    cache.clear(); disabled.clear(); networkCalls = 0; qualities.length = 0
+    cache.set('s1_320k', 'https://cache.test/320.mp3')
+    cache.set('src_s1_320k', { id: 'suyin', name: '溯音', platform: 'kw' })
+    let seenSource = null
+    const url = await online.getMusicUrl({
+      musicInfo,
+      quality: 'flac',
+      isRefresh: false,
+      onQuality: q => qualities.push(q),
+      onSource: s => { seenSource = s },
+    })
+    assert.strictEqual(url, 'https://cache.test/320.mp3')
+    assert.strictEqual(networkCalls, 0)
+    assert.deepStrictEqual(qualities, ['320k'])
+    assert.strictEqual(seenSource.id, 'suyin')
+  })
+  run('PF5 已停用健康子源的缓存跳过并清理后重新取链', async() => {
+    cache.clear(); disabled.clear(); networkCalls = 0; deleted.length = 0
+    cache.set('s1_flac', 'https://cache.test/bad.mp3')
+    cache.set('src_s1_flac', { id: 'bad', name: '坏源', platform: '' })
+    disabled.add('bad')
+    const url = await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false })
+    assert.strictEqual(url, 'https://net.test/song.mp3')
+    assert.strictEqual(networkCalls, 1)
+    assert(deleted.includes('s1_flac'), '停用子源缓存应被删除')
+  })
+}
+
+// ---------- 4. player.ts 取消在途取链 + 定时器清理 + 重试分类 ----------
+{
+  const timers = new Map()
+  let timerSeq = 0
+  const BackgroundTimer = {
+    setTimeout: (fn, ms) => { const id = ++timerSeq; timers.set(id, { fn, ms }); return id },
+    clearTimeout: (id) => { timers.delete(id) },
+    setInterval: (fn, ms) => { const id = ++timerSeq; timers.set(id, { fn, ms }); return id },
+    clearInterval: (id) => { timers.delete(id) },
+  }
+  const calls = { setResource: 0, setPause: 0, setPlay: 0, setStop: 0, status: [], playNext: 0, musicResolve: 0 }
+  let urlHandler = async() => 'https://audio.test/ok.mp3'
+  const lx = { isPlayedStop: false, gettingUrlId: '', playerTrackId: '', playInfo: {}, apis: {} }
+  const playerState = {
+    playMusicInfo: {
+      musicInfo: { id: 'p1', name: '歌', singer: 'x', source: 'kw' },
+      listId: 'list1',
+      isTempPlay: false,
+    },
+    playInfo: {
+      playerListId: 'list1',
+      playerPlayIndex: 0,
+    },
+    isPlay: false,
+    tempPlayList: [],
+    playedList: [],
+    playQuality: '128k',
+    playSource: null,
+    musicInfo: { id: 'p1', name: '歌', singer: 'x' },
+    progress: { nowPlayTime: 0 },
+  }
+  const settingState = { setting: { 'player.togglePlayMethod': 'listLoop', 'player.isAutoCleanPlayedList': false, 'list.addMusicLocationType': 'top' } }
+  global.lx = lx
+  global.i18n = { t: k => k }
+  global.app_event = { error: () => {}, stop: () => {} }
+  const player = loadTs('src/core/player/player.ts', {
+    '@/plugins/player': {
+      isInitialized: () => true,
+      isEmpty: () => false,
+      setPlay: () => { calls.setPlay++ },
+      setPause: async() => { calls.setPause++ },
+      setStop: async() => { calls.setStop++ },
+      setResource: () => { calls.setResource++ },
+      initTrackInfo: async() => {},
+    },
+    '@/store/player/state': { __esModule: true, default: playerState },
+    '@/store/setting/state': { __esModule: true, default: settingState },
+    '@/store/player/action': { __esModule: true, default: { setPlayQuality: () => {}, setPlayLowBitrate: () => {}, setPlaySource: () => {}, setStatusText: () => {} } },
+    '@/core/player/playInfo': { getList: () => [], setPlayMusicInfo: () => {}, setMusicInfo: () => {}, setPlayListId: () => {} },
+    '@/core/player/playedList': { clearPlayedList: () => {}, addPlayedList: () => {}, removePlayedList: () => {} },
+    '@/core/player/tempPlayList': { clearTempPlayeList: () => {}, removeTempPlayList: () => {} },
+    '@/core/music': {
+      getMusicUrl: async(opts) => urlHandler(opts),
+      getPicPath: async() => '',
+      getLyricInfo: async() => ({}),
+    },
+    '@/core/music/utils': { formatPlayError: e => String(e.message || e) },
+    '@/core/music/playbackGuard': loadTs('src/core/music/playbackGuard.ts'),
+    '@/utils/message': { requestMsg: { tooManyRequests: '服务器繁忙', cancelRequest: '取消http请求' } },
+    '@/utils/common': { getRandom: () => 0 },
+    '@/utils/logger': { logger: { error: () => {}, musicResolve: () => { calls.musicResolve++ }, player: () => {}, warn: () => {} } },
+    '@/utils/tools': { checkIgnoringBatteryOptimization: async() => {}, checkNotificationPermission: async() => {}, debounceBackgroundTimer: fn => fn, toast: () => {} },
+    '@/config/constant': { LIST_IDS: { LOVE: 'love' } },
+    '@/core/list': { addListMusics: () => {}, removeListMusics: () => {} },
+    '@/core/dislikeList': { addDislikeInfo: async() => {} },
+    '@/core/player/repeatMode': { syncNotificationRepeatMode: () => {} },
+    '@/core/desktopLyric': { syncLyricButtonByState: () => {} },
+    '@/core/player/playStatus': { setStatusText: text => calls.status.push(text) },
+    './utils': { filterList: async() => ({ filteredList: [], playerIndex: -1 }) },
+    '@/core/player/volumeFade': { withTrackChangeFade: async(_ms, _v, fn) => fn(), withResumeFade: async(_ms, _v, fn) => fn() },
+    '@/core/player/volumeFadeCurve': { normalizeFadeMs: x => x },
+    '@/core/player/equalizer': { applyEqualizer: () => {} },
+    'react-native-background-timer': { __esModule: true, default: BackgroundTimer },
+    '@/config/sourceAvailability': loadTs('src/config/sourceAvailability.ts'),
+  })
+  run('PF6 取链中暂停/切换会取消在途请求，晚到 URL 不自动起播', async() => {
+    timers.clear(); calls.setResource = 0; calls.setPause = 0
+    lx.gettingUrlId = ''
+    let resolveUrl
+    urlHandler = () => new Promise(resolve => { resolveUrl = resolve })
+    const m = { id: 'pf6', name: '歌', singer: 'x', source: 'kw' }
+    player.setMusicUrl(m, false)
+    assert.strictEqual(lx.gettingUrlId, 'pf6')
+    player.togglePlay()
+    assert.strictEqual(lx.gettingUrlId, '')
+    resolveUrl('https://audio.test/late.mp3')
+    await flush()
+    assert.strictEqual(calls.setResource, 0, '取消后的晚到 URL 不应 setResource')
+    assert.strictEqual(calls.setPause, 1)
+  })
+  run('PF7 确定性错误不重试，瞬时 NETWORK_ERROR 只重试一次；失败定时器可由 pause 清理', async() => {
+    lx.gettingUrlId = ''
+    let count = 0
+    const resetCount = () => { count = 0 }
+    urlHandler = async() => { count++; throw Object.assign(new Error('LICENSE: 未授权'), { code: 'LICENSE' }) }
+    player.setMusicUrl({ id: 'pf7a', name: 'a', singer: 'x', source: 'kw' }, true)
+    await flush(8)
+    assert.strictEqual(count, 1, 'LICENSE 不应重试')
+    assert([...timers.values()].some(t => t.ms === 5000), '失败后应注册可取消 5s 定时器')
+    await player.pause()
+    assert.strictEqual([...timers.values()].some(t => t.ms === 5000), false, 'pause 应清掉 5s 定时器')
+
+    lx.gettingUrlId = ''
+    resetCount()
+    urlHandler = async() => { count++; throw Object.assign(new Error('NETWORK_ERROR: 断网'), { code: 'NETWORK_ERROR' }) }
+    player.setMusicUrl({ id: 'pf7b', name: 'b', singer: 'x', source: 'kw' }, true)
+    await flush(8)
+    assert.strictEqual(count, 2, 'NETWORK_ERROR 应只重试一次')
+    player.clearPlaybackTimers()
+
+    lx.gettingUrlId = ''
+    resetCount()
+    urlHandler = async() => { count++; throw Object.assign(new Error('NETWORK_TIMEOUT: 超时'), { code: 'NETWORK_TIMEOUT' }) }
+    player.setMusicUrl({ id: 'pf7c', name: 'c', singer: 'x', source: 'kw' }, true)
+    await flush(8)
+    assert.strictEqual(count, 1, 'NETWORK_TIMEOUT 不应重试')
+    player.clearPlaybackTimers()
+  })
+}
+
+// ---------- 5. playerEvent.ts 首曲看门狗与最终错误定时器 ----------
+{
+  const timers = new Map()
+  let seq = 0
+  const BackgroundTimer = {
+    setTimeout: (fn, ms) => { const id = ++seq; timers.set(id, { fn, ms }); return id },
+    clearTimeout: id => { timers.delete(id) },
+  }
+  const listeners = {}
+  const calls = { playNext: 0, setMusicUrl: [], stop: 0, status: [] }
+  const state = { musicInfo: { id: 'pv1', name: '歌' }, playMusicInfo: { musicInfo: { id: 'pv1', name: '歌' } }, isPlay: false }
+  global.app_event = { on: (name, fn) => { listeners[name] = fn }, playerLoadstart: null }
+  global.lx = { isPlayedStop: false }
+  global.i18n = { t: k => k }
+  const initPlayerEvent = loadTs('src/core/init/player/playerEvent.ts', {
+    '@/core/player/player': {
+      clearPlaybackTimers: () => { for (const [id, t] of timers) if (t.ms === 5000 || t.ms === 100000) timers.delete(id) },
+      playNext: () => { calls.playNext++ },
+      setMusicUrl: (...args) => { calls.setMusicUrl.push(args) },
+    },
+    '@/core/player/playStatus': { setStatusText: text => calls.status.push(text) },
+    '@/plugins/player': { getPosition: async() => 0, isEmpty: () => false, setStop: async() => { calls.stop++ } },
+    '@/utils/tools': { isActive: () => true },
+    '@/store/player/state': { __esModule: true, default: state },
+    '@/core/player/progress': { setNowPlayTime: () => {} },
+    '@/core/healthLog': { consumePendingPlayback: () => null, recordPlaybackStart: () => {} },
+    '@/utils/logger': { logger: { info: () => {}, warn: () => {} } },
+    'react-native-background-timer': { __esModule: true, default: BackgroundTimer },
+  })
+  initPlayerEvent.default ? initPlayerEvent.default() : initPlayerEvent()
+  run('PF8 首曲 isPlay=false 也启动 25s 看门狗；切歌清掉看门狗', () => {
+    timers.clear()
+    listeners.playerLoadstart()
+    const loadEntry = [...timers.entries()].find(([, t]) => t.ms === 25000)
+    assert(loadEntry, 'loadstart 应注册 25s 看门狗')
+    timers.delete(loadEntry[0])
+    loadEntry[1].fn()
+    assert.strictEqual(calls.setMusicUrl.length, 1)
+    assert.strictEqual(calls.setMusicUrl[0][1], true)
+    listeners.playerLoadstart()
+    assert([...timers.values()].some(t => t.ms === 25000), '二次 loadstart 应重新注册看门狗')
+    listeners.musicToggled()
+    assert(![...timers.values()].some(t => t.ms === 25000), 'musicToggled 应清 25s 看门狗')
+  })
+  run('PF9 最终错误注册可取消的 5s 定时器，切歌立即清掉', async() => {
+    timers.clear(); calls.setMusicUrl.length = 0
+    listeners.playerError()
+    await flush()
+    assert.strictEqual(calls.setMusicUrl.length, 1, '第一次错误应刷新 URL')
+    listeners.playerError(); await flush()
+    assert.strictEqual(calls.setMusicUrl.length, 2, '第二次错误应刷新 URL')
+    listeners.playerError(); await flush()
+    const delay = [...timers.values()].find(t => t.ms === 5000)
+    assert(delay, '最终错误应注册 5s 定时器')
+    listeners.musicToggled()
+    assert(![...timers.values()].some(t => t.ms === 5000), '切歌应清掉最终错误 5s 定时器')
+  })
+}
+
+// ---------- 6. preloadNextMusic.ts 异常后释放 loading 锁 ----------
+{
+  let urlCalls = 0
+  let nextMusic = { musicInfo: { id: 'n1', name: '下一首', singer: 'x', source: 'kw' }, listId: 'list1', isTempPlay: false }
+  const appListeners = {}
+  const stateListeners = {}
+  global.app_event = { on: (n, f) => { appListeners[n] = f } }
+  global.state_event = { on: (n, f) => { stateListeners[n] = f }, off: () => {} }
+  global.lx = {}
+  const state = { musicInfo: { id: 'cur' }, progress: { nowPlayTime: 0 }, playMusicInfo: { musicInfo: { id: 'cur' } } }
+  const initPreload = loadTs('src/core/init/player/preloadNextMusic.ts', {
+    '@/core/music': { getMusicUrl: async() => { urlCalls++; throw new Error('boom') } },
+    '@/core/player/player': { getNextPlayMusicInfo: async() => nextMusic, resetRandomNextMusicInfo: () => {} },
+    '@/utils/request': { checkUrl: async() => {} },
+    '@/store/player/state': { __esModule: true, default: state },
+    '@/plugins/player/utils': { isCached: async() => false },
+    '@/utils/logger': { logger: { info: () => {}, warn: () => {} } },
+  })
+  initPreload.default ? initPreload.default() : initPreload()
+  run('PF10 预加载抛错后 try/finally 释放锁，下一轮仍可预加载', async() => {
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1)
+    appListeners.musicToggled()
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 2, '第一次预加载抛错后锁必须释放，否则下一轮永远跳过')
+  })
+}
+
+;(async() => {
+  let failed = 0
+  console.log('===== 播放全流程修复回归 =====')
+  for (const c of checks) {
+    const prev = { lx: global.lx, app_event: global.app_event, state_event: global.state_event, i18n: global.i18n }
+    Object.assign(global, c.globals)
+    try {
+      await c.fn()
+      console.log(`  ✓ ${c.name}`)
+    } catch (e) {
+      failed++
+      console.log(`  ✗ ${c.name}`)
+      console.log('    ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join('\n    ') : e))
+    } finally {
+      Object.assign(global, prev)
+    }
+  }
+  console.log(`===== ${checks.length - failed} 通过 / ${failed} 失败 =====`)
+  if (failed) process.exit(1)
+})()

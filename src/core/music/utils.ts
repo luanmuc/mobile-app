@@ -6,12 +6,12 @@ import {
   getPlayerLyric as getStoreLyric,
   getStoreMusicSource,
   deleteMusicUrl,
+  isMusicSourceDisabled,
 } from '@/utils/data'
 import { langS2T, toNewMusicInfo, toOldMusicInfo } from '@/utils'
 import { assertApiSupport } from '@/utils/tools'
 import settingState from '@/store/setting/state'
 import { log } from '@/utils/log'
-import { requestMsg } from '@/utils/message'
 import BackgroundTimer from 'react-native-background-timer'
 import { raceWithTimeout } from './timeout'
 
@@ -35,7 +35,7 @@ import {
   OTHER_SOURCE_CACHE_TTL_MS,
   OTHER_SOURCE_NEGATIVE_TTL_MS,
 } from './otherSourceCache'
-import { classifyUnusableUrl, createSourceDisabledError, isPlayableCandidate, sanitizeError } from './playbackGuard'
+import { classifyUnusableUrl, createSourceDisabledError, isPlayableCandidate, isRateLimitPlaybackError, sanitizeError } from './playbackGuard'
 import { isPlaybackSourceEnabled } from '@/config/sourceAvailability'
 import { logger, toLogText } from '@/utils/logger'
 
@@ -427,19 +427,48 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
       key: candidate.source,
       run: async(isCancelled: () => boolean): Promise<CandidateResult> => {
         try {
-          const cachedUrl = await getStoreMusicUrl(candidate, candidateQuality)
-          if (isCancelled()) throw candidateCancelled()
-          /* v9.1：URL 缓存无 TTL，命中即用会把死链一直复用（online.ts 同点同改）。
-           * 验不过就清掉这条缓存，落到下面重新取链。 */
-          if (cachedUrl && !isRefresh && !isPlayableCandidate(cachedUrl)) {
-            await deleteMusicUrl(candidate, candidateQuality)
+          // 降档交付后缓存按实际交付档保存；候选请求档可能更高，按高→低遍历命中，
+          // 坏形态或来自已停用健康子源的缓存条目清掉后继续下一档。
+          const qualityOrder: LX.Quality[] = ['flac24bit', 'flac', '320k', '128k']
+          const startIndex = qualityOrder.indexOf(candidateQuality)
+          const cacheQualities = startIndex < 0 ? [candidateQuality, ...qualityOrder] : qualityOrder.slice(startIndex)
+          let cachedUrl = ''
+          let cachedQuality = candidateQuality
+          let cachedSource: Awaited<ReturnType<typeof getStoreMusicSource>> = null
+          if (!isRefresh) {
+            for (const cacheQuality of cacheQualities) {
+              const candidateCachedUrl = await getStoreMusicUrl(candidate, cacheQuality)
+              if (!candidateCachedUrl) continue
+              cachedUrl = candidateCachedUrl
+              cachedQuality = cacheQuality
+              /* v9.1：URL 缓存无 TTL，命中即用会把死链一直复用（online.ts 同点同改）。
+               * 验不过就清掉这条缓存，落到下面重新取链。 */
+              if (cachedUrl && !isRefresh && !isPlayableCandidate(cachedUrl)) {
+                await deleteMusicUrl(candidate, cacheQuality)
+                cachedUrl = ''
+                continue
+              }
+              if (cachedUrl && !isRefresh && isPlayableCandidate(cachedUrl)) {
+                // 与主请求路径一致：缓存命中读子源键（v6.0 起双写），老缓存无子源时降级空
+                cachedSource = await getStoreMusicSource(candidate, cacheQuality)
+                const sourceDisabled = cachedSource?.id && typeof isMusicSourceDisabled === 'function'
+                  ? await isMusicSourceDisabled(cachedSource.id)
+                  : false
+                if (sourceDisabled) {
+                  await deleteMusicUrl(candidate, cacheQuality)
+                  cachedUrl = ''
+                  cachedSource = null
+                  continue
+                }
+                break
+              }
+            }
           }
+          if (isCancelled()) throw candidateCancelled()
           if (cachedUrl && !isRefresh && isPlayableCandidate(cachedUrl)) {
-            // 与主请求路径一致：缓存命中读子源键（v6.0 起双写），老缓存无子源时降级空
-            const cachedSource = await getStoreMusicSource(candidate, candidateQuality)
             const cachedFragment = cachedSource?.fragment === true
-            playbackAttempts.push({ source: cachedSource?.id ?? candidate.source, platform: cachedSource?.platform ?? candidate.source, owner: 'host', stage: 'fallback', ok: true, code: 'OK', latencyMs: Date.now() - attemptStartedAt, requestedQuality: candidateQuality, deliveredQuality: candidateQuality })
-            return { url: cachedUrl, musicInfo: candidate, quality: candidateQuality, isFromCache: true, subSource: cachedSource?.id ?? '', subSourceName: cachedSource?.name ?? '', sourcePlatform: cachedSource?.platform ?? '', fragment: cachedFragment, lowBitrate: cachedSource?.lowBitrate === true, qualityConfidence: cachedSource?.qualityConfidence ?? 'exact', requestedQuality: candidateQuality }
+            playbackAttempts.push({ source: cachedSource?.id ?? candidate.source, platform: cachedSource?.platform ?? candidate.source, owner: 'host', stage: 'fallback', ok: true, code: 'OK', latencyMs: Date.now() - attemptStartedAt, requestedQuality: candidateQuality, deliveredQuality: cachedQuality })
+            return { url: cachedUrl, musicInfo: candidate, quality: cachedQuality, isFromCache: true, subSource: cachedSource?.id ?? '', subSourceName: cachedSource?.name ?? '', sourcePlatform: cachedSource?.platform ?? '', fragment: cachedFragment, lowBitrate: cachedSource?.lowBitrate === true, qualityConfidence: cachedSource?.qualityConfidence ?? 'exact', requestedQuality: candidateQuality }
           }
 
           let reqPromise: Promise<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean }>
@@ -543,7 +572,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
     if (isBudgetExhausted(playbackBudget)) throw createBudgetExhaustedError(playbackAttempts)
     logger.warn('PlaySource', 'toggle source failed: ' + toLogText(sanitizeError(err)))
     // P1：显式 source 所有权的源内部已完成换源，App 不再重复搜索；未声明源保持旧行为。
-    if (!allowToggleSource || err.message == requestMsg.tooManyRequests || !shouldHostFallback(fallbackOwner)) {
+    if (!allowToggleSource || isRateLimitPlaybackError(err) || !shouldHostFallback(fallbackOwner)) {
       if (err && typeof err === 'object') err.attempts = playbackAttempts
       throw err
     }

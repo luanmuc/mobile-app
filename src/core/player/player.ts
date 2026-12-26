@@ -37,59 +37,83 @@ import { addListMusics, removeListMusics } from '@/core/list'
 import { addDislikeInfo } from '@/core/dislikeList'
 import { formatPlayError } from '@/core/music/utils'
 import { isPlaybackSourceEnabled } from '@/config/sourceAvailability'
+import { isRateLimitPlaybackError, shouldRetryPlaybackError } from '@/core/music/playbackGuard'
 
 // import { checkMusicFileAvailable } from '@renderer/utils/music'
 
-const createDelayNextTimeout = (delay: number) => {
-  let timeout: number | null
-  const clearDelayNextTimeout = () => {
-    // console.log(this.timeout)
+const createPlaybackTimeout = (delay: number, onTimeout: () => void) => {
+  let timeout: number | null = null
+  let generation = 0
+  const clear = () => {
+    generation++
     if (timeout) {
       BackgroundTimer.clearTimeout(timeout)
       timeout = null
     }
   }
-
-  const addDelayNextTimeout = () => {
-    clearDelayNextTimeout()
+  const add = () => {
+    clear()
+    const current = generation
     timeout = BackgroundTimer.setTimeout(() => {
+      if (current !== generation) return
       timeout = null
-      if (global.lx.isPlayedStop) return
-      void playNext(true)
+      onTimeout()
     }, delay)
   }
-
-  return {
-    clearDelayNextTimeout,
-    addDelayNextTimeout,
-  }
+  return { add, clear }
 }
-const { addDelayNextTimeout, clearDelayNextTimeout } = createDelayNextTimeout(5000)
-const { addDelayNextTimeout: addLoadTimeout, clearDelayNextTimeout: clearLoadTimeout } = createDelayNextTimeout(100000)
+const { add: addDelayNextTimeout, clear: clearDelayNextTimeout } = createPlaybackTimeout(5000, () => {
+  if (global.lx.isPlayedStop) return
+  void playNext(true)
+})
+const { add: addLoadTimeout, clear: clearLoadTimeout } = createPlaybackTimeout(100000, () => {
+  if (global.lx.isPlayedStop) return
+  void playNext(true)
+})
+
+/** 清掉取链失败后的 5s 自动跳歌定时器与 100s 取链看门狗（播放成功/停止/切歌时调用）。 */
+export const clearPlaybackTimers = () => {
+  clearDelayNextTimeout()
+  clearLoadTimeout()
+}
 
 const createGettingUrlId = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem) => {
   return `${musicInfo.id}`
 }
-/**
- * 检查音乐信息是否已更改
- */
-const diffCurrentMusicInfo = (curMusicInfo: LX.Music.MusicInfo | LX.Download.ListItem): boolean => {
-  // return curMusicInfo !== playerState.playMusicInfo.musicInfo || playerState.isPlay
-  return createGettingUrlId(curMusicInfo) != global.lx.gettingUrlId || curMusicInfo.id != playerState.playMusicInfo.musicInfo?.id || playerState.isPlay
+
+let urlRequestSeq = 0
+let fetchInFlight = false
+
+const invalidatePendingUrlRequest = () => {
+  urlRequestSeq++
+  fetchInFlight = false
+  if (cancelDelayRetry) cancelDelayRetry()
+  global.lx.gettingUrlId = ''
+}
+
+// 取消在途取链：立即清定时器/状态，晚到的 Promise 结果会被 requestId 代际校验丢弃，不会自动起播。
+const cancelPendingUrlRequest = () => {
+  if (!fetchInFlight) return false
+  invalidatePendingUrlRequest()
+  clearPlaybackTimers()
+  setStatusText('')
+  return true
 }
 
 let cancelDelayRetry: (() => void) | null = null
-const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false): Promise<string | null> => {
-  // if (cancelDelayRetry) cancelDelayRetry()
+const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, requestId = urlRequestSeq): Promise<string | null> => {
   return new Promise<string | null>((resolve, reject) => {
     const time = getRandom(2, 6)
     setStatusText(global.i18n.t('player__getting_url_delay_retry', { time }))
     const tiemout = setTimeout(() => {
-      getMusicPlayUrl(musicInfo, isRefresh, true).then((result) => {
-        cancelDelayRetry = null
+      cancelDelayRetry = null
+      if (requestId !== urlRequestSeq) {
+        resolve(null)
+        return
+      }
+      getMusicPlayUrl(musicInfo, isRefresh, true, requestId).then((result) => {
         resolve(result)
       }).catch(async(err: any) => {
-        cancelDelayRetry = null
         reject(err)
       })
     }, time * 1000)
@@ -101,25 +125,24 @@ const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, i
   })
 }
 
-const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false): Promise<string | null> => {
+const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false, requestId = urlRequestSeq): Promise<string | null> => {
   // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
   setStatusText(global.i18n.t('player__getting_url'))
   addLoadTimeout()
+  const isCurrentRequest = () => requestId === urlRequestSeq && createGettingUrlId(musicInfo) == global.lx.gettingUrlId
   // v-b45：获取链接中途提示——网络类全链失败最长约18s（3级音质降级×6s竞速），
   // 8s 未返回先给用户"正在切换音源"反馈，避免长时间"获取中"无进展
   const hintTimer = setTimeout(() => {
-    if (global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return
+    if (global.lx.isPlayedStop || !isCurrentRequest()) return
     setStatusText(global.i18n.t('player__switching_source'))
   }, 8000)
 
   // 取消切换音源功能后：一律使用当前歌曲本身请求播放链接，不再优先使用切换残留的 toggleMusicInfo
   // （历史切换过的歌曲 meta 里残留的 toggleMusicInfo 会导致请求错误平台的坏 URL，反复刷新失败）
-  // 与 onSource 同款守卫：只防串歌（gettingUrlId），不套 diffCurrentMusicInfo。
-  // 后者含 playerState.isPlay 与 playMusicInfo.id 对齐判定，首次播放时回调常落在 isPlay=true 之后，
-  // 会把音质写回整条丢掉 —— setMusicUrl 开头已清空 playQuality，于是标签一直空白（b129+ 起播变慢后更易复现）。
+  // 用请求代际 + gettingUrlId 守卫：首次播放时 isPlay 常已为 true，不能再用 isPlay 拦回调。
   const onQuality = (quality: LX.Quality, meta?: { lowBitrate?: boolean }) => {
     if (global.lx.isPlayedStop) return
-    if (createGettingUrlId(musicInfo) != global.lx.gettingUrlId) return
+    if (!isCurrentRequest()) return
     playerActions.setPlayQuality(quality)
     playerActions.setPlayLowBitrate(meta?.lowBitrate === true)
   }
@@ -129,26 +152,18 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
     isRefresh,
     onQuality,
     // v6.0+：记录实际交付链接的子源（id + 中文名），播放页音源标签展示
-    // 注意：缓存命中时 onSource 是异步回调（播放已开始 isPlay=true），不能套用 diffCurrentMusicInfo 的
-    // isPlay 拦截，否则缓存命中的歌永远显示不了子源。防串歌只校验 gettingUrlId——
-    // setMusicUrl 在发起请求前同步设置 gettingUrlId = 当前歌 id，唯一标识"本次请求归属"：
-    //   - 切歌后旧请求的 onSource 晚到 → gettingUrlId 已换新歌 → 拦截 ✓
-    //   - 播放结束 gettingUrlId 清空 → 任何晚到回调拦截 ✓
-    // 不能依赖 playerState.playMusicInfo（更新时机随恢复播放/缓存异步回调/点歌入口而变，时序敏感）。
     onSource(source) {
       if (global.lx.isPlayedStop) return
-      if (createGettingUrlId(musicInfo) != global.lx.gettingUrlId) {
-        return
-      }
+      if (!isCurrentRequest()) return
       playerActions.setPlaySource(source)
     },
     onToggleSource(mInfo) {
-      if (diffCurrentMusicInfo(musicInfo)) return
+      if (global.lx.isPlayedStop || !isCurrentRequest()) return
       setStatusText(global.i18n.t('toggle_source_try'))
     },
   }).then(url => {
     clearTimeout(hintTimer)
-    if (global.lx.isPlayedStop || diffCurrentMusicInfo(musicInfo)) return null
+    if (global.lx.isPlayedStop || !isCurrentRequest()) return null
 
     logger.musicResolve(
       (musicInfo as LX.Music.MusicInfoOnline).source || 'local',
@@ -168,43 +183,49 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
     clearTimeout(hintTimer)
     // console.log('err', err.message)
     if (global.lx.isPlayedStop ||
-      diffCurrentMusicInfo(musicInfo) ||
+      !isCurrentRequest() ||
       err.message == requestMsg.cancelRequest) return null
 
     logger.error('MusicResolve', `解析异常: ${(musicInfo as LX.Music.MusicInfo).name} - ${err.message}`)
 
-    if (err.message == requestMsg.tooManyRequests) return delayRetry(musicInfo, isRefresh)
-
-    if (!isRetryed) return getMusicPlayUrl(musicInfo, isRefresh, true)
+    // 限流：最多延迟重试一次，避免“服务器繁忙”无限递归。
+    if (isRateLimitPlaybackError(err)) {
+      if (isRetryed) throw err
+      return delayRetry(musicInfo, isRefresh, requestId)
+    }
+    // 仅网络/服务端瞬时错误立刻再试一次；超时/预算耗尽/确定性失败直接抛给上层。
+    if (!isRetryed && shouldRetryPlaybackError(err)) return getMusicPlayUrl(musicInfo, isRefresh, true, requestId)
 
     throw err
   })
 }
 
 export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh?: boolean) => {
-  // addLoadTimeout()
-  // 非刷新时才校验音乐信息是否已变更（防止为已切走的歌请求 URL）；
-  // 播放失败刷新（isRefresh=true）必须跳过该校验，否则会静默阻断刷新——
-  // 命中过期 URL 缓存后刷新不执行，却仍提示"URL 过期，正在刷新 URL..."，导致播放卡死
-  if (!isRefresh && !diffCurrentMusicInfo(musicInfo)) return
+  // 非刷新时：仅防重复发起同一首歌的取链；是否仍属于当前播放由 handlePlay/invalidate 保证。
+  if (!isRefresh && createGettingUrlId(musicInfo) == global.lx.gettingUrlId) return
   playerActions.setPlayQuality('')
   playerActions.setPlayLowBitrate(false)
   playerActions.setPlaySource(null)
   if (cancelDelayRetry) cancelDelayRetry()
+  const requestId = ++urlRequestSeq
+  fetchInFlight = true
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
-  void getMusicPlayUrl(musicInfo, isRefresh).then((url) => {
+  void getMusicPlayUrl(musicInfo, isRefresh, false, requestId).then((url) => {
+    if (requestId !== urlRequestSeq) return
     if (!url) return
+    clearDelayNextTimeout()
     setResource(musicInfo, url, playerState.progress.nowPlayTime)
   }).catch((err: any) => {
+    if (requestId !== urlRequestSeq) return
     // v4.0：音源失败原因友好化（原为 err.message 大段英文技术细节；诊断链走 log.diagnose）
     setStatusText(formatPlayError(err))
     global.app_event.error()
     addDelayNextTimeout()
   }).finally(() => {
-    if (musicInfo === playerState.playMusicInfo.musicInfo) {
-      global.lx.gettingUrlId = ''
-      clearLoadTimeout()
-    }
+    if (requestId !== urlRequestSeq) return
+    fetchInFlight = false
+    if (global.lx.gettingUrlId === createGettingUrlId(musicInfo)) global.lx.gettingUrlId = ''
+    clearLoadTimeout()
   })
 }
 
@@ -219,7 +240,9 @@ const handleRestorePlay = async(restorePlayInfo: LX.Player.SavedPlayInfo) => {
 
   const playMusicInfo = playerState.playMusicInfo
 
-  void initTrackInfo(musicInfo, playerState.musicInfo)
+  await initTrackInfo(musicInfo, playerState.musicInfo).catch((err: unknown) => {
+    logger.warn('恢复播放初始化队列失败', err instanceof Error ? err.message : String(err))
+  })
 
   void getPicPath({ musicInfo, listId: playMusicInfo.listId }).then((url: string) => {
     if (
@@ -291,6 +314,13 @@ const debouncePlay = debounceBackgroundTimer((musicInfo: LX.Player.PlayMusic) =>
 
 // 处理音乐播放
 const handlePlay = async() => {
+  global.lx.isPlayedStop &&= false
+  resetRandomNextMusicInfo()
+  // 先取消上一首在途取链与定时器，再处理任何早退分支（恢复/无歌/禁源），
+  // 防止旧 5s 定时器把刚选的歌自动跳过，或旧 URL 晚到自动起播。
+  clearPlaybackTimers()
+  invalidatePendingUrlRequest()
+
   if (!isInitialized()) {
     await checkNotificationPermission()
     void checkIgnoringBatteryOptimization()
@@ -312,21 +342,12 @@ const handlePlay = async() => {
     syncLyricButtonByState()
   }
 
-  global.lx.isPlayedStop &&= false
-  resetRandomNextMusicInfo()
-
-  if (global.lx.restorePlayInfo) {
-    void handleRestorePlay(global.lx.restorePlayInfo)
-    global.lx.restorePlayInfo = null
-    return
-  }
-
   const playMusicInfo = playerState.playMusicInfo
   const musicInfo = playMusicInfo.musicInfo
 
   if (!musicInfo) return
 
-  // R89：历史/收藏里已有的 au 曲目不再进入取链；给明确提示，而不是加载几秒后报 PLAY_FAIL。
+  // R89：历史/收藏里已有的 au 曲目不再进入取链、也不在启动恢复时绕过校验；给明确提示，而不是加载几秒后报 PLAY_FAIL。
   if (!isPlaybackSourceEnabled((musicInfo as LX.Music.MusicInfoOnline).source)) {
     // 先把可能还在响的上一首停掉，避免 UI 已选中 au 歌但旧音频继续播放。
     await setStop()
@@ -335,14 +356,19 @@ const handlePlay = async() => {
     return
   }
 
+  if (global.lx.restorePlayInfo) {
+    const restorePlayInfo = global.lx.restorePlayInfo
+    global.lx.restorePlayInfo = null
+    await handleRestorePlay(restorePlayInfo)
+    return
+  }
+
   logger.player('开始播放', `${(musicInfo as LX.Music.MusicInfo).name} - ${(musicInfo as LX.Music.MusicInfo).singer}`, `来源:${(musicInfo as LX.Music.MusicInfoOnline).source}, id:${musicInfo.id}`)
 
   await setStop()
   global.app_event.pause()
 
-  clearDelayNextTimeout()
-  clearLoadTimeout()
-
+  clearPlaybackTimers()
 
   if (settingState.setting['player.togglePlayMethod'] == 'random' && !playMusicInfo.isTempPlay) addPlayedList(playMusicInfo as LX.Player.PlayMusicInfo)
 
@@ -707,7 +733,11 @@ export const playPrev = async(isAutoToggle = false): Promise<void> => {
 export const play = () => {
   if (playerState.playMusicInfo.musicInfo == null) return
   if (isEmpty()) {
-    if (createGettingUrlId(playerState.playMusicInfo.musicInfo) != global.lx.gettingUrlId) setMusicUrl(playerState.playMusicInfo.musicInfo)
+    // 正在为当前歌取链（如等待手动重试）时不重复发起；已取消/已结束则清旧定时器后重新取链。
+    if (createGettingUrlId(playerState.playMusicInfo.musicInfo) != global.lx.gettingUrlId) {
+      clearDelayNextTimeout()
+      setMusicUrl(playerState.playMusicInfo.musicInfo)
+    }
     return
   }
   void withResumeFade(getFadeMs(), getFadeTargetVolume(), setPlay)
@@ -717,6 +747,8 @@ export const play = () => {
  * 暂停播放
  */
 export const pause = async() => {
+  clearPlaybackTimers()
+  cancelPendingUrlRequest()
   await setPause()
 }
 
@@ -724,6 +756,8 @@ export const pause = async() => {
  * 停止播放
  */
 export const stop = async() => {
+  clearPlaybackTimers()
+  invalidatePendingUrlRequest()
   await setStop()
   setTimeout(() => {
     global.app_event.stop()
@@ -737,9 +771,14 @@ export const togglePlay = () => {
   global.lx.isPlayedStop &&= false
   if (playerState.isPlay) {
     void pause()
-  } else {
-    play()
+    return
   }
+  // 取链阶段歌单尚未入原生队列（isPlay=false / 占位曲），此时按暂停语义取消在途取链。
+  if (cancelPendingUrlRequest()) {
+    void setPause()
+    return
+  }
+  play()
 }
 
 /**

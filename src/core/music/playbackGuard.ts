@@ -105,3 +105,31 @@ const sanitizeValue = (value: unknown, seen: WeakSet<object>, depth: number): un
 export const sanitizeError = (err: unknown): unknown => {
   return sanitizeValue(err, new WeakSet<object>(), 0)
 }
+
+/**
+ * 取播放失败的结构化错误码：优先 err.code，其次 `CODE: 说明` 前缀（源仓 fail 统一格式）。
+ * 用于取链重试分类，避免只认精确中文文案导致所有错误都重试或都不重试。
+ */
+export const getPlaybackErrorCode = (err: unknown): string => {
+  const e = err as { code?: unknown, message?: unknown } | null | undefined
+  if (typeof e?.code === 'string' && e.code) return e.code.toUpperCase()
+  const msg = typeof e?.message === 'string' ? e.message : ''
+  const m = /^([A-Z][A-Z0-9_]*):/.exec(msg)
+  return m ? m[1] : ''
+}
+
+/** 限流类错误：可走短延迟重试，但必须由调用方保证最多重试一次，禁止无限递归。 */
+export const isRateLimitPlaybackError = (err: unknown): boolean => {
+  const code = getPlaybackErrorCode(err)
+  if (code === 'RATE_LIMIT' || code === 'TOO_MANY_REQUESTS') return true
+  const msg = typeof (err as { message?: unknown } | null)?.message === 'string'
+    ? (err as { message: string }).message
+    : ''
+  return msg == '服务器繁忙' || msg.includes('RATE_LIMIT:')
+}
+
+/** 仅网络/服务端瞬时错误值得立刻再试一次；超时、预算耗尽、确定性业务错误直接失败。 */
+export const shouldRetryPlaybackError = (err: unknown): boolean => {
+  const code = getPlaybackErrorCode(err)
+  return code === 'NETWORK_ERROR' || code === 'SERVER_ERROR'
+}

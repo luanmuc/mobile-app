@@ -11,29 +11,40 @@ const preloadMusicInfo = {
   preProgress: 0,
   info: null as LX.Player.PlayMusicInfo | null,
 }
+let preloadSeq = 0
 const resetPreloadInfo = () => {
+  preloadSeq++
   preloadMusicInfo.preProgress = 0
   preloadMusicInfo.info = null
   preloadMusicInfo.isLoading = false
 }
 const preloadNextMusicUrl = async(curTime: number) => {
   if (preloadMusicInfo.isLoading || curTime - preloadMusicInfo.preProgress < 3) return
+  const seq = preloadSeq
   preloadMusicInfo.isLoading = true
   logger.info('Player', 'preload next music url')
-  const info = await getNextPlayMusicInfo()
-  if (info) {
-    preloadMusicInfo.info = info
-    const url = await getMusicUrl({ musicInfo: info.musicInfo, recordPlay: false }).catch(() => '')
-    if (url) {
-      logger.info('Player', 'preload url: ' + String(url))
-      const [cached, available] = await Promise.all([isCached(url), checkUrl(url).then(() => true).catch(() => false)])
-      if (!cached && !available) {
-        const url = await getMusicUrl({ musicInfo: info.musicInfo, isRefresh: true, recordPlay: false }).catch(() => '')
-        logger.info('Player', 'preload url refresh: ' + String(url))
+  try {
+    const info = await getNextPlayMusicInfo()
+    if (seq !== preloadSeq) return
+    if (info) {
+      preloadMusicInfo.info = info
+      const url = await getMusicUrl({ musicInfo: info.musicInfo, recordPlay: false }).catch(() => '')
+      if (seq !== preloadSeq) return
+      if (url) {
+        logger.info('Player', 'preload url: ' + String(url))
+        const [cached, available] = await Promise.all([isCached(url), checkUrl(url).then(() => true).catch(() => false)])
+        if (seq !== preloadSeq) return
+        if (!cached && !available) {
+          const url = await getMusicUrl({ musicInfo: info.musicInfo, isRefresh: true, recordPlay: false }).catch(() => '')
+          logger.info('Player', 'preload url refresh: ' + String(url))
+        }
       }
     }
+  } catch (err: unknown) {
+    logger.warn('Player', 'preload next music failed: ' + (err instanceof Error ? err.message : String(err)))
+  } finally {
+    if (seq === preloadSeq) preloadMusicInfo.isLoading = false
   }
-  preloadMusicInfo.isLoading = false
 }
 
 export default () => {
@@ -50,7 +61,7 @@ export default () => {
     if (!keys.includes('player.togglePlayMethod')) return
     if (!preloadMusicInfo.info || preloadMusicInfo.info.isTempPlay) return
     resetRandomNextMusicInfo()
-    preloadMusicInfo.info = null
+    resetPreloadInfo()
     preloadMusicInfo.preProgress = playerState.progress.nowPlayTime
   }
 

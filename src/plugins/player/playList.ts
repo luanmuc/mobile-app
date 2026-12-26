@@ -5,9 +5,18 @@ import { defaultUrl } from '@/config'
 import settingState from '@/store/setting/state'
 import playerState from '@/store/player/state'
 import { buildSourceLabel } from '@/core/music/sourceLabel'
+import { logger } from '@/utils/logger'
 
 
 const list: LX.Player.Track[] = []
+
+// 原生队列是唯一真源：每次 add/remove 后整体拉回镜像，避免 list 与 TrackPlayer.getQueue()
+// 在失败/快速切歌/清理时发生下标或长度漂移。
+const syncListFromQueue = async(): Promise<LX.Player.Track[]> => {
+  const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
+  list.splice(0, list.length, ...queue)
+  return queue
+}
 
 const defaultUserAgent = 'Mozilla/5.0 (Linux; Android 10; Pixel 3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Mobile Safari/537.36'
 const httpRxp = /^(https?:\/\/.+|\/.+)/
@@ -173,12 +182,17 @@ export const updateMetaData = async(musicInfo: LX.Player.MusicInfo, isPlay: bool
 
 export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Player.MusicInfo) => {
   const tracks = buildTracks(musicInfo)
-  await TrackPlayer.add(tracks).then(() => list.push(...tracks))
+  await TrackPlayer.add(tracks)
   // 空队列时不再取 tracks[0].id，避免构建失败时下标越界
   const firstTrackId = tracks[0]?.id
   if (firstTrackId == null) return
-  const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
-  await TrackPlayer.skip(queue.findIndex(t => t.id == firstTrackId))
+  const queue = await syncListFromQueue()
+  const firstTrackIndex = queue.findIndex(t => t.id == firstTrackId)
+  if (firstTrackIndex < 0) {
+    logger.warn('Player', 'initTrackInfo: 新入队曲目未出现在原生队列')
+    return
+  }
+  await TrackPlayer.skip(firstTrackIndex)
   delayUpdateMusicInfo(mInfo)
 }
 
@@ -189,9 +203,11 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
   const track = tracks[0]
   // await updateMusicInfo(track)
   const currentTrackIndex = await TrackPlayer.getCurrentTrack()
-  await TrackPlayer.add(tracks).then(() => list.push(...tracks))
-  const queue = await TrackPlayer.getQueue() as LX.Player.Track[]
-  await TrackPlayer.skip(queue.findIndex(t => t.id == track.id))
+  await TrackPlayer.add(tracks)
+  const queue = await syncListFromQueue()
+  const trackIndex = queue.findIndex(t => t.id == track.id)
+  if (trackIndex < 0) throw new Error('playMusic: 新曲目未出现在原生队列')
+  await TrackPlayer.skip(trackIndex)
 
   if (currentTrackIndex == null) {
     if (!isTempTrack(track.id as string)) {
@@ -216,16 +232,25 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
   }
 
   if (queue.length > 2) {
-    void TrackPlayer.remove(Array(queue.length - 2).fill(null).map((_, i) => i)).then(() => list.splice(0, list.length - 2))
+    try {
+      await TrackPlayer.remove(Array(queue.length - 2).fill(null).map((_, i) => i))
+    } catch (err: unknown) {
+      logger.warn('Player', 'playMusic 清理旧队列失败: ' + (err instanceof Error ? err.message : String(err)))
+    }
+    await syncListFromQueue().catch((err: unknown) => {
+      logger.warn('Player', 'playMusic 队列镜像同步失败: ' + (err instanceof Error ? err.message : String(err)))
+    })
   }
 }
-let playPromise = Promise.resolve()
+let playPromise: Promise<void> = Promise.resolve()
 let actionId = Math.random()
 export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
   const id = actionId = Math.random()
-  void playPromise.finally(() => {
+  void playPromise.then(() => {
     if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, url, time)
+    playPromise = handlePlayMusic(musicInfo, url, time).catch((err: unknown) => {
+      logger.warn('Player', 'playMusic 执行失败: ' + (err instanceof Error ? err.message : String(err)))
+    })
   })
 }
 

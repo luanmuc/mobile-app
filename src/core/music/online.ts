@@ -5,6 +5,7 @@ import {
   getMusicUrl as getStoreMusicUrl,
   getStoreMusicSource,
   deleteMusicUrl,
+  isMusicSourceDisabled,
 } from '@/utils/data'
 import { updateListMusics } from '@/core/list'
 import settingState from '@/store/setting/state'
@@ -92,18 +93,44 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   const targetQuality = quality ?? getPlayQuality(settingState.setting['player.playQuality'], musicInfo)
   // 一次播放请求一个 traceId；缓存命中也要用它关联后续 playerPlaying。
   const traceId = createHealthTraceId()
-  const cachedUrl = await getStoreMusicUrl(musicInfo, targetQuality)
+  // 降档交付：请求 flac 实给 320k/128k 时，App 只能按实际交付档保存缓存；
+  // 命中时从请求档起按高→低遍历，避免「请求档查不到 → 每次重播都重跑全链」。
+  // 坏形态或来自已停用健康子源的条目直接清掉并继续往下一档找。
+  let cachedUrl = ''
+  let cachedQuality = targetQuality
+  let cachedSource: Awaited<ReturnType<typeof getStoreMusicSource>> = null
+  if (!isRefresh) {
+    const qualityOrder: LX.Quality[] = ['flac24bit', 'flac', '320k', '128k']
+    const startIndex = qualityOrder.indexOf(targetQuality)
+    const cacheQualities = startIndex < 0 ? [targetQuality, ...qualityOrder] : qualityOrder.slice(startIndex)
+    for (const cacheQuality of cacheQualities) {
+      const url = await getStoreMusicUrl(musicInfo, cacheQuality)
+      if (!url) continue
+      if (!isPlayableCandidate(url)) {
+        await deleteMusicUrl(musicInfo, cacheQuality)
+        continue
+      }
+      const source = await getStoreMusicSource(musicInfo, cacheQuality)
+      const sourceDisabled = source?.id && typeof isMusicSourceDisabled === 'function'
+        ? await isMusicSourceDisabled(source.id)
+        : false
+      if (sourceDisabled) {
+        await deleteMusicUrl(musicInfo, cacheQuality)
+        continue
+      }
+      cachedUrl = url
+      cachedQuality = cacheQuality
+      cachedSource = source
+      break
+    }
+  }
   /* v9.1：App 的 URL 缓存（data.ts getMusicUrl）只读持久化、没有 TTL，命中即用会把死链
    * 一直复用（注释里那句「缓存命中不证明音源当前可出链」正是这个问题的自述）。
    * 命中后先过形态判据；判据不过就清掉这条缓存，落下去走正常取链。 */
-  if (cachedUrl && !isRefresh && !isPlayableCandidate(cachedUrl)) {
-    await deleteMusicUrl(musicInfo, targetQuality)
-  }
   if (cachedUrl && !isRefresh && isPlayableCandidate(cachedUrl)) {
-    const cachedSource = await getStoreMusicSource(musicInfo, targetQuality)
     const cachedFragment = cachedSource?.fragment === true
     const cachedLowBitrate = cachedSource?.lowBitrate === true
-    onQuality(targetQuality, { lowBitrate: cachedLowBitrate, qualityConfidence: cachedSource?.qualityConfidence ?? 'exact' })
+    onQuality(cachedQuality, { lowBitrate: cachedLowBitrate, qualityConfidence: cachedSource?.qualityConfidence ?? 'exact' })
     // v6.0：缓存命中读子源键（在线请求成功后双写，缓存播放也能显示「平台 · 子源名」）
     // v6.0：必须 await 读子源后再回调——若用 void 异步回调，player.ts 的 finally 会在播放成功
     // 后清空 gettingUrlId，异步回调晚到即被 onSource 防串歌校验拦截 → setPlaySource 永不执行 →
@@ -114,16 +141,17 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
     // 缓存命中不证明音源当前可出链：单独记 cache_hit，不进成功率；用来解释“听歌了但本地诊断 0 次”。
     // 预加载（recordPlay:false）命中缓存只是提前拿到了 URL，既不是真实播放，也不该算一次缓存播放。
     if (recordPlay) {
+      const cachedPlatform = cachedSource?.platform ? cachedSource.platform : musicInfo.source
       setPendingPlayback({
         traceId,
         musicId: String(musicInfo.id),
-        platform: cachedSource?.platform ?? musicInfo.source,
-        quality: targetQuality,
+        platform: cachedPlatform,
+        quality: cachedQuality,
         sourceId: cachedSource?.id,
       })
       void recordCacheHit({
-        platform: cachedSource?.platform ?? musicInfo.source,
-        quality: targetQuality,
+        platform: cachedPlatform,
+        quality: cachedQuality,
         sourceId: cachedSource?.id,
         context: 'user',
       })
@@ -131,8 +159,8 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
       // 不能再用一次 chain_result 重复放大取链次数。实际播放由 playerPlaying 另行记 playback_start。
       void recordPlayResult({
         traceId,
-        platform: cachedSource?.platform ?? musicInfo.source,
-        quality: targetQuality,
+        platform: cachedPlatform,
+        quality: cachedQuality,
         ok: true,
         latencyMs: 0,
         sourceId: cachedSource?.id,
@@ -210,7 +238,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   const timeoutPromise = new Promise<never>((_resolve, reject) => {
     timeoutId = setTimeout(() => {
       if (!markSettled()) return
-      reject(new Error(`URL获取超时(${URL_FETCH_TIMEOUT_MS / 1000}s): 歌=${musicInfo.name} 源=${musicInfo.source}`))
+      reject(Object.assign(new Error(`NETWORK_TIMEOUT: URL获取超时(${URL_FETCH_TIMEOUT_MS / 1000}s): 歌=${musicInfo.name} 源=${musicInfo.source}`), { code: 'NETWORK_TIMEOUT' }))
     }, URL_FETCH_TIMEOUT_MS)
   })
   return Promise.race([urlPromise, timeoutPromise]).catch(err => {

@@ -2,6 +2,7 @@ import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, re
 import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
 import { throttle } from './common'
 import { buildOverwrittenApiInfo } from '@/core/init/userApi/builtinSource'
+import { readSourceHealthControls } from '@/core/sourceHealthPersistence'
 // import { gzip, ungzip } from '@/utils/nativeModules/gzip'
 // import { readFile, writeFile, temporaryDirectoryPath, unlink } from '@/utils/fs'
 // import { isNotificationsEnabled, openNotificationPermissionActivity, shareText } from '@/utils/nativeModules/utils'
@@ -360,9 +361,40 @@ export const removeListMusics = async(ids: string[]): Promise<void> => {
 }
 
 export const qualitys = ['128k', '320k', 'flac', 'flac24bit']
+// URL 缓存 TTL：高音质签名链较短（与源仓 30min 对齐），128k 放宽到 6h。
+// 旧版无时间戳的字符串条目一律视为过期，不再直接复用。
+const MUSIC_URL_TTL_MS: Record<string, number> = {
+  '128k': 6 * 60 * 60 * 1000,
+}
+const MUSIC_URL_DEFAULT_TTL_MS = 30 * 60 * 1000
+const MUSIC_URL_FUTURE_TOLERANCE_MS = 5 * 60 * 1000
+interface StoredMusicUrl { url: string, ts: number }
+
+const parseStoredMusicUrl = (raw: unknown, type: LX.Quality): string => {
+  if (!raw || typeof raw !== 'object') return ''
+  const entry = raw as Partial<StoredMusicUrl>
+  if (typeof entry.url !== 'string' || !entry.url || typeof entry.ts !== 'number' || !Number.isFinite(entry.ts)) return ''
+  const age = Date.now() - entry.ts
+  if (age < -MUSIC_URL_FUTURE_TOLERANCE_MS) return ''
+  const ttl = MUSIC_URL_TTL_MS[type] ?? MUSIC_URL_DEFAULT_TTL_MS
+  return age > ttl ? '' : entry.url
+}
+
+/** 子源是否被「音源健康」控制持久化停用；停用后的旧 URL 缓存不得再命中。 */
+export const isMusicSourceDisabled = async(sourceId?: string | null): Promise<boolean> => {
+  if (!sourceId) return false
+  try {
+    const state = await readSourceHealthControls({ getData, saveData, removeData })
+    const entry = state?.controls?.[sourceId]
+    return entry?.enabled === false
+  } catch {
+    return false
+  }
+}
+
 export const hasMusicUrlByMusic = async(musicInfo: LX.Music.MusicInfo) => {
   return getDataMultiple(qualitys.map(q => `${storageDataPrefix.musicUrl}${musicInfo.id}_${q}`)).then((urls) => {
-    return urls.some(([, url]) => !!url)
+    return urls.some(([, raw], index) => !!parseStoredMusicUrl(raw, qualitys[index] as LX.Quality))
   })
 }
 export const clearMusicUrlByMusic = async(musicInfo: LX.Music.MusicInfo) => {
@@ -370,8 +402,14 @@ export const clearMusicUrlByMusic = async(musicInfo: LX.Music.MusicInfo) => {
   // 同步清理该歌曲的子源缓存键
   await removeDataMultiple(qualitys.map(q => `${storageDataPrefix.musicSource}${musicInfo.id}_${q}`))
 }
-export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => getData<string>(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`).then((url) => url ?? '')
-export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string) => saveData(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`, url)
+export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => {
+  const key = `${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`
+  const raw = await getData<StoredMusicUrl>(key)
+  const url = parseStoredMusicUrl(raw, type)
+  if (!url && raw != null) await removeData(key).catch(() => { /* 过期缓存清理失败不阻断取链 */ })
+  return url
+}
+export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string) => saveData(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`, { url, ts: Date.now() } satisfies StoredMusicUrl)
 export const saveMusicSource = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, source: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' }) => saveData(`${storageDataPrefix.musicSource}${musicInfo.id}_${type}`, source)
 export const getStoreMusicSource = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => getData<{ id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' }>(`${storageDataPrefix.musicSource}${musicInfo.id}_${type}`)
 export const clearMusicUrl = async(keys?: string[]) => {
@@ -380,6 +418,22 @@ export const clearMusicUrl = async(keys?: string[]) => {
   // 同步清理子源缓存键（与 URL 键平行写入；只清 URL 会残留子源脏数据）
   const sourceKeys = keys.map(k => k.replace(storageDataPrefix.musicUrl, storageDataPrefix.musicSource)).filter(k => k.startsWith(storageDataPrefix.musicSource))
   if (sourceKeys.length) await removeDataMultiple(sourceKeys)
+}
+
+/* 用户停用某个子源后，清掉该子源对应的全部 URL 与子源缓存（跨歌曲/跨音质档）。 */
+export const clearMusicUrlBySource = async(sourceId: string) => {
+  if (!sourceId) return
+  const sourcePrefix = storageDataPrefix.musicSource
+  const urlPrefix = storageDataPrefix.musicUrl
+  const keys = (await getAllKeys()).filter(key => key.startsWith(sourcePrefix))
+  const removeKeys: string[] = []
+  for (const key of keys) {
+    const source = await getData<{ id?: string }>(key)
+    if (source?.id !== sourceId) continue
+    removeKeys.push(key)
+    removeKeys.push(urlPrefix + key.slice(sourcePrefix.length))
+  }
+  if (removeKeys.length) await removeDataMultiple(removeKeys)
 }
 
 /* v9.1：清掉某首歌某档位的 URL 缓存（含平行写入的子源键）。

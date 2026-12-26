@@ -24,7 +24,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1093 键**、TS/TSX **558 文件**、`scripts/check_*.js` **57 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1342 条 = 计数型 549（文件）+ 18（文档）+ 非计数型断言 775 条**（6c 逐 ID 实算 50 脚本 / 775 条），算式 `1342 − 549 − 18 = 775` 自洽
+> - 硬数字：三语各 **1093 键**、TS/TSX **558 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1361 条 = 计数型 576（文件 558 + 文档 18）+ 非计数型断言 785 条**（6c 逐 ID 实算 51 脚本 / 785 条），算式 `1361 − 576 = 785` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -131,7 +131,7 @@
 | 听歌统计口径（playCount） | `player/playCount.ts` | 结构走查 | ✅ |
 | 内置音源自动升级（构建时统一拉取） | 构建脚本 | `check_release_state_contract`、`check_source_ci_gate` | ✅ |
 | 三语国际化（1089 键/失败标点/占位符/原生文案） | `src/lang/*.json` | `check_docs_consistency`、`check_ts_syntax` | ✅ |
-| 工程门禁（eslint/tsc/docs-audit/L4 巡检） | `scripts/check_*.js` **57 个**（`npm run preflight` 一键跑完 CI 同判据；`check_source_ci_gate` / `check_source_ci_gate_offline` 两个 API/离线专用脚本由 preflight 跳过并做等价校验。2026-11-21 补齐：`check_health_diagnostics_deep` / `_stress` 已进 `release.yml`；`check_source_ci_gate_offline` 与 `check_upstream_divergence` 按性质保留本地，前者因 CI 有 token、后者自述非阻塞） | preflight 实跑 **53/53 rc0**（2026-11-23 R85b 复跑 · 45.4s；G2 性能项单独串行，避免 8 路并发假红） / 新门禁自带负向自检 | ✅ |
+| 工程门禁（eslint/tsc/docs-audit/L4 巡检） | `scripts/check_*.js` **58 个**（`npm run preflight` 一键跑完 CI 同判据；`check_source_ci_gate` / `check_source_ci_gate_offline` 两个 API/离线专用脚本由 preflight 跳过并做等价校验。2026-11-21 补齐：`check_health_diagnostics_deep` / `_stress` 已进 `release.yml`；`check_source_ci_gate_offline` 与 `check_upstream_divergence` 按性质保留本地，前者因 CI 有 token、后者自述非阻塞） | preflight 实跑 **53/53 rc0**（2026-11-23 R85b 复跑 · 45.4s；G2 性能项单独串行，避免 8 路并发假红） / 新门禁自带负向自检 | ✅ |
 
 **状态说明**：✅ 有脚本断言且已审；📝 静态走查/待真机；车机版相关项已移出本计划。
 
@@ -176,15 +176,15 @@
 ## 6. 执行清单（本轮必跑，不接受「上次绿过」）
 
 ```bash
-npm run preflight          # 53 条：tsc + eslint + release.yml checks 段 + 跨仓往返（R85 实测 53/0 · 39.3s）
-npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/verify:bundle/npm test（R85b 实测 58/0 · 287.3s）
+npm run preflight          # 57 条：tsc + eslint + release.yml checks 段 + 跨仓往返（本轮实测 57/0）
+npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/verify:bundle/npm test（本轮实测 62/0 · 340.7s）
 ```
 
 > `preflight` 直接解析 `.github/workflows/release.yml` 的 `lint:`/`checks:` 段取命令，不手抄清单——手抄必然漂移（b142 那轮就是清单少写 1 个脚本，云端才红）。双仓改动必用 `preflight:all`。
 
-### 6b. 全量脚本台账（57 个 `check_*.js`）
+### 6b. 全量脚本台账（58 个 `check_*.js`）
 
-> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（50 个脚本 / 775 条，ID 多重集）。
+> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（51 个脚本 / 785 条，ID 多重集）。
 
 | 脚本 | 条数 | 守什么 |
 |---|---:|---|
@@ -212,6 +212,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_list_overwrite_rollback` | 4 | 歌单全量覆盖：正常路径基线 / saveListMusics 失败回滚 / saveUserList 失败回滚 / 回滚自身失败时内存仍恢复 |
 | `check_flipper_stub` | 4 | release 空桩：import 全限定名 / 桩目录与 package 对齐 / 旧位置无重复类 / flipper 仅 debug 引入 |
 | `check_playback_cache_guard` | 8 | **v9.1 新增**：URL 缓存三处命中点（`online.ts:70`、`utils.ts:419`、`utils.ts:209`）必须过 `isPlayableCandidate`；判不过要 `deleteMusicUrl` 清缓存；取链结果也过 `classifyUnusableUrl`；**G7 断言 `PlaybackError` 必须清当前歌曲缓存**（否则「命中死链→失败→缓存还在」无限循环）；含负向自检 |
+| `check_playback_flow_repair` | 10 | **2026-12-26 播放全流程审计修复回归（PF1~PF10）**：错误码/限流/瞬时错误分类（只重试 NETWORK_ERROR/SERVER_ERROR 一次，确定性/超时/预算错误不重试）；URL 缓存带时间戳+高/低档 TTL+旧裸字符串失效；子源停用判定与按子源清缓存；跨档缓存命中并回传实际档位；停用子源缓存跳过并清理后重取；取链中暂停/切歌取消在途请求且晚到 URL 不起播；失败 5s 定时器可被 pause 清理；首曲 `isPlay=false` 也启动 25s 看门狗、切歌清看门狗；最终错误使用可取消 5s 定时器；预加载抛错释放锁 |
 | `check_log_redaction` | 4 | **v9.1 新增**：禁止裸打错误对象（`console.log(err)` 直出会泄漏带签名 URL）；历史位置冻结在 `scripts/log_redaction_baseline.json`（45 处 / 26 文件），新增即红；含负向自检 |
 | `check_source_platform_label` | 13 | 实际平台优先 / 试听标签 |
 | `check_quality_request_runtime` | 12 | 请求档双裁剪 / 片段缓存回读 |
@@ -242,7 +243,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_truth_gates` | 14 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
-### 6c. 断言 ID 台账（50 个脚本 / 775 条，ID 多重集）
+### 6c. 断言 ID 台账（51 个脚本 / 785 条，ID 多重集）
 
 > 6b 只比「条数」，抓不到**数量不变但某条断言被换掉**（把 HS3 换成 HS9、把 D5 改名 D5x）。
 > 本节要的是身份：每个脚本输出的 `✓ ID` / `✅ [ID]` 必须与下表**逐个 ID、逐个次数**相同。
@@ -250,7 +251,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 口径是**多重集**：同一个 ID 可以挂多条子断言（`H7×6`、`H6×7`、`I05×11` 表示该 ID 被印了这么多次），
 > 只比「ID 出现过」抓不到少一条子断言，所以连**次数**一起钉住。
 >
-> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（50 个 / 775 条）。尚未覆盖的脚本有断言不印 ID，
+> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（51 个 / 785 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
 > **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 558）、
@@ -293,6 +294,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_list_overwrite_rollback` | 4 | A1 A2 A3 A4 |
 | `check_flipper_stub` | 4 | F1 F2 F3 F4 |
 | `check_playback_cache_guard` | 8 | G1 G2 G3 G4 G4b G5 G6 G7 |
+| `check_playback_flow_repair` | 10 | PF1 PF2 PF3 PF4 PF5 PF6 PF7 PF8 PF9 PF10 |
 | `check_log_redaction` | 4 | G1 G2 G3 G4 |
 | `check_source_platform_label` | 13 | L1×3 L2×3 L3×2 L4×4 L5 |
 | `check_quality_request_runtime` | 12 | P0-1 P0-10 P0-2 P0-3 P0-4 P0-5 P0-6 P0-7 P0-8 P0-9 P1×2 |
@@ -696,6 +698,7 @@ npx tsc --noEmit
 
 | 日期 | 变更 | 实跑证据 |
 |---|---|---|
+| 2026-12-26 | **播放全流程审计全量修复（R106，本地提交未推送）**：新增 `check_playback_flow_repair.js` 10/0（PF1~PF10）→ `check_*.js` 58、6b 1361 条、6c 51 脚本 / 785 条；播放器取消/看门狗/重试/URL 缓存 TTL/跨档缓存/预加载锁/队列镜像/进度保存修复 + 音源同版缓存修复 | `preflight --with-source` **62/0 · 340.7s**（App 57 + 源仓 5）；`ledger` **53 一致 / 0 漂移 / 0 失败**；`truth_gates` 全一致；源仓 `npm test` 69 脚本 rc=0、`verify:bundle` 8/0、`docs-audit` 硬失败 0 |
 | 2026-11-23 | **R85b 缺口收口**：补 `preflight:all` 全链路；G2 性能检查单独串行（8 路并发曾 3099ms 假红）；telemetry T5 落成后 39→41 例 | `preflight` **53/0 · 45.4s**；`preflight:all` **58/0 · 287.3s**（源仓 npm test 241.1s；G2 串行 1.2s）；`ledger` **50 一致 / 1285 = 1285**；telemetry **41/41** |
 | 2026-11-23 | **R85 基线刷新与实跑**：App b207 / `1f9d62c3`，源仓 v9.3.3 / `ae13b6d`，telemetry `d706359` + 39 例，RNTP `669d2ab`；preflight **52→53 条** | `preflight` **53/0 · 39.3s**；`ledger` **50 一致 / 1285 = 1285**；23 个压力脚本 rc0；telemetry **39/39**；错误码/三语/TS 计数保持 19/1048/543 |
 | 2026-11-23 | **R80 新增第 6 个平台 Audius（au）**：`musicSdk/au`（搜索/热搜/取链/封面）、`LX.OnlineSource` 扩 `au`、`source_real_au`/`source_alias_au` 三语文案；无榜单/歌单/评论走 `NO_*` stub；App `versionName` 保持上游底座 1.9.2（仅 b 号随 CI 递增）；指南平台清单 7 → 8 | `npx tsc --noEmit` **0 error**；`npx eslint` 改动文件 0 error；改动 13 文件（含 3 文档） |

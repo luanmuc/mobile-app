@@ -29,6 +29,7 @@ import { buildHealthDiagnosticsView, localizeHealthFinding } from '@/core/health
 import { REPORT_EVENT_LIMIT, ensureHealthLogsDir, exportAndShareDiagnostics, readDiagnoseLogTail, readRecentHealthEvents } from '@/core/healthLog'
 import { clipboardWriteText, confirmDialog } from '@/utils/tools'
 import { getDigestToken, setDigestToken, uploadDigestNow } from '@/core/healthDigestUpload'
+import { clearMusicUrlBySource } from '@/utils/data'
 import type { HealthItem, HealthSnapshot } from './health/types'
 
 
@@ -426,8 +427,15 @@ export default memo(() => {
     setTogglingId(id)
     try {
       // v10.6.1：暂停源（休眠/摘除）点击即恢复启用并清账；不再因 enabled=true 把「暂停中」误发成关闭
-      const { promise } = querier(id, resolveToggleEnabled(item))
+      const nextEnabled = resolveToggleEnabled(item)
+      const { promise } = querier(id, nextEnabled)
       await promise
+      // 子源停用后清掉它名下全部旧 URL 缓存，避免再次命中停用子源的链。
+      if (!nextEnabled) {
+        await clearMusicUrlBySource(id).catch((e: unknown) => {
+          logger.warn('Health', 'clearMusicUrlBySource failed: ' + String(e))
+        })
+      }
       if (isUnmountedRef.current) return
       await loadHealth(true)
     } catch (e: any) {

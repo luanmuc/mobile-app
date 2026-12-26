@@ -59,13 +59,18 @@ export default async(setting: LX.AppSetting) => {
     })
     scriptRequestMap.set(requestKey, req)
   }
+  const createUserApiError = (code: string, message: string) => {
+    const error = new Error(`${code}: ${message}`) as Error & { code: string }
+    error.code = code
+    return error
+  }
   const sendUserApiRequest = async(data: LX.UserApi.UserApiRequestParams) => {
     const handleApiUpdate = () => {
       const target = userApiRequestMap.get(data.requestKey)
       if (!target) return
       userApiRequestMap.delete(data.requestKey)
       BackgroundTimer.clearTimeout(target.timeout)
-      target.reject(new Error('request failed'))
+      target.reject(createUserApiError('NETWORK_ERROR', 'request failed'))
     }
     const requestPromise = new Promise<ResponseParams['result']>((resolve, reject) => {
       userApiRequestMap.set(data.requestKey, {
@@ -75,7 +80,7 @@ export default async(setting: LX.AppSetting) => {
           const target = userApiRequestMap.get(data.requestKey)
           if (!target) return
           userApiRequestMap.delete(data.requestKey)
-          target.reject(new Error('request timeout'))
+          target.reject(createUserApiError('NETWORK_TIMEOUT', 'request timeout'))
         }, 23_000),
       })
       sendAction('request', data)
