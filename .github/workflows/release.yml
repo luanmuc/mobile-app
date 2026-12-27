@@ -168,6 +168,7 @@ jobs:
           node scripts/check_docs_consistency.js
           node scripts/check_license_system.js
           node scripts/check_license_stress.js
+          node scripts/check_permissions_flow.js
 
       - name: 热点行为断言（播放器/同步/文件名/错误标点）
         run: |

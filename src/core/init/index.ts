@@ -12,7 +12,7 @@ import { setApiSource } from '@/core/apiSource'
 import commonActions from '@/store/common/action'
 import settingState from '@/store/setting/state'
 import { bootLog } from '@/utils/bootLog'
-import { cheatTip } from '@/utils/tools'
+import { cheatTip, requestStartupPermissions } from '@/utils/tools'
 import { checkUpdate } from '@/core/version'
 import { checkOfficialUpdate } from '@/core/officialVersion'
 import { logger } from '@/utils/logger'
@@ -36,7 +36,12 @@ const handlePushedHomeScreen = async() => {
       void refreshRevocation()
         .then(isUnlocked)
         .then(unlocked => {
-          if (!unlocked) showLicenseModal()
+          if (!unlocked) {
+            showLicenseModal()
+            return
+          }
+          // 首启存储权限放在协议/激活完成之后，避免叠在协议/授权弹窗上
+          setTimeout(() => { void requestStartupPermissions() }, 1000)
         })
         .catch(() => {
           showLicenseModal()

@@ -8,13 +8,13 @@ import { bootLog } from '@/utils/bootLog'
 import { getDislikeInfo, setDislikeInfo } from '@/core/dislikeList'
 import { unlink } from '@/utils/fs'
 import { TEMP_FILE_PATH } from '@/utils/tools'
-import { getData, saveData } from '@/plugins/storage'
+import { getData, removeData } from '@/plugins/storage'
 import { storageDataPrefix } from '@/config/constant'
 import { initDownloadList } from '@/core/downloadManager'
 // import { play, playList } from '../player/player'
 
-// 默认屏蔽"开启电池优化"提示（只写一次；设置里仍保留"恢复电池优化提醒"入口）
-const BATTERY_TIP_HIDDEN_KEY = '@has_set_battery_tip_hidden'
+// 旧版本会在首次启动时自动写这个键并关闭电池优化提示；保留键名用于一次性迁移清理
+const LEGACY_BATTERY_TIP_HIDDEN_KEY = '@has_set_battery_tip_hidden'
 
 // const initPrevPlayInfo = async(appSetting: LX.AppSetting) => {
 //   const info = await getPlayInfo()
@@ -29,11 +29,11 @@ const BATTERY_TIP_HIDDEN_KEY = '@has_set_battery_tip_hidden'
 // }
 
 export default async(appSetting: LX.AppSetting) => {
-  // 首次启动默认屏蔽电池优化提示
-  const hasSetBatteryTipHidden = await getData<string>(BATTERY_TIP_HIDDEN_KEY)
-  if (!hasSetBatteryTipHidden) {
-    await saveData(BATTERY_TIP_HIDDEN_KEY, '1')
-    await saveData(storageDataPrefix.ignoringBatteryOptimizationTipEnable, '1')
+  // 迁移旧版自动隐藏标记：清掉旧隐藏位，让首次播放/后台播放恢复电池优化提醒
+  const hasLegacyBatteryTipHidden = await getData<string>(LEGACY_BATTERY_TIP_HIDDEN_KEY)
+  if (hasLegacyBatteryTipHidden) {
+    await removeData(storageDataPrefix.ignoringBatteryOptimizationTipEnable)
+    await removeData(LEGACY_BATTERY_TIP_HIDDEN_KEY)
   }
   // await Promise.all([
   //   initUserApi(), // 自定义API

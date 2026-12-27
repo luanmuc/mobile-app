@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react'
-import { View, TouchableOpacity, TextInput, ScrollView } from 'react-native'
+import { View, TouchableOpacity, TextInput, ScrollView, Platform } from 'react-native'
 import RNFS from 'react-native-fs'
 import { AndroidScoped, getExternalStoragePaths } from 'react-native-file-system'
 
@@ -9,7 +9,7 @@ import { useSettingValue } from '@/store/setting/hook'
 import { useI18n } from '@/lang'
 import { updateSetting } from '@/core/common'
 import { useTheme } from '@/store/theme/hook'
-import { createStyle, toast } from '@/utils/tools'
+import { createStyle, toast, requestStoragePermission, requestAllFilesAccessPermission, showPermissionSettingsDialog } from '@/utils/tools'
 import { isExternalStorageManager } from '@/utils/nativeModules/utils'
 import { normalizeFileNameTemplate, hasFileNameToken } from '@/utils/fileNameTemplate'
 
@@ -127,6 +127,16 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
 
   const applyDir = async(value: string) => {
     if (value) {
+      // 公共存储/SD 卡路径先取得对应权限；应用私有目录免权限直接写
+      if (Platform.OS === 'android' && value.includes('/storage/')) {
+        if (Number(Platform.Version) < 30) {
+          const result = await requestStoragePermission()
+          if (result !== true) {
+            if (result == null) await showPermissionSettingsDialog()
+            return
+          }
+        } else if (!(await requestAllFilesAccessPermission())) return
+      }
       try {
         await RNFS.mkdir(value)
         if (!(await RNFS.exists(value))) throw new Error('dir unavailable')

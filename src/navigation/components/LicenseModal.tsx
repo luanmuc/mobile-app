@@ -3,7 +3,7 @@ import { View, ScrollView, TextInput, TouchableOpacity } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 
 import Text from '@/components/common/Text'
-import { createStyle, clipboardWriteText } from '@/utils/tools'
+import { createStyle, clipboardWriteText, requestStartupPermissions, openAppDetailsPermissionSettings } from '@/utils/tools'
 import { scanQrCode } from '@/utils/nativeModules/utils'
 import { useTheme } from '@/store/theme/hook'
 import ModalContent from './ModalContent'
@@ -28,6 +28,7 @@ const Content = ({ componentId }: { componentId: string }) => {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [cameraDenied, setCameraDenied] = useState(false)
 
   const reload = useCallback(async() => {
     try {
@@ -75,6 +76,7 @@ const Content = ({ componentId }: { componentId: string }) => {
       await reload()
       setTimeout(() => {
         void Navigation.dismissOverlay(componentId)
+        setTimeout(() => { void requestStartupPermissions() }, 1100)
       }, 800)
     } catch (e) {
       setError(`激活失败：${toLogText(e)}`)
@@ -91,6 +93,7 @@ const Content = ({ componentId }: { componentId: string }) => {
     if (busy) return
     setError('')
     setMessage('')
+    setCameraDenied(false)
     setBusy(true)
     let raw = ''
     try {
@@ -101,7 +104,8 @@ const Content = ({ componentId }: { componentId: string }) => {
       if (errCode === 'E_SCAN_CANCELLED') {
         setMessage('已取消扫码')
       } else if (errCode === 'E_PERMISSION_DENIED') {
-        setError('没有相机权限，无法扫码；请在系统设置里授权相机，或直接粘贴激活码')
+        setCameraDenied(true)
+        setError('没有相机权限，无法扫码；可点下方按钮去系统设置授权相机，或直接粘贴激活码')
       } else if (errCode === 'E_UNSUPPORTED') {
         setError('当前平台不支持扫码，请继续粘贴激活码')
       } else {
@@ -201,6 +205,15 @@ const Content = ({ componentId }: { componentId: string }) => {
           }}
         />
         {error ? <View style={styles.errorBanner}><Text size={12} color={errorColor}>{error}</Text></View> : null}
+        {cameraDenied ? (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => { void openAppDetailsPermissionSettings() }}
+            style={{ ...styles.cameraSettingsBtn, borderColor: theme['c-primary'], backgroundColor: theme['c-primary-alpha-900'] }}
+          >
+            <Text size={12} color={theme['c-primary-font']}>去系统设置授权相机</Text>
+          </TouchableOpacity>
+        ) : null}
         {message ? <View style={{ ...styles.okBanner, backgroundColor: theme['c-primary-alpha-900'] }}><Text size={12} color={theme['c-primary-font']}>{message}</Text></View> : null}
         <View style={styles.btns}>
           <TouchableOpacity
@@ -349,6 +362,14 @@ const styles = createStyle({
     borderRadius: 8,
     paddingVertical: 8,
     paddingHorizontal: 10,
+    marginBottom: 10,
+  },
+  cameraSettingsBtn: {
+    alignSelf: 'flex-start',
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     marginBottom: 10,
   },
   okBanner: {

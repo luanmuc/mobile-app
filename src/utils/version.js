@@ -2,6 +2,7 @@ import { httpGet } from '@/utils/request'
 import { author, name } from '../../package.json'
 import { downloadFile, downloadDirectoryPath, readDir, stat, stopDownload, temporaryDirectoryPath, unlink } from '@/utils/fs'
 import { getSupportedAbis, installApk } from '@/utils/nativeModules/utils'
+import { requestUnknownAppSourcesPermission } from '@/utils/tools'
 import { APP_PROVIDER_NAME } from '@/config/constant'
 
 const abis = [
@@ -189,5 +190,9 @@ export const downloadNewVersion = async(version, onDownload = noop) => {
 
 export const updateApp = async() => {
   if (!apkSavePath) throw new Error('apk Save Path is null')
+  // Android 8+：未授权「安装未知应用」时先说明并直达对应设置页，授权返回后自动继续安装
+  const allowed = await requestUnknownAppSourcesPermission()
+  if (!allowed) return false
   await installApk(apkSavePath, APP_PROVIDER_NAME)
+  return true
 }

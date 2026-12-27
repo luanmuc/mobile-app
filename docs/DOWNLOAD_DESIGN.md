@@ -75,13 +75,14 @@ waiting ──→ run ──→ completed
 
 | Android 版本 | 行为 |
 |---|---|
-| <10 | 申请普通存储权限后直写公共下载目录 |
-| 11+（含 11~12 与 13+） | 直接写公共盘必须拥有「所有文件访问」（MANAGE_EXTERNAL_STORAGE）；`getDownloadDir` 在 `mkdir` **之前**先 `isExternalStorageManager()` 预检（避免旧目录已存在时 RNFS `mkdir` 直接 resolve 绕过引导），未授权弹窗引导去系统设置并抛 `PERMISSION`；`READ_MEDIA_AUDIO` 只用于读取音频，不能授权写公共目录 |
-| 任意版本 | 应用私有目录无需存储权限；自定义目录/SAF 目录在保存前做 `.lxwrite` 写探针，不可写不保存并提示原因 |
+| <30（Android 5~10） | 走运行时 `WRITE/READ_EXTERNAL_STORAGE`；协议同意且授权激活后首启只说明一次存储权限，点「暂不」持久化跳过键；功能触发下载/扫描/保存公共目录时仍会按需申请，永久拒绝返回 `null` 并提示去系统设置 |
+| 30+（Android 11+，含 13+） | 直接写公共盘必须拥有「所有文件访问」（`MANAGE_EXTERNAL_STORAGE`）；`isExternalStorageManager()` 未授权时弹说明，点「去开启」由原生 `openAllFilesPermissionSettings()` **直达本应用「所有文件访问」设置页**（`ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`，失败回退应用详情），`AppState` 回到前台延迟重查，已授权自动继续下载/导出/选择目录；取消则抛 `PERMISSION`。Manifest 不再声明未使用的 `READ_MEDIA_AUDIO/IMAGES/VIDEO` |
+| 任意版本 | 应用私有目录无需存储权限；自定义 PUBLIC `/storage/...` 目录与默认公共下载目录共用 `ensurePublicStoragePermission()`；自定义目录/SAF 目录在保存前做 `.lxwrite` 写探针，不可写不保存并提示原因 |
 
-权限语义（`tools.ts requestStoragePermission`）：GRANTED→`true` / NEVER_ASK_AGAIN→`null`（引导去系统设置）/ 其他→`false`。
+权限语义（`tools.ts`）：`checkStoragePermissions()` 在 Android 11+ 查 `isExternalStorageManager()`、低版本查运行时写权限；`requestStoragePermission()` 返回 `true`=已授权 / `false`=用户拒绝或取消 / `null`=低版本永久拒绝（`NEVER_ASK_AGAIN`，toast 后由调用方弹 `showPermissionSettingsDialog` 直达应用详情）。`requestAllFilesAccessPermission()` 返回 `true/false`，内部完成说明→直达设置→返回重查；`requestStartupPermissions()` 仅 Android <30 生效且用 `@startup_permission_tip` 持久化避免反复弹；`requestUnknownAppSourcesPermission()` 在安装 APK 前说明并直达「安装未知应用」设置页，授权返回自动继续 `installApk`。
 
-- **自定义目录（b75 + 本轮加固）**：`getDownloadDir` 与 `Download/Settings.tsx applyDir` 都在 `RNFS.mkdir` 后写 `.lxwrite` 探针并删除，确认真的可写再使用/保存；`/storage/...` 无全文件权限时提示 `dl_toast_dir_need_permission`（去系统设置开启），其他不可写提示 `dl_err_dir_not_writable`/`dl_toast_dir_invalid`，不把错误拖到真正下载时暴露
+- **自定义目录（b75 + 本轮加固）**：`getDownloadDir`、`Download/Settings.tsx applyDir`、`ChoosePath`、本地扫描 `listAction.handleScanDownloadDir` 统一走上述权限口径；`/storage/...` 先取得权限再 `RNFS.mkdir` 与 `.lxwrite` 写探针，其他不可写提示 `dl_err_dir_not_writable`/`dl_toast_dir_invalid`，不把错误拖到真正下载时暴露；Android 11+ 在 `ChoosePath` 中直接弹所有文件访问引导，授权返回自动弹出目录列表
+- **永久拒绝不卡死**：`ChoosePath` 低版本永久拒绝时保留说明弹窗并切换为「去设置」；`Download/Settings`、`downloadFs`、`listAction` 在 `requestStoragePermission() === null` 时调用 `showPermissionSettingsDialog()` 直达应用详情，不再只有 toast
 - **SAF 目录**：`treeUriToPath()` 只认 `com.android.externalstorage.documents`（手机存储）；网盘/云端 provider 直接拒绝；转换出的物理路径同样受全文件权限与写探针约束
 - **失败分类**：抛错统一用 `makeError(msg, code)`（`PERMISSION/NO_SPACE/NO_SOURCE/NO_URL/LICENSE`）或保留底层技术错误码（`EACCES/ENOSPC` 等）；分类只认 code/技术字面量，不再依赖中文子串（切语言不失效）
 
@@ -126,7 +127,7 @@ waiting ──→ run ──→ completed
 
 ## 十一、国际化（b72 + 本轮补充）
 
-下载页、下载设置、下载管理器层（弹窗/toast/异常文案）不再有硬编码中文，全部走 `useI18n()`，键前缀 `dl_`（三语对齐到 1093 键，`dl_*` 共 107 键；本轮新增 `dl_fail_license`、`dl_auto_start_on_launch`、`dl_auto_start_on_launch_desc`、`dl_quality_empty`）。
+下载页、下载设置、下载管理器层（弹窗/toast/异常文案）不再有硬编码中文，全部走 `useI18n()`，键前缀 `dl_`（三语对齐到 1100 键，`dl_*` 共 107 键；R107 新增权限设置页/启动权限/安装未知应用 7 个键并更新 `dl_alert_all_files_msg` 直达与自动继续说明）。
 
 两类文字刻意保持中文原样，不做翻译：
 

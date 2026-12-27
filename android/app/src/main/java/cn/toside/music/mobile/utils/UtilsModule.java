@@ -734,6 +734,79 @@ public class UtilsModule extends ReactContextBaseJavaModule {
     }
   }
 
+  /** 统一尝试启动系统设置页；失败返回 false 由 JS 兜底/提示，不让原生异常崩主线程。 */
+  private boolean tryStartSettingsIntent(Intent intent) {
+    try {
+      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      reactContext.startActivity(intent);
+      return true;
+    } catch (Exception e) {
+      Log.w("Utils", "Failed to start settings intent: " + intent.getAction(), e);
+      return false;
+    }
+  }
+
+  private boolean startAppDetailsSettings() {
+    Intent intent = new Intent(
+      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+      Uri.parse("package:" + reactContext.getPackageName())
+    );
+    return tryStartSettingsIntent(intent);
+  }
+
+  /** 权限被永久拒绝时跳转应用详情页（权限管理入口）。 */
+  @ReactMethod
+  public void openAppDetailsSettings(Promise promise) {
+    promise.resolve(startAppDetailsSettings());
+  }
+
+  /** Android 11+：直接跳到本应用的「所有文件访问」设置页；不可用时回退应用详情页。 */
+  @ReactMethod
+  public void openAllFilesPermissionSettings(Promise promise) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      Intent intent = new Intent(
+        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+        Uri.parse("package:" + reactContext.getPackageName())
+      );
+      if (tryStartSettingsIntent(intent)) {
+        promise.resolve(true);
+        return;
+      }
+    }
+    promise.resolve(startAppDetailsSettings());
+  }
+
+  /** Android 8+：应用内更新安装前检查「安装未知应用」授权。 */
+  @ReactMethod
+  public void canRequestPackageInstalls(Promise promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        promise.resolve(reactContext.getPackageManager().canRequestPackageInstalls());
+      } else {
+        promise.resolve(true);
+      }
+    } catch (Exception e) {
+      // 查询失败时交给系统安装器判定，避免误阻断安装
+      promise.resolve(true);
+    }
+  }
+
+  /** Android 8+：跳到本应用的「安装未知应用」设置页；不可用时回退应用详情页。 */
+  @ReactMethod
+  public void openUnknownAppSourcesSettings(Promise promise) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      Intent intent = new Intent(
+        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        Uri.parse("package:" + reactContext.getPackageName())
+      );
+      if (tryStartSettingsIntent(intent)) {
+        promise.resolve(true);
+        return;
+      }
+    }
+    promise.resolve(startAppDetailsSettings());
+  }
+
   /**
    * 离线授权扫码：打开 ZXing 离线扫码页（只用相机与本地解码，不依赖 Google 服务、不联网），
    * 返回二维码文本内容；激活页拿到后再交给现有 activateLicense() 验签。

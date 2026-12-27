@@ -69,7 +69,7 @@ node scripts/check_ts_syntax.js
 |---|---|
 | `npm ci` 拉取 track-player fork 失败 | 检查网络能否访问 github.com；或改用 `npm ci --prefer-offline` |
 | Metro 端口占用 | `lsof -i:8081` 找到进程后 kill，或 `npm run dev -- --port 8082` |
-| Android 13 权限弹窗 | 定制版走 READ_MEDIA_AUDIO，无需存储权限 |
+| Android 13 权限弹窗 | 定制版不再声明/申请 `READ_MEDIA_AUDIO/IMAGES/VIDEO`；公共存储读写走「所有文件访问」，在下载/导出/扫描等功能触发时直达设置页，返回自动继续；首启普通存储说明仅在协议同意且授权解锁后触发（Android 10- 一次） |
 | 改了默认值不生效 | 走「设置迁移规则」（见 MERGE_GUIDE），本地测试需清 App 数据模拟老用户 |
 | 内置音源不是最新 | 音源由 CI 注入，本地改 `assets/builtin_source.js` 会被下次构建覆盖；本地测试可手动替换该文件 |
 | Gradle 下载依赖慢 | 配置阿里云 maven 镜像（android/build.gradle 内 repositories），或重跑 `npx react-native run-android` 断点续传 |

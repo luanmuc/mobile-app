@@ -4,7 +4,7 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import { storageDataPrefix } from '@/config/constant'
 import { isPlaybackSourceEnabled } from '@/config/sourceAvailability'
 import { gzipFile, readFile, temporaryDirectoryPath, unGzipFile, unlink, writeFile } from '@/utils/fs'
-import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText } from '@/utils/nativeModules/utils'
+import { getSystemLocales, isIgnoringBatteryOptimization, isNotificationsEnabled, requestNotificationPermission, requestIgnoreBatteryOptimization, shareText, isExternalStorageManager, openAllFilesPermissionSettings, openAppDetailsSettings, canRequestPackageInstalls, openUnknownAppSourcesSettings } from '@/utils/nativeModules/utils'
 import musicSdk from '@/utils/musicSdk'
 import { getData, removeData, saveData } from '@/plugins/storage'
 import BackgroundTimer from 'react-native-background-timer'
@@ -59,11 +59,104 @@ export const TEMP_FILE_PATH = temporaryDirectoryPath + '/tempFile'
 //   // return windowSize
 // }
 
-export const checkStoragePermissions = async() => PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE)
+const waitForAppSettingsReturn = async(
+  start: () => Promise<boolean>,
+  check: () => Promise<boolean>,
+): Promise<boolean> => new Promise<boolean>((resolve) => {
+  let settled = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let subscription: { remove: () => void } | null = null
+  const finish = (value: boolean) => {
+    if (settled) return
+    settled = true
+    if (timer) clearTimeout(timer)
+    subscription?.remove()
+    resolve(value)
+  }
+  subscription = AppState.addEventListener('change', (state) => {
+    if (state !== 'active') return
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      void check().then(finish).catch(() => { finish(false) })
+    }, 500)
+  })
+  void start().then((started) => {
+    if (!started) finish(false)
+  }).catch(() => { finish(false) })
+})
+
+export const showPermissionSettingsDialog = async(): Promise<void> => {
+  const wantOpen = await new Promise<boolean>((resolve) => {
+    Alert.alert(
+      global.i18n.t('permission_open_settings_title'),
+      global.i18n.t('permission_open_settings_msg'),
+      [
+        { text: global.i18n.t('cancel'), style: 'cancel', onPress: () => { resolve(false) } },
+        { text: global.i18n.t('agree_to'), onPress: () => { resolve(true) } },
+      ],
+      { cancelable: false },
+    )
+  })
+  if (wantOpen) await openAppDetailsSettings()
+}
+
+export const openAppDetailsPermissionSettings = async(): Promise<boolean> => openAppDetailsSettings()
+
+export const requestAllFilesAccessPermission = async(): Promise<boolean> => {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 30) return true
+  if (await isExternalStorageManager().catch(() => false)) return true
+  const wantOpen = await new Promise<boolean>((resolve) => {
+    Alert.alert(
+      global.i18n.t('dl_alert_all_files_title'),
+      global.i18n.t('dl_alert_all_files_msg'),
+      [
+        { text: global.i18n.t('cancel'), style: 'cancel', onPress: () => { resolve(false) } },
+        { text: global.i18n.t('dl_alert_all_files_open'), onPress: () => { resolve(true) } },
+      ],
+      { cancelable: false },
+    )
+  })
+  if (!wantOpen) return false
+  return waitForAppSettingsReturn(
+    openAllFilesPermissionSettings,
+    async() => isExternalStorageManager().catch(() => false),
+  )
+}
+
+export const requestUnknownAppSourcesPermission = async(): Promise<boolean> => {
+  if (Platform.OS !== 'android' || Number(Platform.Version) < 26) return true
+  if (await canRequestPackageInstalls().catch(() => true)) return true
+  const wantOpen = await new Promise<boolean>((resolve) => {
+    Alert.alert(
+      global.i18n.t('version_install_permission_title'),
+      global.i18n.t('version_install_permission_msg'),
+      [
+        { text: global.i18n.t('cancel'), style: 'cancel', onPress: () => { resolve(false) } },
+        { text: global.i18n.t('agree_to'), onPress: () => { resolve(true) } },
+      ],
+      { cancelable: false },
+    )
+  })
+  if (!wantOpen) return false
+  return waitForAppSettingsReturn(
+    openUnknownAppSourcesSettings,
+    async() => canRequestPackageInstalls().catch(() => false),
+  )
+}
+
+export const checkStoragePermissions = async() => {
+  if (Platform.OS === 'android' && Number(Platform.Version) >= 30) {
+    return isExternalStorageManager().catch(() => false)
+  }
+  return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE)
+}
 
 export const requestStoragePermission = async() => {
   const isGranted = await checkStoragePermissions()
-  if (isGranted) return isGranted
+  if (isGranted) return true
+  if (Platform.OS === 'android' && Number(Platform.Version) >= 30) {
+    return requestAllFilesAccessPermission()
+  }
 
   try {
     const granted = await PermissionsAndroid.requestMultiple(
@@ -71,18 +164,7 @@ export const requestStoragePermission = async() => {
         PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
         PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
       ],
-      // {
-      //   title: '存储读写权限申请',
-      //   message:
-      //     '洛雪音乐助手需要使用存储读写权限才能下载歌曲.',
-      //   buttonNeutral: '一会再问我',
-      //   buttonNegative: '取消',
-      //   buttonPositive: '确定',
-      // },
     )
-    // console.log(granted)
-    // console.log(Object.values(granted).every(r => r === PermissionsAndroid.RESULTS.GRANTED))
-    // console.log(PermissionsAndroid.RESULTS)
     const granteds = Object.values(granted)
     if (granteds.every(r => r === PermissionsAndroid.RESULTS.GRANTED)) return true
     if (granteds.includes(PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN)) {
@@ -91,15 +173,47 @@ export const requestStoragePermission = async() => {
       return null
     }
     return false
-    // if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-    //   console.log('You can use the storage')
-    // } else {
-    //   console.log('Storage permission denied')
-    // }
   } catch (err: any) {
     // console.warn(err)
     return false
   }
+}
+
+let startupPermissionRequesting = false
+export const requestStartupPermissions = async() => {
+  if (Platform.OS !== 'android' || Number(Platform.Version) >= 30) return
+  if (startupPermissionRequesting) return
+  startupPermissionRequesting = true
+  try {
+    if (await getData(storageDataPrefix.startupPermissionTip) != null) return
+    const hasStorage = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE)
+    if (hasStorage) return
+    const wantRequest = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        global.i18n.t('permission_storage_title'),
+        global.i18n.t('permission_storage_msg'),
+        [
+          { text: global.i18n.t('permission_not_now'), style: 'cancel', onPress: () => { resolve(false) } },
+          { text: global.i18n.t('agree_go'), onPress: () => { resolve(true) } },
+        ],
+        { cancelable: false },
+      )
+    })
+    await saveData(storageDataPrefix.startupPermissionTip, '1')
+    if (!wantRequest) return
+    const result = await requestStoragePermission()
+    if (result === null) await showPermissionSettingsDialog()
+  } catch (e) {
+    // 权限请求失败不影响使用
+  } finally {
+    // 单飞锁：只有成功拿到锁的那次调用会走到这里，不存在并发覆盖
+    // eslint-disable-next-line require-atomic-updates
+    startupPermissionRequesting = false
+  }
+}
+
+export const resetStartupPermissionTip = async() => {
+  return removeData(storageDataPrefix.startupPermissionTip)
 }
 
 

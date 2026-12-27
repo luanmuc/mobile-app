@@ -60,6 +60,7 @@ export const storageDataPrefix = {
   openStoragePath: '@open_storage_path',
   selectedManagedFolder: '@selected_managed_folder',
   notificationTipEnable: '@notification_tip_enable',
+  startupPermissionTip: '@startup_permission_tip',
   downloadList: '@download_list',
   ignoringBatteryOptimizationTipEnable: '@ignoring_battery_optimization_tip_enable',
 

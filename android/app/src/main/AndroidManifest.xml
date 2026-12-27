@@ -6,11 +6,8 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <!-- 下载完成震动提醒（Android 12+ 未声明该权限时调用 vibrate 会抛 SecurityException 导致崩溃） -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Android 13+ 细分媒体权限（直接弹窗申请，不用全文件访问） -->
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <!-- Android 11-12 才需要全文件访问权限 -->
+    <!-- Android 11+ 公共目录读写走「所有文件访问」，在下载/导出/扫描等功能触发时说明并直达系统设置页；
+         不再声明未使用的 READ_MEDIA_AUDIO/IMAGES/VIDEO（本应用不走 MediaStore 读取媒体） -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

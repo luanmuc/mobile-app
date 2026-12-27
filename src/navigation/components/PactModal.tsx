@@ -3,7 +3,7 @@ import { View, ScrollView } from 'react-native'
 import { Navigation } from 'react-native-navigation'
 
 import Button from '@/components/common/Button'
-import { createStyle, openUrl } from '@/utils/tools'
+import { createStyle, openUrl, requestStartupPermissions } from '@/utils/tools'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
@@ -89,7 +89,11 @@ const Footer = ({ componentId }: { componentId: string }) => {
       }, 2e3)
       // 首次同意协议后补一次授权判定：未激活就立刻弹激活页，不必等下次启动
       void isUnlocked().then(unlocked => {
-        if (!unlocked) showLicenseModal()
+        if (!unlocked) {
+          showLicenseModal()
+          return
+        }
+        setTimeout(() => { void requestStartupPermissions() }, 500)
       }).catch(() => {
         showLicenseModal()
       })

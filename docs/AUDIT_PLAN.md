@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R107（2026-12-27，本地提交未推送）**：App 权限流程审计修复：首启权限迁到协议同意且授权解锁后（仅 Android 10- 存储说明一次、`@startup_permission_tip` 持久化跳过）；Manifest 移除未使用的 `READ_MEDIA_AUDIO/IMAGES/VIDEO`；Android 11+「所有文件访问」/「安装未知应用」原生直达设置页 + `AppState` 返回重查自动继续；`ChoosePath`/下载设置/下载目录/本地扫描统一权限口径并修复永久拒绝无法继续；扫码相机被拒增加「去系统设置授权相机」；安装 APK 前检查安装未知应用；移除首启自动隐藏电池优化提示并迁移旧隐藏标记；清缓存同步重置启动权限提示；三语 1093→**1100**；新增 `check_permissions_flow` **16/0**（PRM1~PRM16），`check_*.js` 58→**59**，6b 1361→**1377** 条，6c 51→**52** 脚本 / 785→**801** 条。
 > - **R105（2026-12-23，本地提交未推送）**：App 下载功能审计 D1~D18 全量修复：attemptId 代次隔离、FileProvider 兜底、Android 11+ 全文件权限预检与写探针、仅网络退避重试、授权门禁/激活唤醒队列、健康 context=download、下载列表回传子源/音质/试听、同名冲突短后缀、目标卷空间预留、单 SectionList、QualitySelect 空态禁用、启动自动继续开关；三语 1089→**1093**（`dl_*` 107）；独立探针 15/0、下载既有检查全绿；`downloadManager.ts` 998→1314 行。
 > - **R104（2026-12-23，本地提交未推送）**：App「音源健康」定制功能审计全量修复（主状态消费 `eligible`、平台风险/受限展示、真机摘要 fragment/preview 与 chain by_context、启动恢复竞态、刷新 loading 独立、暂停源点击语义、配置弹窗凭据清除/只提交变更/主题色、6 源三语名称、日志倒序读取）+ 同步源仓 v10.6.1 `byQuality` 透出 `definitiveFail/linkExpired`；三语 1075→**1089**；`ui_mapping` 16、`digest` 13、`source_config_contract` 36。
 > - **R103（2026-12-23，本地提交未推送）**：与音源 v10.6.0「真实可用性收口版」联动：源侧 `qishuiFallback` 默认关闭、默认开启 17→16，`health-daily` 新增默认启用源连续 ≥3 天全失败治理章节与 `defaultFailStreaks`；App 复用既有 `DEFAULT_OFF` 语义与三语 `health_reason_DEFAULT_OFF` 展示「默认关闭」，无源码/契约/三语键改动（仍 1075 键），仅同步文档口径与审计面。
@@ -24,7 +25,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1093 键**、TS/TSX **558 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1361 条 = 计数型 576（文件 558 + 文档 18）+ 非计数型断言 785 条**（6c 逐 ID 实算 51 脚本 / 785 条），算式 `1361 − 576 = 785` 自洽
+> - 硬数字：三语各 **1100 键**、TS/TSX **558 文件**、`scripts/check_*.js` **59 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1377 条 = 计数型 576（文件 558 + 文档 18）+ 非计数型断言 801 条**（6c 逐 ID 实算 52 脚本 / 801 条），算式 `1377 − 576 = 801` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -68,7 +69,7 @@
 | A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 10/0 |
 | A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 |
 | A-A07 | 配置契约 | `sourceConfig.ts` | `check_source_config_contract` 36/0；41 键（32 数字 + 9 布尔）三语 |
-| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1093 键、无重复、无缺占位符 |
+| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1100 键、无重复、无缺占位符 |
 | A-A09 | 播放/媒体/预算 | `playback*`、`media*` | 20/0、20/0、6/0 |
 | A-A10 | 日志目录/隐私 | `check_log_directory` | 15/0；无 URL/歌名/歌手 |
 | A-A11 | 仓库完成度 | 全仓 TODO/占位/半成品 | 逐条定性 |
@@ -131,7 +132,7 @@
 | 听歌统计口径（playCount） | `player/playCount.ts` | 结构走查 | ✅ |
 | 内置音源自动升级（构建时统一拉取） | 构建脚本 | `check_release_state_contract`、`check_source_ci_gate` | ✅ |
 | 三语国际化（1089 键/失败标点/占位符/原生文案） | `src/lang/*.json` | `check_docs_consistency`、`check_ts_syntax` | ✅ |
-| 工程门禁（eslint/tsc/docs-audit/L4 巡检） | `scripts/check_*.js` **58 个**（`npm run preflight` 一键跑完 CI 同判据；`check_source_ci_gate` / `check_source_ci_gate_offline` 两个 API/离线专用脚本由 preflight 跳过并做等价校验。2026-11-21 补齐：`check_health_diagnostics_deep` / `_stress` 已进 `release.yml`；`check_source_ci_gate_offline` 与 `check_upstream_divergence` 按性质保留本地，前者因 CI 有 token、后者自述非阻塞） | preflight 实跑 **53/53 rc0**（2026-11-23 R85b 复跑 · 45.4s；G2 性能项单独串行，避免 8 路并发假红） / 新门禁自带负向自检 | ✅ |
+| 工程门禁（eslint/tsc/docs-audit/L4 巡检） | `scripts/check_*.js` **59 个**（`npm run preflight` 一键跑完 CI 同判据；`check_source_ci_gate` / `check_source_ci_gate_offline` 两个 API/离线专用脚本由 preflight 跳过并做等价校验。2026-11-21 补齐：`check_health_diagnostics_deep` / `_stress` 已进 `release.yml`；`check_source_ci_gate_offline` 与 `check_upstream_divergence` 按性质保留本地，前者因 CI 有 token、后者自述非阻塞） | preflight 实跑 **58/58 rc0**（2026-12-27 R107 · 83.7s；G2 性能项单独串行，避免 8 路并发假红） / 新门禁自带负向自检 | ✅ |
 
 **状态说明**：✅ 有脚本断言且已审；📝 静态走查/待真机；车机版相关项已移出本计划。
 
@@ -182,9 +183,9 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 
 > `preflight` 直接解析 `.github/workflows/release.yml` 的 `lint:`/`checks:` 段取命令，不手抄清单——手抄必然漂移（b142 那轮就是清单少写 1 个脚本，云端才红）。双仓改动必用 `preflight:all`。
 
-### 6b. 全量脚本台账（58 个 `check_*.js`）
+### 6b. 全量脚本台账（59 个 `check_*.js`）
 
-> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（51 个脚本 / 785 条，ID 多重集）。
+> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（52 个脚本 / 801 条，ID 多重集）。
 
 | 脚本 | 条数 | 守什么 |
 |---|---:|---|
@@ -237,13 +238,14 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_release_state_contract` | 6 | versionCode / README 同步 / 同步正则与文案不漂移 |
 | `check_license_system` | 10 | **L1~L10（离线授权）**：真跑 keygen→issue→verify→revoke（含改一位即拒）→ selftest 29 条真密码学断言 → 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → `--qr` 生成 PNG 二维码与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 |
 | `check_license_stress` | 18 | **S29 LS1~LS18（离线授权压测）**：2000 次验签 / 2000 次单字符篡改必拒 / 200 并发 / 2000 条吊销清单×1000 次查询 / 1MB 与 10MB 垃圾输入 / 10 万字符备注 / 500 组随机 fuzz / seq 边界（含 NaN）/ 1 万设备码派生 / 20 轮 100KB 往返 / 原型污染 / 中文 emoji / 两段码拼接 / 过期矩阵 / seq=2³¹；LS17/LS18 静态守 O(n²) 回退 |
+| `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语 1100 键一致 |
 | `check_docs_consistency` | 18 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
 | `check_cross_repo_health_roundtrip` | 4 | X1~X3 健康态往返（需双仓） |
 | `check_truth_gates` | 14 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
-### 6c. 断言 ID 台账（51 个脚本 / 785 条，ID 多重集）
+### 6c. 断言 ID 台账（52 个脚本 / 801 条，ID 多重集）
 
 > 6b 只比「条数」，抓不到**数量不变但某条断言被换掉**（把 HS3 换成 HS9、把 D5 改名 D5x）。
 > 本节要的是身份：每个脚本输出的 `✓ ID` / `✅ [ID]` 必须与下表**逐个 ID、逐个次数**相同。
@@ -251,7 +253,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 口径是**多重集**：同一个 ID 可以挂多条子断言（`H7×6`、`H6×7`、`I05×11` 表示该 ID 被印了这么多次），
 > 只比「ID 出现过」抓不到少一条子断言，所以连**次数**一起钉住。
 >
-> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（51 个 / 785 条）。尚未覆盖的脚本有断言不印 ID，
+> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（52 个 / 801 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
 > **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 558）、
@@ -319,6 +321,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_release_state_contract` | 6 | R-01-S1 R-01-S2 R-01-S3 R-01-W1 R-01-W2 R-01-W3 |
 | `check_license_system` | 10 | L1 L2 L3 L4 L5 L6 L7 L8 L9 L10 |
 | `check_license_stress` | 18 | LS1 LS2 LS3 LS4 LS5 LS6 LS7 LS8 LS9 LS10 LS11 LS12 LS13 LS14 LS15 LS16 LS17 LS18 |
+| `check_permissions_flow` | 16 | PRM1 PRM2 PRM3 PRM4 PRM5 PRM6 PRM7 PRM8 PRM9 PRM10 PRM11 PRM12 PRM13 PRM14 PRM15 PRM16 |
 | `check_cross_repo_linkage` | 9 | C1 C2 C3 C4 C5 C6 C7 C8 C9 |
 | `check_cross_repo_health_roundtrip` | 4 | X1 X1b X2 X3 |
 | `check_truth_gates` | 14 | G6 G7×2 G8 G10×2 G11 G12 G18 G20 G21 G22 G23 G27 |
@@ -698,6 +701,7 @@ npx tsc --noEmit
 
 | 日期 | 变更 | 实跑证据 |
 |---|---|---|
+| 2026-12-27 | **权限流程审计修复（R107，本地提交未推送）**：首启权限迁到协议+授权解锁后（Android 10- 一次并持久化暂不）、Manifest 移除未使用 `READ_MEDIA_*`、所有文件访问/安装未知应用直达设置页返回自动继续、下载/选目录/扫描权限口径统一、相机拒绝直达设置、电池优化旧隐藏迁移、清缓存重置启动提示；三语 1093→1100；新增 `check_permissions_flow` 16/0（PRM1~PRM16）→ `check_*.js` 59、6b 1377 条、6c 52 脚本 / 801 条 | `npm run preflight` **58/0 · 83.7s**；`check_assertion_ledger` **54 一致 / 0 漂移 / 0 失败**（1377=1377）；`check_truth_gates`/`check_docs_consistency` 全一致 |
 | 2026-12-26 | **播放全流程审计全量修复（R106，本地提交未推送）**：新增 `check_playback_flow_repair.js` 10/0（PF1~PF10）→ `check_*.js` 58、6b 1361 条、6c 51 脚本 / 785 条；播放器取消/看门狗/重试/URL 缓存 TTL/跨档缓存/预加载锁/队列镜像/进度保存修复 + 音源同版缓存修复 | `preflight --with-source` **62/0 · 340.7s**（App 57 + 源仓 5）；`ledger` **53 一致 / 0 漂移 / 0 失败**；`truth_gates` 全一致；源仓 `npm test` 69 脚本 rc=0、`verify:bundle` 8/0、`docs-audit` 硬失败 0 |
 | 2026-11-23 | **R85b 缺口收口**：补 `preflight:all` 全链路；G2 性能检查单独串行（8 路并发曾 3099ms 假红）；telemetry T5 落成后 39→41 例 | `preflight` **53/0 · 45.4s**；`preflight:all` **58/0 · 287.3s**（源仓 npm test 241.1s；G2 串行 1.2s）；`ledger` **50 一致 / 1285 = 1285**；telemetry **41/41** |
 | 2026-11-23 | **R85 基线刷新与实跑**：App b207 / `1f9d62c3`，源仓 v9.3.3 / `ae13b6d`，telemetry `d706359` + 39 例，RNTP `669d2ab`；preflight **52→53 条** | `preflight` **53/0 · 39.3s**；`ledger` **50 一致 / 1285 = 1285**；23 个压力脚本 rc0；telemetry **39/39**；错误码/三语/TS 计数保持 19/1048/543 |

@@ -1,11 +1,12 @@
 import { useState, useRef, forwardRef, useImperativeHandle } from 'react'
+import { Platform } from 'react-native'
 // import { StyleSheet, View, Text, StatusBar, ScrollView } from 'react-native'
 
 // import { useGetter, useDispatch } from '@/store'
 import List, { type ListType } from './List'
 
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
-import { toast, TEMP_FILE_PATH, checkStoragePermissions, requestStoragePermission, confirmDialog } from '@/utils/tools'
+import { toast, TEMP_FILE_PATH, checkStoragePermissions, requestStoragePermission, requestAllFilesAccessPermission, openAppDetailsPermissionSettings, confirmDialog } from '@/utils/tools'
 import { useI18n } from '@/lang'
 import { selectFile, unlink } from '@/utils/fs'
 import { useUnmounted } from '@/utils/hooks'
@@ -40,14 +41,24 @@ export default forwardRef<ChoosePathType, ChoosePathProps>(({
   const isUnmounted = useUnmounted()
 
   const handleOpenExternalStorage = async(options: ReadOptions) => {
-    return checkStoragePermissions().then(isGranted => {
-      readOptions.current = options
-      if (isGranted) {
+    readOptions.current = options
+    setDeny(false)
+    const isGranted = await checkStoragePermissions()
+    if (isGranted) {
+      listRef.current?.show(options.title, '', options.dirOnly, options.filter)
+      return
+    }
+    if (Platform.OS === 'android' && Number(Platform.Version) >= 30) {
+      // Android 11+ 直接弹「所有文件访问」说明并直达系统设置页，返回后自动重查并继续选择
+      const granted = await requestAllFilesAccessPermission()
+      if (granted) {
         listRef.current?.show(options.title, '', options.dirOnly, options.filter)
       } else {
-        confirmAlertRef.current?.setVisible(true)
+        toast(t('storage_permission_tip_disagree'), 'long')
       }
-    })
+      return
+    }
+    confirmAlertRef.current?.setVisible(true)
   }
 
   useImperativeHandle(ref, () => ({
@@ -96,17 +107,26 @@ export default forwardRef<ChoosePathType, ChoosePathProps>(({
   const handleTipsCancel = () => {
     toast(t('disagree_tip'), 'long')
   }
-  const handleTipsConfirm = () => {
+  const handleTipsConfirm = async() => {
+    if (deny) {
+      confirmAlertRef.current?.setVisible(false)
+      void openAppDetailsPermissionSettings()
+      return
+    }
+    const result = await requestStoragePermission()
+    if (result === true) {
+      confirmAlertRef.current?.setVisible(false)
+      listRef.current?.show(readOptions.current.title, '', readOptions.current.dirOnly, readOptions.current.filter)
+      return
+    }
+    if (result == null) {
+      // 永久拒绝：不隐藏弹窗，切换为「去设置」提示；原实现隐藏后没有重开导致无法继续
+      setDeny(true)
+      confirmAlertRef.current?.setVisible(true)
+      return
+    }
     confirmAlertRef.current?.setVisible(false)
-    void requestStoragePermission().then(result => {
-      // console.log(result)
-      setDeny(result == null)
-      if (result) {
-        listRef.current?.show(readOptions.current.title, '', readOptions.current.dirOnly, readOptions.current.filter)
-      } else {
-        toast(t('storage_permission_tip_disagree'), 'long')
-      }
-    })
+    toast(t('storage_permission_tip_disagree'), 'long')
   }
   const onPathConfirm = (path: string) => {
     listRef.current?.hide()
@@ -122,9 +142,9 @@ export default forwardRef<ChoosePathType, ChoosePathProps>(({
         onConfirm={handleTipsConfirm}
         bgHide={false}
         closeBtn={false}
-        showConfirm={!deny}
+        showConfirm={true}
         cancelText={t('disagree')}
-        confirmText={t('agree')}
+        confirmText={deny ? t('agree_to') : t('agree_go')}
         text={t(deny ? 'storage_permission_tip_disagree_ask_again' : 'storage_permission_tip_request')} />
     </>
   )

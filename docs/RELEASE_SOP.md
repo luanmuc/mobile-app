@@ -48,14 +48,14 @@ push master（paths-ignore: publish/**、npm-version-info/**、README.md、docs/
 > 与 AGENTS.md「实证开发流程」配套：先过 L0-L4 验证链，push 前逐项自查。
 
 0. **压力测试计划**：先读 `docs/STRESS_PLAN.md`；四组命令全部 rc=0 后，才进入发布预检。
-0. **一条命令跑完（推荐）**：`npm run preflight`（App 侧，等价 release.yml 的 `lint:`+`checks:` 段，共 53 条）；双仓联调改 `npm run preflight:all`（追加源仓 `build-source` / `self-check` / `docs-audit` / `verify:bundle` / `npm test`）。**不要**只挑「相关的几条」跑——2026-11-16 那次 50 分钟推送，两个 CI 红点（脚本数 39≠40、横幅字面量）都跑在这条命令里，本地 4.6 分钟就能拦住。下面 1~N 条是逐项细则，preflight 已覆盖的部分不必重跑。
+0. **一条命令跑完（推荐）**：`npm run preflight`（App 侧，等价 release.yml 的 `lint:`+`checks:` 段，共 58 条）；双仓联调改 `npm run preflight:all`（追加源仓 `build-source` / `self-check` / `docs-audit` / `verify:bundle` / `npm test`）。**不要**只挑「相关的几条」跑——2026-11-16 那次 50 分钟推送，两个 CI 红点（脚本数 39≠40、横幅字面量）都跑在这条命令里，本地 4.6 分钟就能拦住。下面 1~N 条是逐项细则，preflight 已覆盖的部分不必重跑。
 1. **类型/语法/lint**：`node node_modules/typescript/bin/tsc --noEmit` 0 error；`node scripts/check_ts_syntax.js` 0 错误（558 个 TS/TSX）；`node node_modules/eslint/bin/eslint.js . --ext .js,.jsx,.ts,.tsx` 0 error / 0 warning
 2. **源仓 CI 闸门**：`node scripts/check_source_ci_gate.js` 必须 exit 0；源仓最近一次 push CI 非 success、尚未完成、无 run，或绿提交不是当前 HEAD 祖先时，构建会硬阻断。本地匿名 API 被 403 限流时，可用 `node scripts/check_source_ci_gate_offline.js` 做发布预检旁路证据（不得替代 runner 内的正式闸门）。
 3. **设置迁移**：若改默认值，确认已走迁移机制（见 MERGE_GUIDE），本地清 App 数据模拟老用户验证迁移生效
 4. **播放**：URL 刷新不卡死、切换音源、下载列表播放、通知栏歌词/按钮
 5. **下载**：并发任务、暂停/恢复、失败自动重试、仅 WiFi 开关、音质降级链、标签写入、下载目录权限
 6. **音源**：搜索、播放 URL 可播、音质降级、歌词/封面、健康探测
-7. **权限**：Android <10 存储权限引导、11-12 全文件访问引导、≥13 READ_MEDIA_AUDIO
+7. **权限**：Android 5~10 首启（协议同意且授权激活后）存储说明一次、可暂不再问；Android 11+ 公共存储/「所有文件访问」直达设置页并返回自动继续；扫码相机/安装未知应用/通知/悬浮窗缺权限有说明与直达入口；应用私有目录免权限；`check_permissions_flow` 16/0
 8. **更新**：多源版本检查、`bN` 版本号比较、启动自动更新
 9. **回归**：原版核心功能抽查（播放列表/收藏/设置页/榜单）
 

@@ -1,7 +1,8 @@
 import { addListMusics, createList, getListMusics, removeListMusics, removeUserList, setFetchingListStatus, updateListMusics } from '@/core/list'
+import { Platform } from 'react-native'
 import RNFS from 'react-native-fs'
 import listState from '@/store/list/state'
-import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
+import { checkStoragePermissions, confirmDialog, handleReadFile, handleSaveFile, requestStoragePermission, showPermissionSettingsDialog, showImportTip, toast } from '@/utils/tools'
 import syncSourceList from '@/core/syncSourceList'
 import { log } from '@/utils/log'
 import { filterFileName, filterMusicList, formatPlayTime2, toNewMusicInfo } from '@/utils'
@@ -224,6 +225,16 @@ export const handleScanDownloadDir = async() => {
   try {
     let dir = settingState.setting['download.dir']
     if (!dir) dir = `${RNFS.DownloadDirectoryPath}/lx-music/music` // b64：下载目录迁移至 music 子目录
+    if (Platform.OS === 'android' && dir.startsWith('/storage/')) {
+      const granted = await checkStoragePermissions()
+      if (!granted) {
+        const result = await requestStoragePermission()
+        if (result !== true) {
+          if (result == null) await showPermissionSettingsDialog()
+          return
+        }
+      }
+    }
     if (!(await RNFS.exists(dir))) {
       toast(global.i18n.t('toast_download_dir_not_exist'))
       return

@@ -30,6 +30,23 @@ export const getDeviceName = async(): Promise<string> => {
 export const isNotificationsEnabled = UtilsModule.isNotificationsEnabled as () => Promise<boolean>
 // Android 11+ 判断"所有文件访问"权限；Android 10- 判断普通存储写权限（日志公共目录写入前置条件）
 export const isExternalStorageManager = UtilsModule.isExternalStorageManager as () => Promise<boolean>
+// 权限设置页直达（不可用时原生回退应用详情页；方法缺失时返回 false）
+export const openAppDetailsSettings = async(): Promise<boolean> => {
+  if (typeof UtilsModule.openAppDetailsSettings !== 'function') return false
+  try { return !!(await UtilsModule.openAppDetailsSettings()) } catch { return false }
+}
+export const openAllFilesPermissionSettings = async(): Promise<boolean> => {
+  if (typeof UtilsModule.openAllFilesPermissionSettings !== 'function') return false
+  try { return !!(await UtilsModule.openAllFilesPermissionSettings()) } catch { return false }
+}
+export const canRequestPackageInstalls = async(): Promise<boolean> => {
+  if (typeof UtilsModule.canRequestPackageInstalls !== 'function') return true
+  try { return !!(await UtilsModule.canRequestPackageInstalls()) } catch { return true }
+}
+export const openUnknownAppSourcesSettings = async(): Promise<boolean> => {
+  if (typeof UtilsModule.openUnknownAppSourcesSettings !== 'function') return false
+  try { return !!(await UtilsModule.openUnknownAppSourcesSettings()) } catch { return false }
+}
 // 下载空间检查：按目标目录所在卷查询可用字节数（SD 卡/自定义目录）；不可用时返回 null
 const getFreeSpaceNative = UtilsModule.getFreeSpace as ((path: string) => Promise<number | null>) | undefined
 export const getFreeSpace = async(path: string): Promise<number | null> => {

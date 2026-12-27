@@ -1,11 +1,10 @@
-import { Platform, Linking, Alert, Vibration } from 'react-native'
+import { Platform, Alert, Vibration } from 'react-native'
 import RNFS from 'react-native-fs'
 import settingState from '@/store/setting/state'
-import { requestStoragePermission } from '@/utils/tools'
+import { requestStoragePermission, showPermissionSettingsDialog } from '@/utils/tools'
 import { formatFileNameTemplate } from '@/utils/fileNameTemplate'
 import {
   writeAudioTag,
-  isExternalStorageManager,
   getFreeSpace as getNativeFreeSpace,
   getWIFIIPV4Address,
 } from '@/utils/nativeModules/utils'
@@ -68,24 +67,25 @@ export const isWifiConnected = async(): Promise<boolean> => {
   }
 }
 
-export const promptAllFilesPermission = async(): Promise<void> => {
-  const wantOpen = await new Promise<boolean>((resolve) => {
-    Alert.alert(
-      global.i18n.t('dl_alert_all_files_title'),
-      global.i18n.t('dl_alert_all_files_msg'),
-      [
-        { text: global.i18n.t('cancel'), onPress: () => { resolve(false) } },
-        { text: global.i18n.t('dl_alert_all_files_open'), onPress: () => { resolve(true) } },
-      ],
-    )
-  })
-  if (wantOpen) void Linking.openSettings()
+const ensurePublicStoragePermission = async(): Promise<void> => {
+  if (Platform.OS !== 'android') return
+  const granted = await requestStoragePermission()
+  if (granted === true) return
+  if (granted === null) await showPermissionSettingsDialog()
+  const msg = Number(Platform.Version) >= 30
+    ? global.i18n.t('dl_alert_all_files_title')
+    : global.i18n.t('dl_err_no_storage_permission')
+  throw makeError(msg, 'PERMISSION')
 }
 
 // 获取下载目录（公共下载目录或用户自定义目录）
 export const getDownloadDir = async(): Promise<string> => {
   const customDir = settingState.setting['download.dir']
   if (customDir) {
+    // 公共存储/SD 卡路径统一走权限口径；应用私有目录（/data/user/...）无需存储权限
+    if (Platform.OS === 'android' && customDir.startsWith('/storage/')) {
+      await ensurePublicStoragePermission()
+    }
     // 保留底层错误码（EACCES 等），由失败分类统一映射 noWrite
     await RNFS.mkdir(customDir)
     // 目录存在≠可写（只读挂载、被系统回收的 SD 卡常见）：写探针文件确认，失败即提示换目录，
@@ -100,34 +100,12 @@ export const getDownloadDir = async(): Promise<string> => {
     return customDir
   }
 
-  const sdkInt = Number(Platform.Version)
-
-  // Android 10 及以下：申请普通存储权限后可直接写公共目录
-  if (Platform.OS === 'android' && sdkInt < 30) {
-    const granted = await requestStoragePermission()
-    if (granted !== true) throw makeError(global.i18n.t('dl_err_no_storage_permission'), 'PERMISSION')
-  }
-
-  // Android 11+：向公共下载目录直接写入必须拥有"所有文件访问"权限。
-  // RNFS.mkdir 在目录已存在时会直接 resolve(true)，所以必须先查权限，避免旧目录绕过权限引导。
+  // 默认公共下载目录：Android 10- 走运行时存储权限，Android 11+ 走所有文件访问权限；
+  // 弹窗确认后直达对应设置页，返回前台自动重查并继续，不再只打开应用详情页。
+  await ensurePublicStoragePermission()
   const dir = `${RNFS.DownloadDirectoryPath}/lx-music/music`
-  if (Platform.OS === 'android' && sdkInt >= 30) {
-    const isManager = await isExternalStorageManager()
-    if (!isManager) {
-      await promptAllFilesPermission()
-      throw makeError(global.i18n.t('dl_alert_all_files_title'), 'PERMISSION')
-    }
-  }
-  try {
-    await RNFS.mkdir(dir)
-    return dir
-  } catch (e) {
-    if (Platform.OS === 'android' && sdkInt >= 30) {
-      await promptAllFilesPermission()
-      throw makeError(global.i18n.t('dl_alert_all_files_title'), 'PERMISSION')
-    }
-    throw e
-  }
+  await RNFS.mkdir(dir)
+  return dir
 }
 
 export const invalidFileNameChars = /[\\/:*?"<>|]+/g
