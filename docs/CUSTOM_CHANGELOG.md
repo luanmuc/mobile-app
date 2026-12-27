@@ -1,3 +1,7 @@
+## [文档同步：音源 v10.14.1 ADTS AAC 12 秒试听识别修复] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-27
+
+**本地提交（未推送）**：源仓 v10.14.1 文档同步（App 运行时零改动）。真机反馈《后海里没有海(DJ河马版)》何小北在「酷我音乐 · 念心 MCP / FLAC」只播 12 秒且无「试听」标：实测念心 FLAC 档间歇返回 76,766B / 12.04s 裸 ADTS AAC 试听（`audio/x-aac`，落地 `.../lx/resource/...aac`），320k/128k 为整曲；根因是 `sniffAudioBytes` 不解析 ADTS AAC，`durationSec=null`，App 缺 `interval` 时比例/绝对下限/字节保底全部跳过。源仓修复：`08-media-parse.js` 新增 `parseAdtsAacInfo`，`08-media.js` 识别 `aac`，`15-verify.js` 补 AAC 档位映射与无原曲小体积保底 `PREVIEW_FRAGMENT`；`test/audit/nianxin-preview-floor.js` 新增 P12~P16（22/0）；产物 549676 bytes / 11488 行，`@version 10.14.1`，契约 19/19/0、默认开启 16、端点 34 / HostKeeper 26 不变。注意：App URL 缓存高音质 TTL 30min，真机此前缓存的旧 12s 链接需清缓存或等过期后重取。
+
 ## [权限流程审计修复：首启权限/所有文件访问/相机/安装未知应用统一收口] `src/utils/tools.ts`、`src/app.ts`、`src/core/init/*`、`src/navigation/components/{PactModal,LicenseModal}.tsx`、`src/core/download/downloadFs.ts`、`src/components/common/ChoosePath/index.tsx`、`src/screens/Home/Views/Download/Settings.tsx`、`src/screens/Home/Views/Mylist/MyList/listAction.ts`、`src/utils/version.js`、`UtilsModule.java`、`AndroidManifest.xml`、三语言、门禁、文档 - 2026-12-27
 
 **已推送并发布**：App `fae74170` 已入 `master`，CI Build `52054840670` 四 job 全绿（Lint 1m29s / Checks 2m14s / Android 3m59s / Release 32s），Release **`v1.9.4-b24`**（versionCode **396**；5 个 APK：arm64-v8a / armeabi-v7a / universal / x86 / x86_64）。未手动改版本号，由 CI 自动递增。
