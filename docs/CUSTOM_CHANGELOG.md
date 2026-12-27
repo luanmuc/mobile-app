@@ -1,6 +1,6 @@
 ## [权限流程审计修复：首启权限/所有文件访问/相机/安装未知应用统一收口] `src/utils/tools.ts`、`src/app.ts`、`src/core/init/*`、`src/navigation/components/{PactModal,LicenseModal}.tsx`、`src/core/download/downloadFs.ts`、`src/components/common/ChoosePath/index.tsx`、`src/screens/Home/Views/Download/Settings.tsx`、`src/screens/Home/Views/Mylist/MyList/listAction.ts`、`src/utils/version.js`、`UtilsModule.java`、`AndroidManifest.xml`、三语言、门禁、文档 - 2026-12-27
 
-本地提交（未推送）；未改版本号（仍 1.9.4-b23，推送由 CI 自动递增）。
+**已推送并发布**：App `fae74170` 已入 `master`，CI Build `52054840670` 四 job 全绿（Lint 1m29s / Checks 2m14s / Android 3m59s / Release 32s），Release **`v1.9.4-b24`**（versionCode **396**；5 个 APK：arm64-v8a / armeabi-v7a / universal / x86 / x86_64）。未手动改版本号，由 CI 自动递增。
 
 - **首启权限时序与口径**：移除 `app.ts` 首页 push 后固定 3 秒弹权限块；`requestStartupPermissions()` 改为只在协议已同意且授权已解锁后触发（启动恢复、PactModal 同意、LicenseModal 激活成功三处调用），且仅 Android <30 弹一次存储说明，点「暂不」写入 `@startup_permission_tip` 持久化跳过，不再每次启动重复弹；Android 11+ 不弹首启权限，Android 13+ 不再申请未使用的 `READ_MEDIA_AUDIO`；Manifest 移除 `READ_MEDIA_AUDIO/IMAGES/VIDEO`。
 - **所有文件访问直达与返回继续**：`UtilsModule.java` 新增 `openAllFilesPermissionSettings()`（`ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`，失败回退应用详情）、`openAppDetailsSettings()`、`canRequestPackageInstalls()`、`openUnknownAppSourcesSettings()`；`nativeModules/utils.ts` 暴露安全封装。`requestAllFilesAccessPermission()` 弹说明后直达系统设置页，监听 `AppState` 回到前台延迟 500ms 重查 `isExternalStorageManager()`，授权成功自动继续；`requestStoragePermission()` 在 Android 11+ 统一路由到此流程，永久拒绝（低版本 `NEVER_ASK_AGAIN`）可由 `showPermissionSettingsDialog()` 直达应用详情。
@@ -8,7 +8,7 @@
 - **相机扫码/安装更新**：`LicenseModal` 扫码被拒 `E_PERMISSION_DENIED` 时记录 `cameraDenied` 并显示「去系统设置授权相机」按钮（直达应用详情设置），仍可直接粘贴激活码或关闭跳过；`version.js updateApp()` 安装 APK 前调用 `requestUnknownAppSourcesPermission()`，未授权说明并直达「安装未知应用」设置页，授权返回自动继续 `installApk`。
 - **电池优化与清缓存**：`dataInit.ts` 移除首启自动写 `@has_set_battery_tip_hidden` 并关闭电池优化提示的逻辑，改为迁移清理旧隐藏位与旧键，使首次播放恢复后台保活提醒；`ResourceCache` 清缓存时同时 `resetStartupPermissionTip()`。
 - **三语/门禁/文档**：三语各新增 `permission_not_now`、`permission_open_settings_title/msg`、`permission_storage_title/msg`、`version_install_permission_title/msg` 7 键并更新 `dl_alert_all_files_msg`（直达设置/返回自动继续/私有目录替代），1093→**1100** 键；新增 `scripts/check_permissions_flow.js` PRM1~PRM16 **16/0** 并接入 `.github/workflows/release.yml` checks 与 preflight；`AUDIT_PLAN.md` 6b 58→59 脚本、台账 1361→1377 条（6c 52 脚本 / 801 条），`STRESS_PLAN.md`、`DOWNLOAD_DESIGN.md`、`FAQ.md`、`README.md`、`DEV_SETUP.md`、`RELEASE_SOP.md` 同步。
-- **验证**：`npm run preflight` **58 通过 / 0 失败 · 83.7s**（含 tsc、eslint、全部 check_* 与本次 `check_permissions_flow` 16/0）；`check_assertion_ledger` **54 一致 / 0 漂移 / 0 失败**（1377=1377）；`check_truth_gates`、`check_docs_consistency` 全一致。未验证：本地仅 JDK 11，不满足 AGP 8.6 的 Java 17 要求，原生 Java 编译与真机权限跳转由推送后的云端构建/真机验证。未推送、未出新包。
+- **验证**：`npm run preflight` **58 通过 / 0 失败 · 83.7s**（含 tsc、eslint、全部 check_* 与本次 `check_permissions_flow` 16/0）；`check_assertion_ledger` **54 一致 / 0 漂移 / 0 失败**（1377=1377）；`check_truth_gates`、`check_docs_consistency` 全一致。云端 Android job 已通过（Java 原生代码编译与 P7 解包断言通过）；真机权限跳转/返回继续/不叠弹窗仍待真机验收。已推送并发布 `v1.9.4-b24`，5 个 APK 已出包。
 
 ## [播放全流程审计全量修复：P1/P2/P3 收口] `src/core/player/*`、`src/core/init/player/*`、`src/core/music/*`、`src/plugins/player/playList.ts`、`src/utils/data.ts`、`Setting/settings/Health.tsx`、`src/core/init/userApi/index.ts`、门禁、文档 - 2026-12-26
 
