@@ -7,7 +7,7 @@ import QualitySelect, { type QualitySelectType } from './QualitySelect'
 import ListMusicMultiAdd, { type MusicMultiAddModalType as ListAddMultiType } from '@/components/MusicMultiAddModal'
 import ListMusicAdd, { type MusicAddModalType as ListMusicAddType } from '@/components/MusicAddModal'
 import MultipleModeBar, { type MultipleModeBarType, type SelectMode } from './MultipleModeBar'
-import { clearMusicUrl, handleDislikeMusic, handlePlay, handlePlayLater, handleShare, handleShowMusicSourceDetail } from './listAction'
+import { handlePlay, handleShare } from './listAction'
 import { startDownload, startBatchDownload } from '@/core/downloadManager'
 import { createStyle } from '@/utils/tools'
 
@@ -117,13 +117,9 @@ export default forwardRef<OnlineListType, OnlineListProps>(({
       <ListMenu
         ref={listMenuRef}
         onPlay={info => { handlePlay(info.musicInfo) }}
-        onPlayLater={info => { hancelExitSelect(); handlePlayLater(info.musicInfo, info.selectedList, hancelExitSelect) }}
         onDownload={info => { qualitySelectRef.current?.show(info.musicInfo) }}
-        onCopyName={info => { handleShare(info.musicInfo) }}
         onAdd={handleAddMusic}
-        onMusicSourceDetail={info => { void handleShowMusicSourceDetail(info.musicInfo) }}
-        onRemoveCache={info => { void clearMusicUrl(info.musicInfo) }}
-        onDislikeMusic={info => { void handleDislikeMusic(info.musicInfo) }}
+        onCopyName={info => { handleShare(info.musicInfo) }}
       />
       <QualitySelect
         ref={qualitySelectRef}

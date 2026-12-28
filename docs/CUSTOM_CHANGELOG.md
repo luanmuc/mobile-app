@@ -1,3 +1,13 @@
+## [在线歌曲长按菜单精简 + 「添加列表」更名] `src/components/OnlineList/ListMenu.tsx`、`src/components/OnlineList/index.tsx`、`src/components/OnlineList/listAction.ts`、三语言、文档 - 2026-12-28
+
+**本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。
+
+- **菜单精简**：在线列表（搜索/排行榜/歌单/音源列表共用的 `OnlineList`）长按歌曲菜单仅保留「播放」「下载」「添加列表」「分享歌曲」4 项；移除「稍后播放」「歌曲详情」「清理缓存」「不喜欢」菜单项及对应回调/动作。
+- **文案更名**：三语 `add_to` 由「添加到... / 添加到... / Add to ...」改为「添加列表 / 新增清單 / Add to List」（仅在线列表与我的列表两个歌曲菜单使用）。
+- **作用范围**：「我的列表」`screens/Home/Views/Mylist/MusicList/ListMenu.tsx` 的完整菜单（移动、编辑元数据、删除、清理缓存、不喜欢等）保持不变；在线列表多选、下载、添加到歌单/收藏与分享能力不受影响。
+- **死代码清理**：`OnlineList/listAction.ts` 移除不再使用的 `handlePlayLater`、`handleShowMusicSourceDetail`、`clearMusicUrl`、`handleDislikeMusic` 及对应依赖导入；`OnlineList/index.tsx` 同步收敛 props。
+- **文档与验证**：FAQ 清理缓存入口说明改为「我的列表」歌曲菜单；`npm run preflight` **58 通过 / 0 失败 · 94.5s**（含 tsc/eslint 0 error）；`check_docs_consistency`、`check_truth_gates`、`check_assertion_ledger` 全一致（三语仍 1099 键、TS/TSX 558、脚本 59、台账 1378=1378）。
+
 ## [彻底移除「试听列表」：点击歌曲改走 TEMP，清理旧数据与备份/同步兼容] `src/store/list/*`、`src/core/list.ts`、`src/utils/listManage.ts`、`src/event/listEvent.ts`、`src/components/OnlineList/listAction.ts`、`src/screens/Home/Views/Search/MusicList.tsx`、`src/screens/Home/Views/Setting/settings/Backup/actions.ts`、`src/plugins/sync/listEvent.ts`、`src/config/migrate.ts`、三语言、门禁、文档 - 2026-12-28
 
 **本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。
