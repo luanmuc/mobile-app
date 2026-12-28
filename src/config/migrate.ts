@@ -1,5 +1,5 @@
 import { filterMusicList, toNewMusicInfo } from '@/utils'
-import { LIST_IDS, storageDataPrefix, storageDataPrefixOld } from '@/config/constant'
+import { LEGACY_DEFAULT_LIST_ID, LIST_IDS, storageDataPrefix, storageDataPrefixOld } from '@/config/constant'
 import { getAllKeys, getData, getDataMultiple, removeData, saveData } from '@/plugins/storage'
 import { allMusicList, listDataOverwrite, userLists } from '@/utils/listManage'
 import { saveListMusics, saveUserList } from '@/utils/data'
@@ -58,14 +58,12 @@ interface OldUserListInfo {
 }
  */
 export const getAllListData = async(): Promise<{
-  defaultList?: { list: any[] }
   loveList?: { list: any[] }
   tempList?: { list: any[] }
   userList?: OldUserListInfo[]
 }> => {
-  const defaultListKey = storageDataPrefixOld.list + 'default'
+  const defaultListKey = storageDataPrefixOld.list + LEGACY_DEFAULT_LIST_ID
   const loveListKey = storageDataPrefixOld.list + 'love'
-  let defaultList
   let loveList
   let userList = []
   let keys = await getAllKeys()
@@ -79,7 +77,7 @@ export const getAllListData = async(): Promise<{
   for (const [key, value] of listData) {
     switch (key) {
       case defaultListKey:
-        defaultList = value
+        // 试听列表（default）已下线：旧版数据直接丢弃，不迁移进收藏或用户列表
         break
       case loveListKey:
         loveList = value
@@ -104,7 +102,6 @@ export const getAllListData = async(): Promise<{
   })
 
   return {
-    defaultList,
     loveList,
     userList,
   }
@@ -117,12 +114,10 @@ export const getAllListData = async(): Promise<{
 export const migrateListData = async() => {
   const playList = await getAllListData()
   let listDataAll: LX.List.ListDataFull = {
-    defaultList: [],
     loveList: [],
     userList: [],
     tempList: [],
   }
-  if (playList.defaultList) listDataAll.defaultList = filterMusicList(playList.defaultList.list.map(m => toNewMusicInfo(m)))
   if (playList.loveList) listDataAll.loveList = filterMusicList(playList.loveList.list.map(m => toNewMusicInfo(m)))
   if (playList.userList) {
     listDataAll.userList = playList.userList.map(l => {
@@ -135,7 +130,7 @@ export const migrateListData = async() => {
   }
   listDataOverwrite(listDataAll)
   await saveUserList(userLists)
-  const allListIds = [LIST_IDS.DEFAULT, LIST_IDS.LOVE, ...userLists.map(l => l.id)]
+  const allListIds = [LIST_IDS.LOVE, ...userLists.map(l => l.id)]
   await saveListMusics([...allListIds.map(id => ({ id, musics: allMusicList.get(id) as LX.List.ListMusics }))])
   await removeData(storageDataPrefixOld.listSort)
 

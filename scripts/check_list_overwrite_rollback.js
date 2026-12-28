@@ -12,6 +12,7 @@
  *   A2 saveListMusics 失败 → 内存按快照重建 + 磁盘按快照重写
  *   A3 saveUserList 失败 → 同上
  *   A4 回滚自身也失败 → 内存仍必须恢复（同步段先于磁盘写回）
+ *   A5 旧同步 payload 的 defaultList（已下线的试听列表）被忽略，不写内存也不落库
  */
 'use strict'
 const fs = require('fs')
@@ -117,18 +118,16 @@ const buildEnv = () => {
   return { storage, listManage, ListEvent: listEvent.ListEvent }
 }
 
-/** 造初始数据：旧歌单 OLD + default/love 各有歌 */
+/** 造初始数据：旧歌单 OLD + love 各有歌（试听列表 default 已下线） */
 const seed = (env) => {
   const { listManage } = env
   listManage.userLists.splice(0, listManage.userLists.length, { id: 'OLD', name: '旧歌单', source: 'local', position: 1, locationUpdateTime: null })
   listManage.allMusicList.clear()
   listManage.allMusicList.set('OLD', [{ id: 's1', name: '旧歌1' }])
-  listManage.allMusicList.set('default', [{ id: 's2', name: '默认歌' }])
   listManage.allMusicList.set('love', [{ id: 's3', name: '喜欢歌' }])
 }
 
 const payload = () => ({
-  defaultList: [{ id: 'n1', name: '新默认' }],
   loveList: [{ id: 'n2', name: '新喜欢' }],
   userList: [{ id: 'NEW', name: '新歌单', list: [{ id: 'n3', name: '新歌1' }] }],
 })
@@ -147,6 +146,20 @@ check('A1 正常覆盖成功（基线）', async() => {
   assert((env.listManage.allMusicList.get('NEW') || []).length === 1, '新歌单歌曲未写入内存')
   assert(env.storage.state.counters.saveListMusics >= 1, '未落库歌曲')
   assert(env.storage.state.counters.saveUserList >= 1, '未落库用户列表')
+  assert(!env.listManage.allMusicList.has('default'), '试听列表 default 不应再写入内存')
+  assert(!env.storage.state.musicWrites.at(-1).some(d => d.id === 'default'), '试听列表 default 不应再落库')
+})
+
+check('A5 旧 payload 的 defaultList 被忽略', async() => {
+  const env = buildEnv()
+  seed(env)
+  await new env.ListEvent().list_data_overwrite({
+    ...payload(),
+    defaultList: [{ id: 'legacy', name: '旧试听' }],
+  })
+  assert(!env.listManage.allMusicList.has('default'), '旧 defaultList 不应写入内存')
+  assert(!env.storage.state.musicWrites.at(-1).some(d => d.id === 'default'), '旧 defaultList 不应落库')
+  assert(env.listManage.allMusicList.get('love')[0].id === 'n2', 'loveList 应正常覆盖')
 })
 
 check('A2 saveListMusics 失败 → 内存与磁盘按快照重建', async() => {

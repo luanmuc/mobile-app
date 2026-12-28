@@ -97,10 +97,9 @@ export const clearListMusics = async(ids: string[]) => {
  * @param listInfo
  * @param musics
  */
-export const overwriteList = async(listInfoFull: LX.List.MyDefaultListInfoFull | LX.List.MyLoveListInfoFull | LX.List.UserListInfoFull) => {
+export const overwriteList = async(listInfoFull: LX.List.MyLoveListInfoFull | LX.List.UserListInfoFull) => {
   let userListInfo
   switch (listInfoFull.id) {
-    case LIST_IDS.DEFAULT:
     case LIST_IDS.LOVE:
       break
 
@@ -162,7 +161,7 @@ export const setUserList = (lists: LX.List.UserListInfo[]) => {
 }
 
 /**
- * 设置临时列表内歌曲
+ * 设置播放列表（TEMP）内歌曲
  * @param id
  * @param list
  */

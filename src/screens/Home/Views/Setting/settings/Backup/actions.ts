@@ -1,5 +1,5 @@
-import { LIST_IDS } from '@/config/constant'
-import { createList, getListMusics, overwriteList, overwriteListFull, overwriteListMusics } from '@/core/list'
+import { LEGACY_DEFAULT_LIST_ID, LIST_IDS } from '@/config/constant'
+import { createList, getListMusics, overwriteList, overwriteListFull } from '@/core/list'
 import { filterMusicList, fixNewMusicInfoQuality, toNewMusicInfo } from '@/utils'
 import { log } from '@/utils/log'
 import { confirmDialog, handleReadFile, handleSaveFile, showImportTip, toast } from '@/utils/tools'
@@ -9,7 +9,6 @@ import { logger, toLogText } from '@/utils/logger'
 
 const getAllLists = async() => {
   const lists = []
-  lists.push(await getListMusics(listState.defaultList.id).then(musics => ({ ...listState.defaultList, list: musics })))
   lists.push(await getListMusics(listState.loveList.id).then(musics => ({ ...listState.loveList, list: musics })))
 
   for await (const list of listState.userList) {
@@ -21,7 +20,8 @@ const getAllLists = async() => {
 const importOldListData = async(lists: any[]) => {
   const allLists = await getAllLists()
   const failed: string[] = []
-  for (const list of lists) {
+  for (const list of lists ?? []) {
+    if (list?.id === LEGACY_DEFAULT_LIST_ID) continue
     try {
       const targetList = allLists.find(l => l.id == list.id)
       if (targetList) {
@@ -46,14 +46,15 @@ const importOldListData = async(lists: any[]) => {
   // A05-003：原 allLists.shift()! 在过滤后为空时会解引用 undefined（运行期 TypeError）；
   // 且逐条 try/catch 把坏列表静默跳过，用户不知道备份数据有部分没导进来。
   if (failed.length) log.warn(`[backup] 导入时跳过 ${failed.length} 个异常列表：${failed.join(', ')}`)
-  const defaultList = allLists.shift()?.list ?? []
-  const loveList = allLists.shift()?.list ?? []
-  await overwriteListFull({ defaultList, loveList, userList: allLists as LX.List.UserListInfoFull[] })
+  const loveList = allLists.find(l => l.id === LIST_IDS.LOVE)?.list ?? []
+  const userList = allLists.filter(l => l.id !== LIST_IDS.LOVE)
+  await overwriteListFull({ loveList, userList: userList as LX.List.UserListInfoFull[] })
 }
-const importNewListData = async(lists: Array<LX.List.MyDefaultListInfoFull | LX.List.MyLoveListInfoFull | LX.List.UserListInfoFull>) => {
+const importNewListData = async(lists: Array<LX.List.MyLoveListInfoFull | LX.List.UserListInfoFull>) => {
   const allLists = await getAllLists()
   const failed: string[] = []
-  for (const list of lists) {
+  for (const list of lists ?? []) {
+    if (list?.id === LEGACY_DEFAULT_LIST_ID) continue
     try {
       const targetList = allLists.find(l => l.id == list.id)
       if (targetList) {
@@ -78,9 +79,9 @@ const importNewListData = async(lists: Array<LX.List.MyDefaultListInfoFull | LX.
   // A05-003：原 allLists.shift()! 在过滤后为空时会解引用 undefined（运行期 TypeError）；
   // 且逐条 try/catch 把坏列表静默跳过，用户不知道备份数据有部分没导进来。
   if (failed.length) log.warn(`[backup] 导入时跳过 ${failed.length} 个异常列表：${failed.join(', ')}`)
-  const defaultList = allLists.shift()?.list ?? []
-  const loveList = allLists.shift()?.list ?? []
-  await overwriteListFull({ defaultList, loveList, userList: allLists as LX.List.UserListInfoFull[] })
+  const loveList = allLists.find(l => l.id === LIST_IDS.LOVE)?.list ?? []
+  const userList = allLists.filter(l => l.id !== LIST_IDS.LOVE)
+  await overwriteListFull({ loveList, userList: userList as LX.List.UserListInfoFull[] })
 }
 
 /**
@@ -90,6 +91,11 @@ const importNewListData = async(lists: Array<LX.List.MyDefaultListInfoFull | LX.
  * @returns
  */
 export const handleImportListPart = async(listData: LX.ConfigFile.MyListInfoPart['data'], position: number = listState.userList.length) => {
+  if (listData.id === LEGACY_DEFAULT_LIST_ID) {
+    log.warn('[backup] 试听列表已下线，忽略旧版试听列表片段导入')
+    toast(global.i18n.t('setting_backup_part_import_list_tip_error'))
+    return
+  }
   const targetList = listState.allList.find(l => l.id === listData.id)
   if (targetList) {
     const confirm = await confirmDialog({
@@ -144,9 +150,9 @@ const importPlayList = async(path: string) => {
   }
 
   switch (configData.type) {
-    case 'defautlList': // 兼容0.6.2及以前版本的列表数据
-      if (!await showConfirm()) return true
-      await overwriteListMusics(LIST_IDS.DEFAULT, filterMusicList((configData.data as LX.List.MyDefaultListInfoFull).list.map(m => toNewMusicInfo(m))))
+    case 'defautlList': // 旧版试听列表备份已随功能下线停止导入
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      showImportTip(configData.type)
       break
     case 'playList':
       if (!await showConfirm()) return true
@@ -160,15 +166,18 @@ const importPlayList = async(path: string) => {
       break
     case 'allData':
       if (!await showConfirm()) return true
-      // 兼容0.6.2及以前版本的列表数据
-      if (configData.defaultList) await overwriteListMusics(LIST_IDS.DEFAULT, filterMusicList((configData.defaultList as LX.List.MyDefaultListInfoFull).list.map(m => toNewMusicInfo(m))))
+      // 兼容0.6.2及以前版本的列表数据：其中的试听列表（default）条目已随功能下线忽略
       // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      else await importOldListData(configData.playList)
+      if (configData.playList) await importOldListData(configData.playList)
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      else showImportTip(configData.type)
       break
     case 'allData_v2':
       if (!await showConfirm()) return true
       // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      await importNewListData(configData.playList)
+      if (configData.playList) await importNewListData(configData.playList)
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+      else showImportTip(configData.type)
       break
     case 'playListPart':
       configData.data.list = filterMusicList((configData.data as LX.ConfigFile.MyListInfoPart['data']).list.map(m => toNewMusicInfo(m)))

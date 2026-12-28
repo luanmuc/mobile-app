@@ -83,7 +83,6 @@ export default forwardRef<ModalType, {}>((props, ref) => {
 
   const listName = useMemo(() => {
     switch (listId) {
-      case LIST_IDS.DEFAULT: return listState.defaultList.name
       case LIST_IDS.LOVE: return listState.loveList.name
       case LIST_IDS.TEMP: return listState.tempList.name
       case LIST_IDS.DOWNLOAD: return t('nav_download')

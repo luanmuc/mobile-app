@@ -1,3 +1,14 @@
+## [彻底移除「试听列表」：点击歌曲改走 TEMP，清理旧数据与备份/同步兼容] `src/store/list/*`、`src/core/list.ts`、`src/utils/listManage.ts`、`src/event/listEvent.ts`、`src/components/OnlineList/listAction.ts`、`src/screens/Home/Views/Search/MusicList.tsx`、`src/screens/Home/Views/Setting/settings/Backup/actions.ts`、`src/plugins/sync/listEvent.ts`、`src/config/migrate.ts`、三语言、门禁、文档 - 2026-12-28
+
+**本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。
+
+- **列表状态与类型**：删除 `LIST_IDS.DEFAULT`、`MyDefaultListInfo(Full)`、`listState.defaultList` 与 `allList` 里的试听列表项；`useMyList` 不再过滤/重命名首位，直接展示「我的收藏」+ 用户列表；新增 `LEGACY_DEFAULT_LIST_ID='default'`，仅用于识别并丢弃旧数据/旧备份/旧同步协议条目。
+- **点击播放**：`OnlineList/listAction.ts::handlePlay` 不再 `addListMusics(DEFAULT)`，改为写入 TEMP 播放列表并播放；搜索页 `Search/MusicList.tsx` 补 `onPlayList`（点歌曲按设置播放当前搜索结果列表，缓存命中/切词切源同步查询信息）；长按单曲播放/关闭整列表播放时仅单曲进播放列表（TEMP），不写持久化列表；排行榜/歌单沿用已有 TEMP 范式。
+- **旧数据清理与兼容**：`dataInit.ts` 启动删除旧 `@list__default` 缓存键；`config/migrate.ts` 迁移旧 v1.0.0 数据时丢弃 default；`utils/data.ts` 旧上次停留 `default` 归到 `love`；`core/init/player/playInfo.ts` 跳过旧 `listId=default` 恢复；`event/listEvent.ts` 列表被删时回退 `love`。
+- **备份/同步**：列表备份导出移除试听列表；导入改为按 id 匹配 `love`/用户列表，旧 `playList_v2`/`playList` 里的 default 条目忽略；旧 `defautlList` 单列表备份停止导入并给出类型提示，旧 `allData` 仅导入 `playList`，`playListPart*` 的 default 片段拒绝并提示导入失败；同步 `getLocalListData` 仍发送空 `defaultList: []` 占位保持旧桌面端/同步服务 wire 兼容，接收时忽略该字段。
+- **UI/三语/门禁/文档**：`PlayListModal`、`ActiveList`、`MyList/ListMenu`、`ListMusicSort` 清理 default 分支/注释；三语删除 `list_name_default`（1100→1099）；`scripts/check_list_overwrite_rollback.js` 扩为 A1~A5（新增旧 payload defaultList 忽略）**5/0**；`AUDIT_PLAN.md` 6b 1377→1378、6c 802 条，`STRESS_PLAN.md`/`FAQ.md`/`DOWNLOAD_DESIGN.md`/`AGENTS.md` 同步。
+- **验证**：`npm run preflight` **58 通过 / 0 失败 · 97.6s**（含 tsc 0 error、eslint 0 error、`check_list_overwrite_rollback` 5/0）；`check_truth_gates` 全一致、`check_docs_consistency` 18 篇一致、`docs-audit` 硬失败 0（`SYNC_POINTS` 旧黄项沿用）；`check_assertion_ledger` **54 一致 / 0 漂移 / 0 失败**（1378=1378）。
+
 ## [文档同步：音源 v10.15.0 机制吸收：降档延迟结算 + 应急探测 + 试听早拒] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-28
 
 **本地提交（未推送）**：源仓 v10.15.0 文档同步（App 运行时零改动）。源仓吸收三项机制：①请求高音质时实交付降档只作候选，`raceMatchWaitMs` 窗口等仍在飞/未启动同档主源，候选按 `ID+精确(3) > ID+降档(2) > 搜索+精确(1) > 搜索+降档(0)` 只升不降，仅 ID+精确直接首胜；②整档候选因 `open`/`resolve-dead`/`play-dead` 全被挡时每平台 30s 一次放行健康最优源应急探测（跳过资格/熔断/dead 门禁但保留预览冷却/限流，成功正常 `recordSuccess`、失败只记 `source_result` 不增 failureCount/不刷冷却，429/关源/短路不参与）；③酷我 `bitrate$0/$1` 在 Range 探针前早拒 `PREVIEW_FRAGMENT` 并保留 `fragmentUrl` 兜底资格。新增 `test/audit/v1015-mechanisms.js` 10/0，`e-extra` 适配应急语义 92/0；产物 553463 bytes / 11544 行，`@version 10.15.0`，契约 19/19/0、默认开启 16、端点 34 / HostKeeper 26 不变。

@@ -9,7 +9,7 @@ import { getDislikeInfo, setDislikeInfo } from '@/core/dislikeList'
 import { unlink } from '@/utils/fs'
 import { TEMP_FILE_PATH } from '@/utils/tools'
 import { getData, removeData } from '@/plugins/storage'
-import { storageDataPrefix } from '@/config/constant'
+import { LEGACY_DEFAULT_LIST_ID, storageDataPrefix } from '@/config/constant'
 import { initDownloadList } from '@/core/downloadManager'
 // import { play, playList } from '../player/player'
 
@@ -29,6 +29,8 @@ const LEGACY_BATTERY_TIP_HIDDEN_KEY = '@has_set_battery_tip_hidden'
 // }
 
 export default async(appSetting: LX.AppSetting) => {
+  // 试听列表（default）已下线：清理旧版本遗留的本地歌曲缓存键，避免不可见数据继续占用空间
+  await removeData(storageDataPrefix.list + LEGACY_DEFAULT_LIST_ID).catch(() => {})
   // 迁移旧版自动隐藏标记：清掉旧隐藏位，让首次播放/后台播放恢复电池优化提醒
   const hasLegacyBatteryTipHidden = await getData<string>(LEGACY_BATTERY_TIP_HIDDEN_KEY)
   if (hasLegacyBatteryTipHidden) {

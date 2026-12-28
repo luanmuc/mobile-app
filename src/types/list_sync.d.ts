@@ -27,7 +27,10 @@ declare namespace LX {
       | SyncAction<'list_music_overwrite', LX.List.ListActionMusicOverwrite>
       | SyncAction<'list_music_clear', LX.List.ListActionMusicClear>
 
-      type ListData = Omit<LX.List.ListDataFull, 'tempList'>
+      type ListData = Omit<LX.List.ListDataFull, 'tempList'> & {
+        /** 兼容旧版本同步协议的对端字段；本端已移除试听列表，读取时忽略、发送时恒为空数组 */
+        defaultList?: LX.Music.MusicInfo[]
+      }
       type SyncMode = 'merge_local_remote'
       | 'merge_remote_local'
       | 'overwrite_local_remote'

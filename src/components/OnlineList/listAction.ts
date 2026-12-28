@@ -1,9 +1,8 @@
 import { LIST_IDS } from '@/config/constant'
-import { addListMusics } from '@/core/list'
+import { setTempList } from '@/core/list'
 import { playList, playNext } from '@/core/player/player'
 import { addTempPlayList } from '@/core/player/tempPlayList'
 import settingState from '@/store/setting/state'
-import { getListMusicSync } from '@/utils/listManage'
 import { confirmDialog, openUrl, shareMusic, toast } from '@/utils/tools'
 import { addDislikeInfo, hasDislike } from '@/core/dislikeList'
 import playerState from '@/store/player/state'
@@ -12,12 +11,9 @@ import { toOldMusicInfo } from '@/utils'
 import { clearMusicUrlByMusic } from '@/utils/data'
 
 export const handlePlay = (musicInfo: LX.Music.MusicInfoOnline) => {
-  // A09-006：原实现只有 .then，addListMusics 失败（写库异常/列表不存在）被静默吞掉 ——
-  // 用户点了没反应也没有提示。补 catch。
-  void addListMusics(LIST_IDS.DEFAULT, [musicInfo], settingState.setting['list.addMusicLocationType']).then(() => {
-    const index = getListMusicSync(LIST_IDS.DEFAULT).findIndex(m => m.id == musicInfo.id)
-    if (index < 0) return
-    void playList(LIST_IDS.DEFAULT, index)
+  // 试听列表已下线：单曲播放改走临时播放队列（TEMP），不再向持久化列表写入
+  void setTempList(`single__${Date.now()}`, [musicInfo]).then(async() => {
+    await playList(LIST_IDS.TEMP, 0)
   }).catch(() => {
     toast(global.i18n.t('list_edit_action_tip_move_failed'))
   })

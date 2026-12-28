@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R108（2026-12-28，本地提交未推送）**：彻底移除「试听列表」（defaultList）：去掉列表状态/类型/点击播放依赖（点击歌曲改走 TEMP 播放列表，搜索页补 onPlayList），备份导出不再含试听列表、旧备份/旧同步 payload 的 default 条目忽略，启动清理旧 `@list__default` 并跳过旧播放进度指向的 default；同步 wire 保留空 defaultList 兼容占位；三语 1100→**1099**（删 list_name_default）；`check_list_overwrite_rollback` 4→**5**（新增 A5 旧 payload defaultList 忽略），6b 1377→**1378**、6c 52 脚本 / **802** 条；TS/TSX **558** 不变。
 > - **R107（2026-12-27，已推送并发布 v1.9.4-b24）**：App 权限流程审计修复：首启权限迁到协议同意且授权解锁后（仅 Android 10- 存储说明一次、`@startup_permission_tip` 持久化跳过）；Manifest 移除未使用的 `READ_MEDIA_AUDIO/IMAGES/VIDEO`；Android 11+「所有文件访问」/「安装未知应用」原生直达设置页 + `AppState` 返回重查自动继续；`ChoosePath`/下载设置/下载目录/本地扫描统一权限口径并修复永久拒绝无法继续；扫码相机被拒增加「去系统设置授权相机」；安装 APK 前检查安装未知应用；移除首启自动隐藏电池优化提示并迁移旧隐藏标记；清缓存同步重置启动权限提示；三语 1093→**1100**；新增 `check_permissions_flow` **16/0**（PRM1~PRM16），`check_*.js` 58→**59**，6b 1361→**1377** 条，6c 51→**52** 脚本 / 785→**801** 条。
 > - **R105（2026-12-23，本地提交未推送）**：App 下载功能审计 D1~D18 全量修复：attemptId 代次隔离、FileProvider 兜底、Android 11+ 全文件权限预检与写探针、仅网络退避重试、授权门禁/激活唤醒队列、健康 context=download、下载列表回传子源/音质/试听、同名冲突短后缀、目标卷空间预留、单 SectionList、QualitySelect 空态禁用、启动自动继续开关；三语 1089→**1093**（`dl_*` 107）；独立探针 15/0、下载既有检查全绿；`downloadManager.ts` 998→1314 行。
 > - **R104（2026-12-23，本地提交未推送）**：App「音源健康」定制功能审计全量修复（主状态消费 `eligible`、平台风险/受限展示、真机摘要 fragment/preview 与 chain by_context、启动恢复竞态、刷新 loading 独立、暂停源点击语义、配置弹窗凭据清除/只提交变更/主题色、6 源三语名称、日志倒序读取）+ 同步源仓 v10.6.1 `byQuality` 透出 `definitiveFail/linkExpired`；三语 1075→**1089**；`ui_mapping` 16、`digest` 13、`source_config_contract` 36。
@@ -25,7 +26,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1100 键**、TS/TSX **558 文件**、`scripts/check_*.js` **59 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1377 条 = 计数型 576（文件 558 + 文档 18）+ 非计数型断言 801 条**（6c 逐 ID 实算 52 脚本 / 801 条），算式 `1377 − 576 = 801` 自洽
+> - 硬数字：三语各 **1099 键**、TS/TSX **558 文件**、`scripts/check_*.js` **59 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1378 条 = 计数型 576（文件 558 + 文档 18）+ 非计数型断言 802 条**（6c 逐 ID 实算 52 脚本 / 802 条），算式 `1378 − 576 = 802` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -69,7 +70,7 @@
 | A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 10/0 |
 | A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 |
 | A-A07 | 配置契约 | `sourceConfig.ts` | `check_source_config_contract` 36/0；41 键（32 数字 + 9 布尔）三语 |
-| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1100 键、无重复、无缺占位符 |
+| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1099 键、无重复、无缺占位符 |
 | A-A09 | 播放/媒体/预算 | `playback*`、`media*` | 20/0、20/0、6/0 |
 | A-A10 | 日志目录/隐私 | `check_log_directory` | 15/0；无 URL/歌名/歌手 |
 | A-A11 | 仓库完成度 | 全仓 TODO/占位/半成品 | 逐条定性 |
@@ -185,7 +186,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 
 ### 6b. 全量脚本台账（59 个 `check_*.js`）
 
-> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（52 个脚本 / 801 条，ID 多重集）。
+> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（52 个脚本 / 802 条，ID 多重集）。
 
 | 脚本 | 条数 | 守什么 |
 |---|---:|---|
@@ -210,7 +211,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_source_config_contract` | 36 | 41 键（32 数字 + 9 布尔 + 2 凭据）/ 单位 / 三语 / 资格裁决 / pickChangedUpdates |
 | `check_source_contract` | 15 | 14 action + au 默认下线（P1-A5） / envelope / fallbackOwner |
 | `check_source_update_logic` | 44 | 更新逻辑 / 无指纹机制 |
-| `check_list_overwrite_rollback` | 4 | 歌单全量覆盖：正常路径基线 / saveListMusics 失败回滚 / saveUserList 失败回滚 / 回滚自身失败时内存仍恢复 |
+| `check_list_overwrite_rollback` | 5 | 歌单全量覆盖：正常路径基线 / 旧 payload 的 defaultList 忽略 / saveListMusics 失败回滚 / saveUserList 失败回滚 / 回滚自身失败时内存仍恢复 |
 | `check_flipper_stub` | 4 | release 空桩：import 全限定名 / 桩目录与 package 对齐 / 旧位置无重复类 / flipper 仅 debug 引入 |
 | `check_playback_cache_guard` | 8 | **v9.1 新增**：URL 缓存三处命中点（`online.ts:70`、`utils.ts:419`、`utils.ts:209`）必须过 `isPlayableCandidate`；判不过要 `deleteMusicUrl` 清缓存；取链结果也过 `classifyUnusableUrl`；**G7 断言 `PlaybackError` 必须清当前歌曲缓存**（否则「命中死链→失败→缓存还在」无限循环）；含负向自检 |
 | `check_playback_flow_repair` | 10 | **2026-12-26 播放全流程审计修复回归（PF1~PF10）**：错误码/限流/瞬时错误分类（只重试 NETWORK_ERROR/SERVER_ERROR 一次，确定性/超时/预算错误不重试）；URL 缓存带时间戳+高/低档 TTL+旧裸字符串失效；子源停用判定与按子源清缓存；跨档缓存命中并回传实际档位；停用子源缓存跳过并清理后重取；取链中暂停/切歌取消在途请求且晚到 URL 不起播；失败 5s 定时器可被 pause 清理；首曲 `isPlay=false` 也启动 25s 看门狗、切歌清看门狗；最终错误使用可取消 5s 定时器；预加载抛错释放锁 |
@@ -238,14 +239,14 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_release_state_contract` | 6 | versionCode / README 同步 / 同步正则与文案不漂移 |
 | `check_license_system` | 10 | **L1~L10（离线授权）**：真跑 keygen→issue→verify→revoke（含改一位即拒）→ selftest 29 条真密码学断言 → 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → `--qr` 生成 PNG 二维码与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 |
 | `check_license_stress` | 18 | **S29 LS1~LS18（离线授权压测）**：2000 次验签 / 2000 次单字符篡改必拒 / 200 并发 / 2000 条吊销清单×1000 次查询 / 1MB 与 10MB 垃圾输入 / 10 万字符备注 / 500 组随机 fuzz / seq 边界（含 NaN）/ 1 万设备码派生 / 20 轮 100KB 往返 / 原型污染 / 中文 emoji / 两段码拼接 / 过期矩阵 / seq=2³¹；LS17/LS18 静态守 O(n²) 回退 |
-| `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语 1100 键一致 |
+| `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语键数一致（当前 1099） |
 | `check_docs_consistency` | 18 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
 | `check_cross_repo_health_roundtrip` | 4 | X1~X3 健康态往返（需双仓） |
 | `check_truth_gates` | 14 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
-### 6c. 断言 ID 台账（52 个脚本 / 801 条，ID 多重集）
+### 6c. 断言 ID 台账（52 个脚本 / 802 条，ID 多重集）
 
 > 6b 只比「条数」，抓不到**数量不变但某条断言被换掉**（把 HS3 换成 HS9、把 D5 改名 D5x）。
 > 本节要的是身份：每个脚本输出的 `✓ ID` / `✅ [ID]` 必须与下表**逐个 ID、逐个次数**相同。
@@ -253,7 +254,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 口径是**多重集**：同一个 ID 可以挂多条子断言（`H7×6`、`H6×7`、`I05×11` 表示该 ID 被印了这么多次），
 > 只比「ID 出现过」抓不到少一条子断言，所以连**次数**一起钉住。
 >
-> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（52 个 / 801 条）。尚未覆盖的脚本有断言不印 ID，
+> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（52 个 / 802 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
 > **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 558）、
@@ -293,7 +294,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_source_config_contract` | 36 | SC01 SC02 SC03 SC04 SC05 SC06 SC07 SC08 SC09 SC10 SC11 SC12 SC13 SC14 SC15 SC16 SC17 SC18 SC19 SC20 SC21 SC22 SC23 SC24 SC25 SC26 SC27 SC28 SC29 SC30 SC31 SC32 SC33 SC34 SC35 SC36 |
 | `check_source_contract` | 15 | P0-A1 P0-A2 P0-A3 P0-A4×4 P0-A5 P0-A6 P0-A7 P1-A1 P1-A2 P1-A3 P1-A4 P1-A5 |
 | `check_source_update_logic` | 44 | U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 U12 U13 U14 U15 U16 U17 U18 U19 U20 U22 U23 U24 U25 U26 U27 U28 U29 U30 U31 U32 U33 U34 U35 U36 U37 U38 U39 U40 U41 U42 U43 U44 U45 |
-| `check_list_overwrite_rollback` | 4 | A1 A2 A3 A4 |
+| `check_list_overwrite_rollback` | 5 | A1 A2 A3 A4 A5 |
 | `check_flipper_stub` | 4 | F1 F2 F3 F4 |
 | `check_playback_cache_guard` | 8 | G1 G2 G3 G4 G4b G5 G6 G7 |
 | `check_playback_flow_repair` | 10 | PF1 PF2 PF3 PF4 PF5 PF6 PF7 PF8 PF9 PF10 |

@@ -77,7 +77,6 @@ export default forwardRef<ListMenuType, ListMenuProps>(({
     let local_file = !listState.fetchingListStatus[listInfo.id]
     let userList: LX.List.UserListInfo
     switch (listInfo.id) {
-      case LIST_IDS.DEFAULT:
       case LIST_IDS.LOVE:
         break
       default:

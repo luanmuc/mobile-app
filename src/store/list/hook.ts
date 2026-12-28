@@ -3,14 +3,9 @@ import state, { type InitState } from './state'
 import { getListMusics } from '@/core/list'
 import { LIST_IDS } from '@/config/constant'
 
-// 定制：砍掉「试听列表」（defaultList），我的列表只保留「我的收藏」与用户列表
-const filterList = (lists: InitState['allList']) => lists.filter(l => l.id != LIST_IDS.DEFAULT)
-
-// 定制：过滤后首位（我的收藏）重命名 + 返回副本（不直接修改全局 state 对象）
+// 定制：我的列表只包含「我的收藏」与用户列表；收藏按当前语言重命名并返回副本（不直接修改全局 state 对象）
 const renameLoveList = (lists: InitState['allList']) => {
-  const _lists = filterList(lists)
-  if (!_lists.length) return []
-  return _lists.map((list, idx) => idx == 0 ? { ...list, name: global.i18n.t('list_name_love') } : list)
+  return lists.map(list => list.id == LIST_IDS.LOVE ? { ...list, name: global.i18n.t('list_name_love') } : list)
 }
 
 export const useMyList = () => {

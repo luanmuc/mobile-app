@@ -8,12 +8,14 @@ export const SPLIT_CHAR = {
 } as const
 
 export const LIST_IDS = {
-  DEFAULT: 'default',
   LOVE: 'love',
   TEMP: 'temp',
   DOWNLOAD: 'download',
   PLAY_LATER: null,
 } as const
+
+// 试听列表（default）已下线，仅用于识别并丢弃旧本地数据、旧备份与旧同步协议里的历史条目
+export const LEGACY_DEFAULT_LIST_ID = 'default'
 
 // export const COMPONENT_IDS = {
 //   home: 'home',

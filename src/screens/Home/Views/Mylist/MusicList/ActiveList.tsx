@@ -31,8 +31,6 @@ export default forwardRef<ActiveListType, ActiveListProps>(({ onShowSearchBar, o
     switch (currentListId) {
       case LIST_IDS.TEMP:
         return global.i18n.t('list_name_temp')
-      case LIST_IDS.DEFAULT:
-        return global.i18n.t('list_name_default')
       case LIST_IDS.LOVE:
         return global.i18n.t('list_name_love')
       default:

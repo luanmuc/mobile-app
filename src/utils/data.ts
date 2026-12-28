@@ -1,5 +1,5 @@
 import { getData, saveData, getAllKeys, removeDataMultiple, saveDataMultiple, removeData, getDataMultiple } from '@/plugins/storage'
-import { DEFAULT_SETTING, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
+import { DEFAULT_SETTING, LEGACY_DEFAULT_LIST_ID, LIST_IDS, storageDataPrefix, type NAV_ID_Type } from '@/config/constant'
 import { throttle } from './common'
 import { buildOverwrittenApiInfo } from '@/core/init/userApi/builtinSource'
 import { readSourceHealthControls } from '@/core/sourceHealthPersistence'
@@ -33,7 +33,6 @@ const userApiPrefix = storageDataPrefix.userApi
 const openStoragePathPrefix = storageDataPrefix.openStoragePath
 const selectedManagedFolderPrefix = storageDataPrefix.selectedManagedFolder
 
-// const defaultListKey = listPrefix + 'default'
 // const loveListKey = listPrefix + 'love'
 
 let listPosition: LX.List.ListPositionInfo
@@ -110,8 +109,8 @@ const saveListPrevSelectIdThrottle = throttle(() => {
 export const getListPrevSelectId = async() => {
   // eslint-disable-next-line require-atomic-updates
   listPrevSelectId ??= (await getData<string>(listPrevSelectIdKey)) ?? LIST_IDS.LOVE
-  // 定制：默认/上次选择为「试听列表」（default）时归到「我的收藏」（love），配合砍掉试听列表
-  return listPrevSelectId == LIST_IDS.DEFAULT ? LIST_IDS.LOVE : (listPrevSelectId || LIST_IDS.LOVE)
+  // 定制：试听列表（default）已下线，旧版上次停留为 default 时归到「我的收藏」（love）
+  return listPrevSelectId == LEGACY_DEFAULT_LIST_ID ? LIST_IDS.LOVE : (listPrevSelectId || LIST_IDS.LOVE)
 }
 export const saveListPrevSelectId = (id: string) => {
   listPrevSelectId = id

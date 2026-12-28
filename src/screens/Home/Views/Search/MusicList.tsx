@@ -1,6 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import OnlineList, { type OnlineListType, type OnlineListProps } from '@/components/OnlineList'
 import { search } from '@/core/search/music'
+import { setTempList } from '@/core/list'
+import { playList } from '@/core/player/player'
+import { LIST_IDS } from '@/config/constant'
+import { toast } from '@/utils/tools'
 import searchMusicState, { type Source } from '@/store/search/music/state'
 
 // export type MusicListProps = Pick<OnlineListProps,
@@ -21,6 +25,9 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
   const reqSeq = useRef(0)
   useImperativeHandle(ref, () => ({
     async loadList(text, source) {
+      // 切词/切源/命中缓存时都同步当前查询信息，供点击整列表播放与刷新/加载更多使用
+      searchInfoRef.current.text = text
+      searchInfoRef.current.source = source
       // const listDetailInfo = searchMusicState.listDetailInfo
       listRef.current?.setList([], false, source == 'all')
       if (searchMusicState.searchText == text && searchMusicState.source == source && searchMusicState.listInfos[searchMusicState.source]!.list.length) {
@@ -30,8 +37,6 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
       } else {
         listRef.current?.setStatus('loading')
         const page = 1
-        searchInfoRef.current.text = text
-        searchInfoRef.current.source = source
         const seq = ++reqSeq.current
         return search(text, page, source).then((list) => {
           // const result = setListInfo(listDetail, id, page)
@@ -55,6 +60,17 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
     }
   }, [])
 
+
+  const handlePlayList: OnlineListProps['onPlayList'] = (index) => {
+    const { text, source } = searchInfoRef.current
+    const list = searchMusicState.listInfos[source]?.list ?? []
+    if (!list.length) return
+    void setTempList(`search__${source}__${text}`, [...list]).then(async() => {
+      await playList(LIST_IDS.TEMP, index)
+    }).catch(() => {
+      toast(global.i18n.t('songlist_action_failed'))
+    })
+  }
 
   const handleRefresh: OnlineListProps['onRefresh'] = () => {
     const page = 1
@@ -86,6 +102,7 @@ export default forwardRef<MusicListType, {}>((props, ref) => {
 
   return <OnlineList
     ref={listRef}
+    onPlayList={handlePlayList}
     onRefresh={handleRefresh}
     onLoadMore={handleLoadMore}
     checkHomePagerIdle
