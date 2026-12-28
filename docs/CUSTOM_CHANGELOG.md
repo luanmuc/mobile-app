@@ -1,3 +1,7 @@
+## [文档同步：音源 v10.15.0 机制吸收：降档延迟结算 + 应急探测 + 试听早拒] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-28
+
+**本地提交（未推送）**：源仓 v10.15.0 文档同步（App 运行时零改动）。源仓吸收三项机制：①请求高音质时实交付降档只作候选，`raceMatchWaitMs` 窗口等仍在飞/未启动同档主源，候选按 `ID+精确(3) > ID+降档(2) > 搜索+精确(1) > 搜索+降档(0)` 只升不降，仅 ID+精确直接首胜；②整档候选因 `open`/`resolve-dead`/`play-dead` 全被挡时每平台 30s 一次放行健康最优源应急探测（跳过资格/熔断/dead 门禁但保留预览冷却/限流，成功正常 `recordSuccess`、失败只记 `source_result` 不增 failureCount/不刷冷却，429/关源/短路不参与）；③酷我 `bitrate$0/$1` 在 Range 探针前早拒 `PREVIEW_FRAGMENT` 并保留 `fragmentUrl` 兜底资格。新增 `test/audit/v1015-mechanisms.js` 10/0，`e-extra` 适配应急语义 92/0；产物 553463 bytes / 11544 行，`@version 10.15.0`，契约 19/19/0、默认开启 16、端点 34 / HostKeeper 26 不变。
+
 ## [文档同步：音源 v10.14.1 ADTS AAC 12 秒试听识别修复] `docs/MUSIC_SOURCE_GUIDE.md` - 2026-12-27
 
 **本地提交（未推送）**：源仓 v10.14.1 文档同步（App 运行时零改动）。真机反馈《后海里没有海(DJ河马版)》何小北在「酷我音乐 · 念心 MCP / FLAC」只播 12 秒且无「试听」标：实测念心 FLAC 档间歇返回 76,766B / 12.04s 裸 ADTS AAC 试听（`audio/x-aac`，落地 `.../lx/resource/...aac`），320k/128k 为整曲；根因是 `sniffAudioBytes` 不解析 ADTS AAC，`durationSec=null`，App 缺 `interval` 时比例/绝对下限/字节保底全部跳过。源仓修复：`08-media-parse.js` 新增 `parseAdtsAacInfo`，`08-media.js` 识别 `aac`，`15-verify.js` 补 AAC 档位映射与无原曲小体积保底 `PREVIEW_FRAGMENT`；`test/audit/nianxin-preview-floor.js` 新增 P12~P16（22/0）；产物 549676 bytes / 11488 行，`@version 10.14.1`，契约 19/19/0、默认开启 16、端点 34 / HostKeeper 26 不变。注意：App URL 缓存高音质 TTL 30min，真机此前缓存的旧 12s 链接需清缓存或等过期后重取。
