@@ -12,7 +12,7 @@ import { getTheme } from '@/theme/themes'
 import { applyTheme } from '@/core/theme'
 import { createStyle } from '@/utils/tools'
 
-type OpacitySettingKey = 'theme.bgOpacity' | 'theme.sidebarBgOpacity' | 'theme.playBgOpacity' | 'theme.settingsBgOpacity'
+type OpacitySettingKey = 'theme.bgOpacity' | 'theme.playerbarBgOpacity' | 'theme.sidebarBgOpacity' | 'theme.playBgOpacity' | 'theme.settingsBgOpacity'
 
 const OpacitySlider = memo(({
   settingKey,
@@ -44,6 +44,9 @@ const OpacitySlider = memo(({
     switch (settingKey) {
       case 'theme.bgOpacity':
         updateSetting({ 'theme.bgOpacity': value })
+        break
+      case 'theme.playerbarBgOpacity':
+        updateSetting({ 'theme.playerbarBgOpacity': value })
         break
       case 'theme.sidebarBgOpacity':
         updateSetting({ 'theme.sidebarBgOpacity': value })
@@ -87,6 +90,11 @@ export default memo(() => {
       {
         theme['bg-image']
           ? <OpacitySlider settingKey="theme.bgOpacity" title={t('setting_basic_theme_bg_opacity')} defaultValue={100} />
+          : null
+      }
+      {
+        theme['playerbar-bg-image']
+          ? <OpacitySlider settingKey="theme.playerbarBgOpacity" title={t('setting_basic_theme_playerbar_bg_opacity')} defaultValue={60} />
           : null
       }
       {

@@ -421,6 +421,7 @@
   "setting_basic_startup_push_play_detail_screen": "Open the playback detail page on startup",
   "setting_basic_theme": "Theme",
   "setting_basic_theme_bg_opacity": "Home overlay strength",
+  "setting_basic_theme_playerbar_bg_opacity": "Player bar overlay strength",
   "setting_basic_theme_sidebar_bg_opacity": "Sidebar overlay strength",
   "setting_basic_theme_play_bg_opacity": "Now playing overlay strength",
   "setting_basic_theme_settings_bg_opacity": "Settings overlay strength",

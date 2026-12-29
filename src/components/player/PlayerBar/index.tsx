@@ -22,8 +22,6 @@ const CONTROL_SIZE = 36
 const PLAY_SIZE = 40
 const CONTROL_ICON = 24
 const PLAY_ICON = 26
-// 播放栏背景图上的浅色遮罩：保留人物轮廓同时保证歌名/歌手/时间可读
-const BG_OVERLAY_OPACITY = 0.62
 
 export default memo(({ isHome = false }: { isHome?: boolean }) => {
   // const { onLayout, ...layout } = useLayout()
@@ -53,7 +51,7 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
                 ...styles.bgOverlay,
                 borderRadius: cardRadius,
                 backgroundColor: theme['c-content-background'],
-                opacity: BG_OVERLAY_OPACITY,
+                opacity: theme['playerbar-bg-overlay-opacity'] ?? 0.6,
               }}
             />
           : null}

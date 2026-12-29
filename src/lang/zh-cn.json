@@ -421,6 +421,7 @@
   "setting_basic_startup_push_play_detail_screen": "启动后打开播放详情页",
   "setting_basic_theme": "主题颜色",
   "setting_basic_theme_bg_opacity": "主界面遮罩浓度",
+  "setting_basic_theme_playerbar_bg_opacity": "底部播放栏遮罩浓度",
   "setting_basic_theme_sidebar_bg_opacity": "侧边栏遮罩浓度",
   "setting_basic_theme_play_bg_opacity": "播放页遮罩浓度",
   "setting_basic_theme_settings_bg_opacity": "设置页遮罩浓度",

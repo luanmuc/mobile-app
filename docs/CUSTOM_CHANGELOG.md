@@ -1,3 +1,11 @@
+## [底部播放栏遮罩浓度可调，四套设置页人物上移至画面中部] `src/theme/themes/*`、`src/components/player/PlayerBar/index.tsx`、`ThemeBgOpacity.tsx`、三语、`scripts/check_truth_gates.js`、设置页背景图、文档 - 2026-12-29
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **底部播放栏遮罩浓度**：新增 `theme.playerbarBgOpacity` 设置（0–100，默认 60），主题设置页在存在 `playerbar-bg-image` 时新增「底部播放栏遮罩浓度 / 底部播放欄遮罩濃度 / Player bar overlay strength」滑块；`buildActiveThemeColors` 输出 `playerbar-bg-overlay-opacity`（`playerbarBgOpacity / 100`），`PlayerBar` 背景遮罩改为消费该字段（原固定 0.62 常量移除，默认 60% 保持原观感），`ActiveTheme` 类型与主题默认状态同步；四套主题来回切换即时生效，无播放栏背景图的主题不显示该项。
+- **设置页人物上移居中**：重做四张 `theme_<id>_settings.jpg`（900×1920），保持原角色外貌、发型、服装与坐姿不变，将人物从底部整体上移至画面垂直中部区域（头顶约 25%–30%、最低点约 78%–85%，人物中心约画面 50%–55%），下方按原场景自然延展，不再沉在屏幕底部。
+- **三语、门禁与文档**：新增 `setting_basic_theme_playerbar_bg_opacity` 一键，三语 1026→**1027** 键；G28 扩展校验 `playerbar-bg-overlay-opacity` 字段与五套滑块齐备；同步 README、AUDIT_PLAN / STRESS_PLAN（R118）、SYNC_POINTS / AGENTS / DOWNLOAD_DESIGN 当前基线计数。TS/TSX 仍 **519**、`check_*.js` 仍 **58**、6b 仍 **1336** 条不变。
+
 ## [四套主题播放页双人物背景按实机布局重排] `src/theme/themes/images/theme_*_play.jpg`、文档 - 2026-12-29
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

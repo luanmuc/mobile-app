@@ -115,6 +115,11 @@ declare global {
       'theme.bgOpacity': number
 
       /**
+       * 底部播放栏背景遮罩浓度（0-100）
+       */
+      'theme.playerbarBgOpacity': number
+
+      /**
        * 侧边栏背景遮罩浓度（0-100）
        */
       'theme.sidebarBgOpacity': number

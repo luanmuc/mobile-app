@@ -134,6 +134,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
   if (bgImg && bgOpacity < 100 && mainBackground) {
     extInfo['c-main-background'] = scaleColorAlpha(mainBackground, bgOpacity / 100)
   }
+  const playerbarBgOpacity = clampOpacity(settingState.setting['theme.playerbarBgOpacity'], 60)
   const sidebarBgOpacity = clampOpacity(settingState.setting['theme.sidebarBgOpacity'], 40)
   const playBgOpacity = clampOpacity(settingState.setting['theme.playBgOpacity'], 100)
   const settingsBgOpacity = clampOpacity(settingState.setting['theme.settingsBgOpacity'], 100)
@@ -166,6 +167,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'c-list-header-border-bottom': theme.config.themeColors['c-primary-alpha-900'],
     'c-content-background': extInfo['skin-content-background'] ?? theme.config.themeColors['c-primary-light-1000'],
     'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
+    'playerbar-bg-overlay-opacity': playerbarBgOpacity / 100,
     'sidebar-bg-overlay-opacity': sidebarBgOpacity / 100,
     'play-main-background': scaleSurfaceMainBackground(playBgImg, playBgOpacity),
     'settings-main-background': scaleSurfaceMainBackground(settingsBgImg, settingsBgOpacity),

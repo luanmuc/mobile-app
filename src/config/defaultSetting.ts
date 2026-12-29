@@ -94,6 +94,7 @@ const defaultSetting: LX.AppSetting = {
   'theme.dynamicBg': false,
   'theme.fontShadow': false,
   'theme.bgOpacity': 100,
+  'theme.playerbarBgOpacity': 60,
   'theme.sidebarBgOpacity': 40,
   'theme.playBgOpacity': 100,
   'theme.settingsBgOpacity': 100,

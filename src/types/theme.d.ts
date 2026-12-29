@@ -279,6 +279,7 @@ declare global {
       'c-list-header-border-bottom': string
       'c-content-background': string
       'c-border-background': string
+      'playerbar-bg-overlay-opacity': number
       'sidebar-bg-overlay-opacity': number
       'play-main-background': string
       'settings-main-background': string

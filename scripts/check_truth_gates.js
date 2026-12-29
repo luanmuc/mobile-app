@@ -243,10 +243,11 @@ try {
     /'sidebar-bg-image': sidebarBgImg/.test(index) &&
     /'play-bg-image': playBgImg/.test(index) &&
     /'settings-bg-image': settingsBgImg/.test(index) &&
+    /'playerbar-bg-overlay-opacity': playerbarBgOpacity \/ 100/.test(index) &&
     /'sidebar-bg-overlay-opacity': sidebarBgOpacity \/ 100/.test(index) &&
     /'play-main-background':/.test(index) &&
     /'settings-main-background':/.test(index)
-  const hasBar = /theme\['playerbar-bg-image'\]/.test(bar) && /<ImageBackground/.test(bar) && /BG_OVERLAY_OPACITY/.test(bar)
+  const hasBar = /theme\['playerbar-bg-image'\]/.test(bar) && /<ImageBackground/.test(bar) && /theme\['playerbar-bg-overlay-opacity'\]/.test(bar)
   const hasSidebar = /theme\['sidebar-bg-image'\]/.test(drawer) && /<ImageBackground/.test(drawer) && /theme\['sidebar-bg-overlay-opacity'\]/.test(drawer)
   const hasPlay = /theme\['play-bg-image'\]/.test(playVertical) && /<PageContent bgImage=\{theme\['play-bg-image'\]} bgOverlayColor=\{theme\['play-main-background'\]\}/.test(playVertical) &&
     /theme\['play-bg-image'\]/.test(playHorizontal) && /<PageContent bgImage=\{theme\['play-bg-image'\]} bgOverlayColor=\{theme\['play-main-background'\]\}/.test(playHorizontal) &&
@@ -254,8 +255,9 @@ try {
     /bgOverlayColor\?: string/.test(pageContent) && /backgroundColor: bgOverlayColor \?\? theme\['c-main-background'\]/.test(pageContent)
   const hasSettings = /useNavActiveId/.test(home) && /theme\['settings-bg-image'\]/.test(home) && /settings-main-background/.test(home) && /nav_setting/.test(home) &&
     /<PageContent bgImage=\{bgImage\} bgOverlayColor=\{bgOverlayColor\}/.test(home)
-  const hasPerSurfaceOpacity = /'theme\.bgOpacity'/.test(themeSettings) && /'theme\.sidebarBgOpacity'/.test(themeSettings) &&
-    /'theme\.playBgOpacity'/.test(themeSettings) && /'theme\.settingsBgOpacity'/.test(themeSettings) &&
+  const hasPerSurfaceOpacity = /'theme\.bgOpacity'/.test(themeSettings) && /'theme\.playerbarBgOpacity'/.test(themeSettings) &&
+    /'theme\.sidebarBgOpacity'/.test(themeSettings) && /'theme\.playBgOpacity'/.test(themeSettings) &&
+    /'theme\.settingsBgOpacity'/.test(themeSettings) && /setting_basic_theme_playerbar_bg_opacity/.test(themeSettings) &&
     /setting_basic_theme_sidebar_bg_opacity/.test(themeSettings) && /setting_basic_theme_play_bg_opacity/.test(themeSettings) &&
     /setting_basic_theme_settings_bg_opacity/.test(themeSettings)
   const hasThemeSection = /SETTING_SCREENS = \[\s*'theme'/.test(settingMain) && /case 'theme': return <Theme \/>/.test(settingMain) &&
@@ -271,7 +273,7 @@ try {
     hasSidebar ? '' : 'DrawerNav 未接入侧边栏主题背景图/分界面遮罩',
     hasPlay ? '' : '播放页未接入 play-bg-image / play-main-background（PageContent 覆盖或横竖屏入口缺失）',
     hasSettings ? '' : '设置页未监听 navActiveId 并切换到 settings-bg-image / settings-main-background',
-    hasPerSurfaceOpacity ? '' : '主题透明度设置未覆盖主界面/侧边栏/播放页/设置页四套滑块',
+    hasPerSurfaceOpacity ? '' : '主题透明度设置未覆盖主界面/底部播放栏/侧边栏/播放页/设置页五套滑块',
     hasThemeSection ? '' : '主题设置未独立为设置首页第一项或基础设置仍有残留',
   ].filter(Boolean)
   if (bad.length) F('G28', bad.join('；'))
