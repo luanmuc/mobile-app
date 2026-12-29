@@ -1,4 +1,4 @@
-import { memo, useCallback, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import SubTitle from '../../components/SubTitle'
@@ -12,12 +12,25 @@ import { getTheme } from '@/theme/themes'
 import { applyTheme } from '@/core/theme'
 import { createStyle } from '@/utils/tools'
 
-export default memo(() => {
-  const t = useI18n()
-  const opacity = useSettingValue('theme.bgOpacity') ?? 100
+type OpacitySettingKey = 'theme.bgOpacity' | 'theme.sidebarBgOpacity' | 'theme.playBgOpacity' | 'theme.settingsBgOpacity'
+
+const OpacitySlider = memo(({
+  settingKey,
+  title,
+  defaultValue,
+}: {
+  settingKey: OpacitySettingKey
+  title: string
+  defaultValue: number
+}) => {
+  const opacity = useSettingValue(settingKey) ?? defaultValue
   const theme = useTheme()
   const [sliderValue, setSliderValue] = useState(opacity)
   const [isSliding, setSliding] = useState(false)
+
+  useEffect(() => {
+    if (!isSliding) setSliderValue(opacity)
+  }, [opacity, isSliding])
 
   const handleSlidingStart = useCallback<NonNullable<SliderProps['onSlidingStart']>>(() => {
     setSliding(true)
@@ -28,16 +41,27 @@ export default memo(() => {
   const handleSlidingComplete = useCallback<NonNullable<SliderProps['onSlidingComplete']>>(value => {
     setSliding(false)
     if (opacity == value) return
-    updateSetting({ 'theme.bgOpacity': value })
+    switch (settingKey) {
+      case 'theme.bgOpacity':
+        updateSetting({ 'theme.bgOpacity': value })
+        break
+      case 'theme.sidebarBgOpacity':
+        updateSetting({ 'theme.sidebarBgOpacity': value })
+        break
+      case 'theme.playBgOpacity':
+        updateSetting({ 'theme.playBgOpacity': value })
+        break
+      case 'theme.settingsBgOpacity':
+        updateSetting({ 'theme.settingsBgOpacity': value })
+        break
+    }
     void getTheme().then(theme => {
       applyTheme(theme)
     }).catch(() => {})
-  }, [opacity])
-
-  if (!theme['bg-image']) return null
+  }, [opacity, settingKey])
 
   return (
-    <SubTitle title={t('setting_basic_theme_bg_opacity')}>
+    <SubTitle title={title}>
       <View style={styles.content}>
         <Text style={{ color: theme['c-primary-font'] }}>{`${isSliding ? sliderValue : opacity}%`}</Text>
         <Slider
@@ -51,6 +75,36 @@ export default memo(() => {
         />
       </View>
     </SubTitle>
+  )
+})
+
+export default memo(() => {
+  const t = useI18n()
+  const theme = useTheme()
+
+  return (
+    <>
+      {
+        theme['bg-image']
+          ? <OpacitySlider settingKey="theme.bgOpacity" title={t('setting_basic_theme_bg_opacity')} defaultValue={100} />
+          : null
+      }
+      {
+        theme['sidebar-bg-image']
+          ? <OpacitySlider settingKey="theme.sidebarBgOpacity" title={t('setting_basic_theme_sidebar_bg_opacity')} defaultValue={40} />
+          : null
+      }
+      {
+        theme['play-bg-image']
+          ? <OpacitySlider settingKey="theme.playBgOpacity" title={t('setting_basic_theme_play_bg_opacity')} defaultValue={100} />
+          : null
+      }
+      {
+        theme['settings-bg-image']
+          ? <OpacitySlider settingKey="theme.settingsBgOpacity" title={t('setting_basic_theme_settings_bg_opacity')} defaultValue={100} />
+          : null
+      }
+    </>
   )
 })
 

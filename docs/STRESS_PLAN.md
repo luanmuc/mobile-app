@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R115 变更（2026-12-29，本地提交待推送）**：四套内置主题新增侧边栏 / 播放页 / 设置页专属背景（12 张 900×1920，合计约 1.7MB），`createThemes.js`/`themes.ts` 与 `buildActiveThemeColors` 输出 `sidebar-bg-image`/`play-bg-image`/`settings-bg-image` 及分界面遮罩字段；`PageContent` 支持 `bgImage`/`bgOverlayColor` 覆盖，播放页（竖/横）与设置页按 `navActiveId` 切换，侧边栏 `ImageBackground` + 主题遮罩字段；主题设置独立为设置首页首项；新增 `theme.sidebarBgOpacity`/`theme.playBgOpacity`/`theme.settingsBgOpacity` 三套滑块（与主界面 `theme.bgOpacity` 独立），需回归四套主题来回切换、四界面滑块松手即时生效、绿色/近墨者黑/自定义主题回退；压测面沿用 `npm run preflight`、`tsc --noEmit`、改动文件 ESLint、`check_truth_gates`（G28 扩为四类背景图/分界面遮罩/主题设置页）与文档一致性检查；三语 1023→**1026**、TS/TSX 仍 **519**、脚本仍 **58**、6b 仍 **1336** 条。
 > **R114 变更（2026-12-29，本地提交待推送）**：四套内置主题底部播放栏接入专属 1200×510 侧卧背景图，`createThemes.js`/`themes.ts`/`buildActiveThemeColors` 输出 `playerbar-bg-image`，`PlayerBar` 使用 `ImageBackground` + 0.62 浅色遮罩保证可读；压测面沿用 `npm run preflight`、`tsc --noEmit`、改动文件 ESLint、`check_truth_gates`（G28）与文档一致性检查；三语仍 **1023**、TS/TSX 仍 **519**、脚本仍 **58**、6b 1335→**1336** 条。
 > **R113 变更（2026-12-29，本地提交待推送）**：主题新增「背景遮罩浓度」设置（0–100%，仅缩放全屏 `c-main-background`，卡片/弹窗保持可读），调整晨白奶蓝/海盐白裙/银纱水岸默认遮罩；通知栏小图标改用全透明图标，避免 HyperOS 在封面右下角叠出默认播放三角/品牌角标（状态栏通知图标随之不可见）；三语 1022→**1023**、TS/TSX 518→**519**、脚本仍 **58**、6b 1334→**1335** 条。
 > **R112 变更（2026-12-29，本地提交未推送）**：新增四套整套主题并接入皮肤系统（背景染色、按钮圆角/描边、图标柔光、播放栏/弹层圆角与播放控制键专属配色）；压测面沿用 `npm run preflight`、`tsc --noEmit`、改动文件 ESLint、三语文案/门禁与文档一致性；三语 1018→**1022**、TS/TSX 仍 **518**、脚本仍 **58**、6b **1334** 条。
@@ -62,7 +63,7 @@
 | S17 | 播放预算失败段 | `check_playback_budget.js` | 21 | 24s 预算、attempts 落盘、失败段不丢档 | 21/0 |
 | S18 | 片段/下载/播放服务 | `check_source_platform_label`、`check_player_service_runtime`、`check_download_persistence`、`check_download_restore_runtime` | 13+10+3+3 | 试听标签、片段不回报成功、恢复不丢任务 | 各 0 失败 |
 | S19 | 跨仓健康态往返 | `check_cross_repo_health_roundtrip.js` | 4 | 旧版本快照按数值比较接受、白名单不放宽结构 | 4/0（需双仓） |
-| S20 | 口径门禁（含计划唯一/SDK/超时清理/主题播放栏背景图） | `check_truth_gates.js` | 15 | 版本/脚本数/依赖 sha/**G21**/**G22**/**G23**/**G27**/**G28** | 15 断言（**13 个 G 编号**，编号不连续）全一致 |
+| S20 | 口径门禁（含计划唯一/SDK/超时清理/主题四类背景图/分界面遮罩/主题设置页） | `check_truth_gates.js` | 15 | 版本/脚本数/依赖 sha/**G21**/**G22**/**G23**/**G27**/**G28** | 15 断言（**13 个 G 编号**，编号不连续）全一致 |
 | S21 | 真机摘要上报 | `check_health_digest.js` | 13 | 5000 事件/24h 窗口、probe 不计播放、失败明细 200 截断、20h 节流、队列 7 条 7 天、Issue 围栏格式、无硬编码凭据、三语键、**单飞锁**、**报告体字段白名单（D1~D3）** | 12/0 |
 | S22 | telemetry 入库契约（跨仓） | `lx-telemetry/test/*.test.js` | 41 | 审计 9 + 压测 29 + T5 2 + 完整性 1：合法入库/去重/围栏/非法字段/48KB 边界/深嵌套/1000·10000 行吞吐 | 41/0 |
 | S24 | **全仓裸 console 归零（R74）** | `check_log_redaction` + `eslint . --ext .js,.jsx,.ts,.tsx`（`no-console` 覆盖 `src/**/*.ts(x)`） | 4 | 唯一合法出口为 `logger.ts:48` 的 `console.warn`（带 `eslint-disable-next-line`）；其余 `src` 下 `console.*` 一律 0；`scripts/` 与 `src` 同一 lint 面，本地只跑 `eslint src` 会漏 | 4/0 + eslint 全仓 rc0 |
@@ -189,7 +190,7 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1023 键 / 519 文件 / 18 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1026 键 / 519 文件 / 18 篇 |
 
 > 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
 

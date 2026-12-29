@@ -8,6 +8,7 @@ import { Icon } from '@/components/common/Icon'
 import { useI18n } from '@/lang'
 import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import type { SettingScreenIds } from '../Main'
+import GroupTheme from '../settings/Theme'
 import GroupBasic from '../settings/Basic'
 import GroupPlayer from '../settings/Player'
 import GroupLyricDesktop from '../settings/LyricDesktop'
@@ -54,7 +55,7 @@ const PlayCountBlock = memo(() => {
 // 竖屏（手机）设置页：二级结构 + 首页直接展开区
 // 第一层：分组列表（点击进入二级页），自定义音源 / 软件更新直接在首页展开
 // 第二层：分组详情页（返回条在右上角）
-const GROUP_LIST: SettingScreenIds[] = ['basic', 'player', 'lyric_desktop', 'search', 'list', 'clean_cache', 'log', 'about']
+const GROUP_LIST: SettingScreenIds[] = ['theme', 'basic', 'player', 'lyric_desktop', 'search', 'list', 'clean_cache', 'log', 'about']
 
 export default memo(() => {
   const theme = useTheme()
@@ -112,6 +113,7 @@ export default memo(() => {
 
 const SettingGroup = memo(({ id }: { id: SettingScreenIds }) => {
   switch (id) {
+    case 'theme': return <GroupTheme />
     case 'player': return <GroupPlayer />
     case 'lyric_desktop': return <GroupLyricDesktop />
     case 'search': return <GroupSearch />

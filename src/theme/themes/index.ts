@@ -24,6 +24,27 @@ export const PLAYERBAR_BG_IMAGES = {
 } as const
 
 
+export const SURFACE_BG_IMAGES = {
+  'theme_peach_summer_sidebar.jpg': require('./images/theme_peach_summer_sidebar.jpg') as ImageSourcePropType,
+  'theme_milk_room_sidebar.jpg': require('./images/theme_milk_room_sidebar.jpg') as ImageSourcePropType,
+  'theme_straw_hat_sidebar.jpg': require('./images/theme_straw_hat_sidebar.jpg') as ImageSourcePropType,
+  'theme_silver_lace_sidebar.jpg': require('./images/theme_silver_lace_sidebar.jpg') as ImageSourcePropType,
+  'theme_peach_summer_play.jpg': require('./images/theme_peach_summer_play.jpg') as ImageSourcePropType,
+  'theme_milk_room_play.jpg': require('./images/theme_milk_room_play.jpg') as ImageSourcePropType,
+  'theme_straw_hat_play.jpg': require('./images/theme_straw_hat_play.jpg') as ImageSourcePropType,
+  'theme_silver_lace_play.jpg': require('./images/theme_silver_lace_play.jpg') as ImageSourcePropType,
+  'theme_peach_summer_settings.jpg': require('./images/theme_peach_summer_settings.jpg') as ImageSourcePropType,
+  'theme_milk_room_settings.jpg': require('./images/theme_milk_room_settings.jpg') as ImageSourcePropType,
+  'theme_straw_hat_settings.jpg': require('./images/theme_straw_hat_settings.jpg') as ImageSourcePropType,
+  'theme_silver_lace_settings.jpg': require('./images/theme_silver_lace_settings.jpg') as ImageSourcePropType,
+} as const
+
+const getSurfaceBgImage = (fileName?: string): ImageSourcePropType | undefined => {
+  if (!fileName) return
+  return SURFACE_BG_IMAGES[fileName as keyof typeof SURFACE_BG_IMAGES]
+}
+
+
 export const CUSTOM_THEME_ID = 'custom'
 export const themeImagesDirectoryPath = privateStorageDirectoryPath + '/theme_images'
 
@@ -94,18 +115,31 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     playerBarBgImg = PLAYERBAR_BG_IMAGES[extInfo['playerbar-bg-image'] as keyof typeof PLAYERBAR_BG_IMAGES]
   }
 
+  const sidebarBgImg = getSurfaceBgImage(extInfo['sidebar-bg-image'])
+  const playBgImg = getSurfaceBgImage(extInfo['play-bg-image'])
+  const settingsBgImg = getSurfaceBgImage(extInfo['settings-bg-image'])
+
   for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
     if (typeof v !== 'string' || !v.startsWith('var(')) continue
     extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
   }
 
-  // 背景遮罩浓度：只缩放全屏主罩层，卡片/弹窗保持原有不透明度以保证文字可读
-  const bgOpacity = Number(settingState.setting['theme.bgOpacity'] ?? 100)
-  if (bgImg && bgOpacity < 100) {
-    const mainBackground = extInfo['c-main-background']
-    if (typeof mainBackground === 'string') {
-      extInfo['c-main-background'] = scaleColorAlpha(mainBackground, Math.max(0, Math.min(100, bgOpacity)) / 100)
-    }
+  // 背景遮罩浓度：按界面分别缩放全屏主罩层，卡片/弹窗保持原有不透明度以保证文字可读
+  const clampOpacity = (value: unknown, fallback: number) => {
+    const num = Number(value ?? fallback)
+    return Number.isFinite(num) ? Math.max(0, Math.min(100, num)) : fallback
+  }
+  const mainBackground = typeof extInfo['c-main-background'] === 'string' ? extInfo['c-main-background'] : ''
+  const bgOpacity = clampOpacity(settingState.setting['theme.bgOpacity'], 100)
+  if (bgImg && bgOpacity < 100 && mainBackground) {
+    extInfo['c-main-background'] = scaleColorAlpha(mainBackground, bgOpacity / 100)
+  }
+  const sidebarBgOpacity = clampOpacity(settingState.setting['theme.sidebarBgOpacity'], 40)
+  const playBgOpacity = clampOpacity(settingState.setting['theme.playBgOpacity'], 100)
+  const settingsBgOpacity = clampOpacity(settingState.setting['theme.settingsBgOpacity'], 100)
+  const scaleSurfaceMainBackground = (surfaceBgImg: ImageSourcePropType | undefined, opacity: number) => {
+    if (!surfaceBgImg || !mainBackground) return extInfo['c-main-background']
+    return scaleColorAlpha(mainBackground, opacity / 100)
   }
 
   return {
@@ -132,8 +166,14 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'c-list-header-border-bottom': theme.config.themeColors['c-primary-alpha-900'],
     'c-content-background': extInfo['skin-content-background'] ?? theme.config.themeColors['c-primary-light-1000'],
     'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
+    'sidebar-bg-overlay-opacity': sidebarBgOpacity / 100,
+    'play-main-background': scaleSurfaceMainBackground(playBgImg, playBgOpacity),
+    'settings-main-background': scaleSurfaceMainBackground(settingsBgImg, settingsBgOpacity),
     'bg-image': bgImg,
     'playerbar-bg-image': playerBarBgImg,
+    'sidebar-bg-image': sidebarBgImg,
+    'play-bg-image': playBgImg,
+    'settings-bg-image': settingsBgImg,
   } as const
 }
 

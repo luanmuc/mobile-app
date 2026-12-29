@@ -110,9 +110,24 @@ declare global {
       'theme.fontShadow': boolean
 
       /**
-       * 主题背景遮罩浓度（0-100，越低背景图越清晰）
+       * 主题背景遮罩浓度（0-100，越低背景图越清晰；主界面）
        */
       'theme.bgOpacity': number
+
+      /**
+       * 侧边栏背景遮罩浓度（0-100）
+       */
+      'theme.sidebarBgOpacity': number
+
+      /**
+       * 播放页背景遮罩浓度（0-100）
+       */
+      'theme.playBgOpacity': number
+
+      /**
+       * 设置页背景遮罩浓度（0-100）
+       */
+      'theme.settingsBgOpacity': number
 
       /**
        * 启动时自动播放歌曲

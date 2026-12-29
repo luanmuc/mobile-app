@@ -253,6 +253,9 @@ const state: InitState = {
     ...theme,
     'c-app-background': theme['c-primary-light-600-alpha-600'],
     'c-main-background': 'rgba(255, 255, 255, 0.9)',
+    'sidebar-bg-overlay-opacity': 0.4,
+    'play-main-background': 'rgba(255, 255, 255, 0.9)',
+    'settings-main-background': 'rgba(255, 255, 255, 0.9)',
 
     'c-badge-primary': theme['c-primary'],
     'c-badge-secondary': '#4baed5',

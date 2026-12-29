@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R115（2026-12-29，本地提交待推送）**：四套内置主题新增侧边栏 / 播放页 / 设置页专属背景（12 张 `theme_<id>_{sidebar,play,settings}.jpg`，900×1920，合计约 1.7MB），`createThemes.js` 新增 `sidebar-bg-image` / `play-bg-image` / `settings-bg-image` 并重生成 `themes.ts`；`SURFACE_BG_IMAGES` + `getSurfaceBgImage` 输出三组资源；`PageContent` 支持 `bgImage`/`bgOverlayColor` 覆盖，竖屏/横屏播放页使用 `play-bg-image` + `play-main-background`，`Home` 按 `navActiveId`（设置/健康/自定义源）切换 `settings-bg-image` + `settings-main-background`，竖屏 `DrawerNav` 改用 `ImageBackground` + 主题遮罩字段；主题设置独立为设置首页第一项（`theme` 分组/横屏默认选中）；新增 `theme.sidebarBgOpacity`/`theme.playBgOpacity`/`theme.settingsBgOpacity` 与既有 `theme.bgOpacity` 组成四界面遮罩浓度滑块；三语 1023→**1026**（新增 3 个界面遮罩标签）；G28 扩展覆盖四类背景图、分界面遮罩与独立主题设置页。TS/TSX 仍 **519**、`check_*.js` 仍 **58**、6b 仍 **1336** 条、6c 51 脚本 / 798 条不变。
 > - **R114（2026-12-29，本地提交待推送）**：四套内置主题底部播放栏接入专属 2.35:1 侧卧背景图（`theme_peach_summer_playerbar.jpg` / `theme_milk_room_playerbar.jpg` / `theme_straw_hat_playerbar.jpg` / `theme_silver_lace_playerbar.jpg`，1200×510）；`createThemes.js` 新增 `playerbar-bg-image` 字段并重生成 `themes.ts`，`buildActiveThemeColors` 输出 `playerbar-bg-image` 资源；`PlayerBar` 改用 `ImageBackground` 并叠加 0.62 的 `c-content-background` 浅色遮罩；`check_truth_gates` 新增 G28。三语仍 **1023**、TS/TSX 仍 **519**、`check_*.js` 仍 **58**、6b 1335→**1336** 条（计数型仍 537，非计数型 798→**799**）、6c 51 脚本 / 798 条不变。
 > - **R113（2026-12-29，本地提交待推送）**：新增 `theme.bgOpacity` 设置并在主题页提供「背景遮罩浓度」滑块（0–100%，仅缩放全屏 `c-main-background`，卡片/弹窗保持原有不透明度），晨白奶蓝/海盐白裙/银纱水岸默认主罩层 alpha 由 0.72/0.50/0.52 调至 0.50/0.36/0.38；播放器通知小图标改传全透明 `notification_blank.xhdpi.png`，修复 HyperOS 媒体卡片在专辑封面右下角叠加 RNTP 默认播放三角/品牌角标的问题（小图标为 Android 必填项，状态栏通知图标随之不可见）。三语 1022→**1023**、TS/TSX 518→**519**、`check_*.js` 仍 **58**、6b 1334→**1335** 条（计数型 537 = 文件 519 + 文档 18，非计数型 798）、6c 51 脚本 / 798 条不变。
 > - **R112（2026-12-29，本地提交未推送）**：新增四套整套主题（`peach_summer` 粉桃晴夏 / `milk_room` 晨白奶蓝 / `straw_hat` 海盐白裙 / `silver_lace` 银纱水岸），内置主题 2→**6**；扩展 `skin-*` 皮肤键（内容底色、按钮圆角/描边、卡片圆角/描边、图标缩放/透明度/柔光、背景染色、播放键/控制键/胶囊底色与字色），`Icon`/`PageContent`/`ButtonPrimary`/设置按钮/`PlayerBar`/`ControlBtn`/`Dialog`/`ModalContent`/`PlayListModal`/主题编辑卡片接入；三语 1018→**1022**、TS/TSX 仍 **518**、`check_*.js` 仍 **58**、6b **1334** 条、6c 51 脚本 / 798 条不变。
@@ -32,7 +33,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1023 键**、TS/TSX **519 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1336 条 = 计数型 537（文件 519 + 文档 18）+ 非计数型断言 799 条**（6c 逐 ID 实算 51 脚本 / 798 条），算式 `1336 − 537 = 799` 自洽
+> - 硬数字：三语各 **1026 键**、TS/TSX **519 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1336 条 = 计数型 537（文件 519 + 文档 18）+ 非计数型断言 799 条**（6c 逐 ID 实算 51 脚本 / 798 条），算式 `1336 − 537 = 799` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -76,7 +77,7 @@
 | A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 10/0 |
 | A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 |
 | A-A07 | 配置契约 | `sourceConfig.ts` | `check_source_config_contract` 36/0；41 键（32 数字 + 9 布尔）三语 |
-| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1023 键、无重复、无缺占位符 |
+| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1026 键、无重复、无缺占位符 |
 | A-A09 | 播放/媒体/预算 | `playback*`、`media*` | 20/0、20/0、6/0 |
 | A-A10 | 日志目录/隐私 | `check_log_directory` | 15/0；无 URL/歌名/歌手 |
 | A-A11 | 仓库完成度 | 全仓 TODO/占位/半成品 | 逐条定性 |
@@ -244,11 +245,11 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_release_state_contract` | 6 | versionCode / README 同步 / 同步正则与文案不漂移 |
 | `check_license_system` | 10 | **L1~L10（离线授权）**：真跑 keygen→issue→verify→revoke（含改一位即拒）→ selftest 29 条真密码学断言 → 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → `--qr` 生成 PNG 二维码与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 |
 | `check_license_stress` | 18 | **S29 LS1~LS18（离线授权压测）**：2000 次验签 / 2000 次单字符篡改必拒 / 200 并发 / 2000 条吊销清单×1000 次查询 / 1MB 与 10MB 垃圾输入 / 10 万字符备注 / 500 组随机 fuzz / seq 边界（含 NaN）/ 1 万设备码派生 / 20 轮 100KB 往返 / 原型污染 / 中文 emoji / 两段码拼接 / 过期矩阵 / seq=2³¹；LS17/LS18 静态守 O(n²) 回退 |
-| `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语键数一致（当前 1023） |
+| `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语键数一致（当前 1026） |
 | `check_docs_consistency` | 18 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
 | `check_cross_repo_health_roundtrip` | 4 | X1~X3 健康态往返（需双仓） |
-| `check_truth_gates` | 15 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** / **G28 主题播放栏背景图** |
+| `check_truth_gates` | 15 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** / **G28 主题四类背景图/分界面遮罩/主题设置页** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
 ### 6c. 断言 ID 台账（51 个脚本 / 798 条，ID 多重集）

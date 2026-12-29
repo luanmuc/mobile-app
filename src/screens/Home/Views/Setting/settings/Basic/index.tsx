@@ -1,6 +1,5 @@
 import { memo } from 'react'
 
-import Theme from '../Theme'
 import Section from '../../components/Section'
 import Language from './Language'
 import FontSize from './FontSize'
@@ -34,7 +33,6 @@ export default memo(() => {
       <IsEnableDebugLog />
       <IsUseSystemFileSelector />
       <IsAlwaysKeepStatusbarHeight />
-      <Theme />
       <DrawerLayoutPosition />
       <Language />
       <FontSize />

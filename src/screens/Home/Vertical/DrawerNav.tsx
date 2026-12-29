@@ -16,6 +16,8 @@ import { useSettingValue } from '@/store/setting/hook'
 import { getPlayCount } from '@/core/player/playCount'
 import { useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
 import TimeoutExitEditModal, { type TimeoutExitEditModalType, useTimeInfo } from '@/components/TimeoutExitEditModal'
+import ImageBackground from '@/components/common/ImageBackground'
+
 
 // 播放时长格式化：秒 → "M:SS" 或 "H:MM:SS"
 const formatPlayTime = (seconds: number) => {
@@ -33,6 +35,13 @@ const styles = createStyle({
     // alignItems: 'center',
     // justifyContent: 'center',
     // padding: 10,
+  },
+  bgOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
   },
   header: {
     paddingTop: 40,
@@ -189,8 +198,23 @@ export default memo(() => {
   }
 
 
+  const sidebarBgImage = theme['sidebar-bg-image']
   return (
-    <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
+    <ImageBackground
+      style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}
+      source={sidebarBgImage}
+      resizeMode="cover"
+    >
+      {sidebarBgImage
+        ? <View
+            pointerEvents="none"
+            style={{
+              ...styles.bgOverlay,
+              backgroundColor: theme['c-content-background'],
+              opacity: theme['sidebar-bg-overlay-opacity'] ?? 0.40,
+            }}
+          />
+        : null}
       <Header />
       <ScrollView style={styles.menus}>
         <View style={styles.list}>
@@ -206,7 +230,7 @@ export default memo(() => {
       {
         showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
       }
-    </View>
+    </ImageBackground>
   )
 })
 

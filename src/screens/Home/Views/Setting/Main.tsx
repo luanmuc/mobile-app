@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
 
+import Theme from './settings/Theme'
 import Basic from './settings/Basic'
 import Player from './settings/Player'
 import LyricDesktop from './settings/LyricDesktop'
@@ -10,8 +11,9 @@ import Log from './settings/Log'
 import Version from './settings/Version'
 import About from './settings/About'
 
-// 竖屏首页：前 6 个为二级分组（点击进入）；version 在首页直接展开（仍保留在清单中供横屏 tab 使用）
+// 竖屏首页：主题设置置顶为二级分组（点击进入）；version 在首页直接展开（仍保留在清单中供横屏 tab 使用）
 export const SETTING_SCREENS = [
+  'theme',
   'basic',
   'player',
   'lyric_desktop',
@@ -47,6 +49,7 @@ const Main = forwardRef<MainType, {}>((props, ref) => {
 
   const component = useMemo(() => {
     switch (id) {
+      case 'theme': return <Theme />
       case 'player': return <Player />
       case 'lyric_desktop': return <LyricDesktop />
       case 'search': return <Search />

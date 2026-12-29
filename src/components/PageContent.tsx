@@ -1,5 +1,5 @@
 // import { useEffect, useState } from 'react'
-import { View } from 'react-native'
+import { View, type ImageSourcePropType } from 'react-native'
 import { useTheme } from '@/store/theme/hook'
 import ImageBackground from '@/components/common/ImageBackground'
 import { useWindowSize } from '@/utils/hooks'
@@ -11,11 +11,15 @@ import { useBgPic } from '@/store/common/hook'
 
 interface Props {
   children: React.ReactNode
+  /** 可选：覆盖当前页面的主题背景图（如播放页/设置页专属背景），不传则使用主题主背景 */
+  bgImage?: ImageSourcePropType
+  /** 可选：覆盖当前页面的主罩层颜色（用于按界面独立调节遮罩浓度），不传则使用主题主罩层 */
+  bgOverlayColor?: string
 }
 
 const BLUR_RADIUS = Math.max(scaleSizeAbsHR(18), 10)
 
-export default ({ children }: Props) => {
+export default ({ children, bgImage, bgOverlayColor }: Props) => {
   const theme = useTheme()
   const windowSize = useWindowSize()
   const pic = useBgPic()
@@ -43,18 +47,18 @@ export default ({ children }: Props) => {
     <View style={{ flex: 1, overflow: 'hidden' }}>
       <ImageBackground
         style={{ position: 'absolute', left: 0, top: 0, height: windowSize.height, width: windowSize.width, backgroundColor: theme['c-content-background'] }}
-        source={theme['bg-image']}
+        source={bgImage ?? theme['bg-image']}
         resizeMode="cover"
       >
       </ImageBackground>
       {theme['skin-bg-tint']
         ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, height: windowSize.height, width: windowSize.width, backgroundColor: theme['skin-bg-tint'] }} />
         : null}
-      <View style={{ flex: 1, flexDirection: 'column', backgroundColor: theme['c-main-background'] }}>
+      <View style={{ flex: 1, flexDirection: 'column', backgroundColor: bgOverlayColor ?? theme['c-main-background'] }}>
         {children}
       </View>
     </View>
-  ), [children, theme, windowSize.height, windowSize.width])
+  ), [bgImage, bgOverlayColor, children, theme, windowSize.height, windowSize.width])
   const picComponent = useMemo(() => {
     return (
       <View style={{ flex: 1, overflow: 'hidden' }}>

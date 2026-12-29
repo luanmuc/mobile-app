@@ -1,3 +1,14 @@
+## [四套主题新增侧边栏 / 播放页 / 设置页背景，主题设置独立并支持分界面遮罩浓度] `src/theme/themes/*`、`src/components/PageContent.tsx`、`src/screens/Home/*`、`src/screens/PlayDetail/*`、`src/screens/Home/Views/Setting/*`、三语、`scripts/check_truth_gates.js`、文档 - 2026-12-29
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **三组专属背景资源**：为粉桃晴夏 / 晨白奶蓝 / 海盐白裙 / 银纱水岸新增 12 张 `theme_<id>_{sidebar,play,settings}.jpg`（900×1920，单张 95~235KB、合计约 1.7MB），均基于原主题人物保持同一角色与服装，仅调整构图与位置给各页面留出操作/文字空间。
+- **主题配置与构建**：`createThemes.js` 四套主题新增 `sidebar-bg-image` / `play-bg-image` / `settings-bg-image` 并重生成 `themes.ts`；`src/theme/themes/index.ts` 新增 `SURFACE_BG_IMAGES` 与 `getSurfaceBgImage`，`buildActiveThemeColors` 输出三组 `ImageSourcePropType` 及分界面遮罩字段 `sidebar-bg-overlay-opacity` / `play-main-background` / `settings-main-background`；`LX.ActiveTheme` / `extInfo` 类型同步；绿意盎然 / 近墨者黑 / 自定义主题无字段时保持原背景。
+- **侧边栏、播放页、设置页接入**：竖屏 `DrawerNav` 改用 `ImageBackground`（`cover`）并叠加主题内容底色遮罩（默认 40%）；`PageContent` 新增可选 `bgImage` / `bgOverlayColor` 覆盖背景与主罩层；竖屏/横屏播放页入口传入 `play-bg-image` 与 `play-main-background`；`Home` 监听 `useNavActiveId`，在 `nav_setting` / `nav_health` / `nav_source` 页面切换为 `settings-bg-image` 与 `settings-main-background`。所有入口均消费 `useTheme()`，四套主题来回切换时背景随主题即时更新。
+- **主题设置独立**：新增设置分组 `theme`（主题设置）并置于设置首页第一项（竖屏 `GROUP_LIST` 与横屏 `SETTING_SCREENS` 首位，横屏默认选中项同步为 `theme`），`Basic` 中移除原主题区域，`settings/Theme/index.tsx` 以「主题设置」分组标题承载主题选择、透明度、自动主题、动态背景、字体阴影等全部主题选项。
+- **分界面遮罩浓度**：新增 `theme.sidebarBgOpacity`（默认 40）、`theme.playBgOpacity`（默认 100）、`theme.settingsBgOpacity`（默认 100），与既有 `theme.bgOpacity`（主界面，默认 100）一起在主题设置页各显示一条滑块（仅当前主题存在对应背景图时显示）；`buildActiveThemeColors` 分别缩放各界面主罩层 alpha，卡片/弹窗/播放栏保持原有不透明度以保证文字可读；调整后重算主题立即生效。
+- **三语、门禁与文档**：现有 `setting_basic_theme_bg_opacity` 改为「主界面遮罩浓度 / 主介面遮罩濃度 / Home overlay strength」，新增 `setting_basic_theme_sidebar_bg_opacity` / `setting_basic_theme_play_bg_opacity` / `setting_basic_theme_settings_bg_opacity` 三键，三语 1023→**1026** 键；扩展 G28 校验四类背景图（播放栏/侧边栏/播放页/设置页）的配置、资源、映射、页面接入、分界面遮罩与独立主题设置页一致；同步 README、AUDIT_PLAN / STRESS_PLAN（R115）。TS/TSX 仍 519、`check_*.js` 仍 58、6b 仍 **1336** 条（计数型 537 + 非计数型 799）不变。
+
 ## [四套主题新增底部播放栏主题背景图] `src/theme/themes/*`、`src/components/player/PlayerBar/index.tsx`、`scripts/check_truth_gates.js`、文档 - 2026-12-29
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

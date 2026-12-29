@@ -260,7 +260,7 @@ declare global {
       'c-primary-light-1000-alpha-900': string
     }
 
-    type ActiveTheme = ThemeColors & Omit<Theme['config']['extInfo'], 'bg-image' | 'playerbar-bg-image'> & Pick<Theme, 'id' | 'name' | 'isDark'> & {
+    type ActiveTheme = ThemeColors & Omit<Theme['config']['extInfo'], 'bg-image' | 'playerbar-bg-image' | 'sidebar-bg-image' | 'play-bg-image' | 'settings-bg-image'> & Pick<Theme, 'id' | 'name' | 'isDark'> & {
       'c-font': string
       'c-font-label': string
       'c-primary-font': string
@@ -279,8 +279,14 @@ declare global {
       'c-list-header-border-bottom': string
       'c-content-background': string
       'c-border-background': string
+      'sidebar-bg-overlay-opacity': number
+      'play-main-background': string
+      'settings-main-background': string
       'bg-image'?: ImageSourcePropType
       'playerbar-bg-image'?: ImageSourcePropType
+      'sidebar-bg-image'?: ImageSourcePropType
+      'play-bg-image'?: ImageSourcePropType
+      'settings-bg-image'?: ImageSourcePropType
     }
 
     interface Theme {
@@ -297,6 +303,9 @@ declare global {
           'bg-image-position': string
           'bg-image-size': string
           'playerbar-bg-image'?: string
+          'sidebar-bg-image'?: string
+          'play-bg-image'?: string
+          'settings-bg-image'?: string
 
           // 徽章颜色
           'c-badge-primary': string

@@ -205,26 +205,77 @@ try {
 } catch (e) { S('G23', e.message) }
 
 
-// G28 四套主题底部播放栏背景图：配置、资源、构建映射与 PlayerBar 接入一致
+// G28 四套主题背景图：播放栏 / 侧边栏 / 播放页 / 设置页的配置、资源、构建映射与页面接入一致
 try {
   const create = rd('src/theme/themes/createThemes.js')
   const index = rd('src/theme/themes/index.ts')
   const bar = rd('src/components/player/PlayerBar/index.tsx')
+  const drawer = rd('src/screens/Home/Vertical/DrawerNav.tsx')
+  const playVertical = rd('src/screens/PlayDetail/index.tsx')
+  const playHorizontal = rd('src/screens/PlayDetail/Horizontal/index.tsx')
+  const pageContent = rd('src/components/PageContent.tsx')
+  const home = rd('src/screens/Home/index.tsx')
+  const themeSettings = rd('src/screens/Home/Views/Setting/settings/Theme/ThemeBgOpacity.tsx')
+  const settingMain = rd('src/screens/Home/Views/Setting/Main.tsx')
+  const settingVerticalMain = rd('src/screens/Home/Views/Setting/Vertical/Main.tsx')
+  const settingBasic = rd('src/screens/Home/Views/Setting/settings/Basic/index.tsx')
+  const themeSection = rd('src/screens/Home/Views/Setting/settings/Theme/index.tsx')
   const ids = ['peach_summer', 'milk_room', 'straw_hat', 'silver_lace']
-  const missingConfig = ids.filter(id => !create.includes(`'playerbar-bg-image': 'theme_${id}_playerbar.jpg'`))
-  const missingFile = ids.filter(id => !fs.existsSync(path.join(root, `src/theme/themes/images/theme_${id}_playerbar.jpg`)))
-  const missingMap = ids.filter(id => !index.includes(`'theme_${id}_playerbar.jpg': require('./images/theme_${id}_playerbar.jpg')`))
-  const hasBuild = /PLAYERBAR_BG_IMAGES\[extInfo\['playerbar-bg-image'\]/.test(index) && /'playerbar-bg-image': playerBarBgImg/.test(index)
+  const surfaces = ['playerbar', 'sidebar', 'play', 'settings']
+  const missingConfig = []
+  const missingFile = []
+  const missingMap = []
+  for (const id of ids) {
+    for (const surface of surfaces) {
+      const file = `theme_${id}_${surface}.jpg`
+      const field = surface === 'playerbar' ? 'playerbar-bg-image' : `${surface}-bg-image`
+      if (!create.includes(`'${field}': '${file}'`)) missingConfig.push(file)
+      if (!fs.existsSync(path.join(root, `src/theme/themes/images/${file}`))) missingFile.push(file)
+      if (!index.includes(`'${file}': require('./images/${file}')`)) missingMap.push(file)
+    }
+  }
+  const hasBuild = /PLAYERBAR_BG_IMAGES\[extInfo\['playerbar-bg-image'\]/.test(index) &&
+    /'playerbar-bg-image': playerBarBgImg/.test(index) &&
+    /SURFACE_BG_IMAGES\[fileName as keyof typeof SURFACE_BG_IMAGES\]/.test(index) &&
+    /getSurfaceBgImage\(extInfo\['sidebar-bg-image'\]\)/.test(index) &&
+    /getSurfaceBgImage\(extInfo\['play-bg-image'\]\)/.test(index) &&
+    /getSurfaceBgImage\(extInfo\['settings-bg-image'\]\)/.test(index) &&
+    /'sidebar-bg-image': sidebarBgImg/.test(index) &&
+    /'play-bg-image': playBgImg/.test(index) &&
+    /'settings-bg-image': settingsBgImg/.test(index) &&
+    /'sidebar-bg-overlay-opacity': sidebarBgOpacity \/ 100/.test(index) &&
+    /'play-main-background':/.test(index) &&
+    /'settings-main-background':/.test(index)
   const hasBar = /theme\['playerbar-bg-image'\]/.test(bar) && /<ImageBackground/.test(bar) && /BG_OVERLAY_OPACITY/.test(bar)
+  const hasSidebar = /theme\['sidebar-bg-image'\]/.test(drawer) && /<ImageBackground/.test(drawer) && /theme\['sidebar-bg-overlay-opacity'\]/.test(drawer)
+  const hasPlay = /theme\['play-bg-image'\]/.test(playVertical) && /<PageContent bgImage=\{theme\['play-bg-image'\]} bgOverlayColor=\{theme\['play-main-background'\]\}/.test(playVertical) &&
+    /theme\['play-bg-image'\]/.test(playHorizontal) && /<PageContent bgImage=\{theme\['play-bg-image'\]} bgOverlayColor=\{theme\['play-main-background'\]\}/.test(playHorizontal) &&
+    /bgImage\?: ImageSourcePropType/.test(pageContent) && /bgImage \?\? theme\['bg-image'\]/.test(pageContent) &&
+    /bgOverlayColor\?: string/.test(pageContent) && /backgroundColor: bgOverlayColor \?\? theme\['c-main-background'\]/.test(pageContent)
+  const hasSettings = /useNavActiveId/.test(home) && /theme\['settings-bg-image'\]/.test(home) && /settings-main-background/.test(home) && /nav_setting/.test(home) &&
+    /<PageContent bgImage=\{bgImage\} bgOverlayColor=\{bgOverlayColor\}/.test(home)
+  const hasPerSurfaceOpacity = /'theme\.bgOpacity'/.test(themeSettings) && /'theme\.sidebarBgOpacity'/.test(themeSettings) &&
+    /'theme\.playBgOpacity'/.test(themeSettings) && /'theme\.settingsBgOpacity'/.test(themeSettings) &&
+    /setting_basic_theme_sidebar_bg_opacity/.test(themeSettings) && /setting_basic_theme_play_bg_opacity/.test(themeSettings) &&
+    /setting_basic_theme_settings_bg_opacity/.test(themeSettings)
+  const hasThemeSection = /SETTING_SCREENS = \[\s*'theme'/.test(settingMain) && /case 'theme': return <Theme \/>/.test(settingMain) &&
+    /GROUP_LIST: SettingScreenIds\[\] = \['theme', 'basic'/.test(settingVerticalMain) && /case 'theme': return <GroupTheme \/>/.test(settingVerticalMain) &&
+    !/from '\.\.\/Theme'/.test(settingBasic) && !/<Theme \/>/.test(settingBasic) &&
+    /Section title=\{t\('setting_theme'\)\}/.test(themeSection)
   const bad = [
     missingConfig.length ? `配置缺 ${missingConfig.join(',')}` : '',
     missingFile.length ? `资源缺 ${missingFile.join(',')}` : '',
     missingMap.length ? `资源表缺 ${missingMap.join(',')}` : '',
-    hasBuild ? '' : 'buildActiveThemeColors 未输出 playerbar-bg-image',
+    hasBuild ? '' : 'buildActiveThemeColors 未完整输出四类背景图或分界面遮罩字段',
     hasBar ? '' : 'PlayerBar 未接入主题背景图/遮罩',
+    hasSidebar ? '' : 'DrawerNav 未接入侧边栏主题背景图/分界面遮罩',
+    hasPlay ? '' : '播放页未接入 play-bg-image / play-main-background（PageContent 覆盖或横竖屏入口缺失）',
+    hasSettings ? '' : '设置页未监听 navActiveId 并切换到 settings-bg-image / settings-main-background',
+    hasPerSurfaceOpacity ? '' : '主题透明度设置未覆盖主界面/侧边栏/播放页/设置页四套滑块',
+    hasThemeSection ? '' : '主题设置未独立为设置首页第一项或基础设置仍有残留',
   ].filter(Boolean)
   if (bad.length) F('G28', bad.join('；'))
-  else P('G28', '四套主题播放栏背景图：配置/资源/构建映射/PlayerBar 接入一致')
+  else P('G28', '四套主题背景图（播放栏/侧边栏/播放页/设置页）与分界面遮罩浓度、独立主题设置页：配置/资源/构建映射/页面接入一致')
 } catch (e) { S('G28', e.message) }
 
 console.log(red ? `\n❌ 口径门禁：${red} 条不一致` : '\n✅ 口径门禁：全部一致')
