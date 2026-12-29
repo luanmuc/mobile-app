@@ -1,3 +1,13 @@
+## [新增四套整套主题：背景材质、按钮、图标与播放栏皮肤] `src/theme/themes/*`、`src/components/*`、`src/lang/*.json`、文档 - 2026-12-29
+
+**本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。上一提交 `058e3fad`（R111）已推送。
+
+- **四套新内置主题**：按用户四张图新增 `peach_summer` 粉桃晴夏（蓝天/粉桃泳装，玫粉主色）、`milk_room` 晨白奶蓝（白房/睡衣，奶蓝主色）、`straw_hat` 海盐白裙（草帽白裙/海边，海盐蓝主色）、`silver_lace` 银纱水岸（银发蕾丝白裙/水岸，钢蓝主色）；每套 1080×1920 背景图压到 99~349KB，主题选择页自动显示缩略图；主题总数 2→**6**（保留绿意盎然/近墨者黑）。
+- **皮肤系统扩展**：`Theme.config.extInfo` 新增可选 `skin-*` 键（`skin-id` / `skin-content-background` / `skin-button-radius` / `skin-button-border-*` / `skin-card-radius` / `skin-card-border-color` / `skin-icon-scale` / `skin-icon-opacity` / `skin-icon-shadow-color` / `skin-bg-tint` / 播放键、控制键、胶囊背景与字色）；`buildActiveThemeColors` 支持 `skin-content-background` 覆盖内容底色，其余键按 `var()` 解析后原样透传；旧主题与自定义主题不填新键时保持原行为。
+- **全界面接入**：`PageContent` 在背景图与主罩层之间叠加主题染色层；`Icon` 应用主题图标缩放/透明度/柔光阴影；`ButtonPrimary` 与设置页 `Button` 应用皮肤圆角、边框；`PlayerBar` 卡片圆角/边框、胶囊底色跟随主题，`ControlBtn` 实心播放/上一首/下一首按键改用主题专属底色、图标色与描边；`Dialog`、`ModalContent`、`PlayListModal`、主题编辑卡片同步皮肤圆角。
+- **切换链路修复（推送前检查）**：`setTheme` 手动选主题时同步关闭 `common.isAutoTheme`，避免系统处于深色且开启自动主题时点选新主题仍被强制为 `china_ink`、看似切换无效；同时校验当前 `theme.id` 与本次选择一致才应用，消除快速连点或自定义主题异步读取导致的旧主题回写，并补 `getTheme` 失败兜底。
+- **三语与文档**：新增 `theme_peach_summer` / `theme_milk_room` / `theme_straw_hat` / `theme_silver_lace` 三语键，三语 **1018→1022** 键；TS/TSX 仍 **518**、`check_*.js` 仍 **58**；同步 README、AUDIT_PLAN（R112）、STRESS_PLAN（R112）。验证：`tsc --noEmit` 通过、改动文件 ESLint 0 error、`check_ts_syntax` 518/0、`check_docs_consistency` 18/0。
+
 ## [主题精简为「绿意盎然」「近墨者黑」+ 自定义主题与背景] `src/theme/themes/*`、`src/screens/Home/Views/Setting/settings/Theme/Theme.tsx`、`src/config/{defaultSetting,migrateSetting}.ts`、`src/lang/*.json`、文档 - 2026-12-29
 
 **本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。

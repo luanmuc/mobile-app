@@ -9,6 +9,10 @@ import { type ImageSourcePropType } from 'react-native'
 
 export const BG_IMAGES = {
   'china_ink.jpg': require('./images/china_ink.jpg') as ImageSourcePropType,
+  'theme_peach_summer.jpg': require('./images/theme_peach_summer.jpg') as ImageSourcePropType,
+  'theme_milk_room.jpg': require('./images/theme_milk_room.jpg') as ImageSourcePropType,
+  'theme_straw_hat.jpg': require('./images/theme_straw_hat.jpg') as ImageSourcePropType,
+  'theme_silver_lace.jpg': require('./images/theme_silver_lace.jpg') as ImageSourcePropType,
 } as const
 
 
@@ -70,7 +74,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
   }
 
   for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
-    if (!v.startsWith('var(')) continue
+    if (typeof v !== 'string' || !v.startsWith('var(')) continue
     extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
   }
 
@@ -96,7 +100,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'c-button-background-hover': theme.config.themeColors['c-primary-light-300-alpha-600'],
     'c-button-background-active': theme.config.themeColors['c-primary-light-100-alpha-600'],
     'c-list-header-border-bottom': theme.config.themeColors['c-primary-alpha-900'],
-    'c-content-background': theme.config.themeColors['c-primary-light-1000'],
+    'c-content-background': extInfo['skin-content-background'] ?? theme.config.themeColors['c-primary-light-1000'],
     'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
     'bg-image': bgImg,
   } as const

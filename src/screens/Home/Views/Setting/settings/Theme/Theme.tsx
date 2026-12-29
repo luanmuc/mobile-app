@@ -214,7 +214,11 @@ const CustomThemeEditor = ({
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={handleCancel}>
       <View style={styles.modalMask}>
-        <View style={{ ...styles.editorCard, backgroundColor: activeTheme['c-content-background'] }}>
+        <View style={{
+          ...styles.editorCard,
+          borderRadius: Number(activeTheme['skin-card-radius'] ?? 8),
+          backgroundColor: activeTheme['c-content-background'],
+        }}>
           <Text style={styles.editorTitle} size={16}>{t('setting_basic_theme_custom')}</Text>
           <ScrollView style={styles.editorBody} keyboardShouldPersistTaps="handled">
             <Text style={styles.fieldLabel} size={13}>{t('setting_basic_theme_custom_name')}</Text>
@@ -339,7 +343,11 @@ export default memo(() => {
             name={customTheme.name}
             setTheme={setThemeId} /> : null
         }
-        <TouchableOpacity style={{ ...styles.customBtn, borderColor: theme['c-primary'] }} activeOpacity={0.5} onPress={() => { setEditorVisible(true) }}>
+        <TouchableOpacity style={{
+          ...styles.customBtn,
+          borderRadius: Number(theme['skin-button-radius'] ?? 4),
+          borderColor: theme['c-primary'],
+        }} activeOpacity={0.5} onPress={() => { setEditorVisible(true) }}>
           <Text size={12} color={theme['c-primary']} numberOfLines={1}>
             {t(customTheme ? 'setting_basic_theme_custom_edit' : 'setting_basic_theme_custom')}
           </Text>

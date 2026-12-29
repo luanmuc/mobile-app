@@ -11,11 +11,12 @@ interface Props {
 
 export default ({ children }: Props) => {
   const theme = useTheme()
+  const cardRadius = Number(theme['skin-card-radius'] ?? 4)
 
   return (
     <View style={{ ...styles.centeredView, backgroundColor: 'rgba(50,50,50,.3)' }}>
-      <View style={{ ...styles.modalView, backgroundColor: theme['c-content-background'] }}>
-        <View style={{ ...styles.header, backgroundColor: theme['c-primary-light-100-alpha-100'] }}></View>
+      <View style={{ ...styles.modalView, borderRadius: cardRadius, backgroundColor: theme['c-content-background'] }}>
+        <View style={{ ...styles.header, borderTopLeftRadius: cardRadius, borderTopRightRadius: cardRadius, backgroundColor: theme['c-primary-light-100-alpha-100'] }}></View>
         {children}
       </View>
     </View>

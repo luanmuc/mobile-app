@@ -47,6 +47,9 @@ export default ({ children }: Props) => {
         resizeMode="cover"
       >
       </ImageBackground>
+      {theme['skin-bg-tint']
+        ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, height: windowSize.height, width: windowSize.width, backgroundColor: theme['skin-bg-tint'] }} />
+        : null}
       <View style={{ flex: 1, flexDirection: 'column', backgroundColor: theme['c-main-background'] }}>
         {children}
       </View>

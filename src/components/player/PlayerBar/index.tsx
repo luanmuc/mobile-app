@@ -27,9 +27,15 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
   const { keyboardShown } = useKeyboard()
   const theme = useTheme()
   const autoHidePlayBar = useSettingValue('common.autoHidePlayBar')
+  const cardRadius = scaleSizeW(Number(theme['skin-card-radius'] ?? 28))
 
   const playerComponent = useMemo(() => (
-    <View style={{ ...styles.container, backgroundColor: theme['c-content-background'], borderColor: theme['c-primary-alpha-700'] }}>
+    <View style={{
+      ...styles.container,
+      borderRadius: cardRadius,
+      backgroundColor: theme['c-content-background'],
+      borderColor: theme['skin-card-border-color'] ?? theme['c-primary-alpha-700'],
+    }}>
       <View style={styles.topRow}>
         <Pic isHome={isHome} size={PIC_SIZE} />
         <View style={styles.infoColumn}>
@@ -38,11 +44,15 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
         </View>
       </View>
       <BarProgress isHome={isHome} />
-      <View style={{ ...styles.capsule, backgroundColor: theme['c-primary-alpha-900'], borderColor: theme['c-primary-alpha-800'] }}>
+      <View style={{
+        ...styles.capsule,
+        backgroundColor: theme['skin-capsule-background'] ?? theme['c-primary-alpha-900'],
+        borderColor: theme['skin-control-border-color'] ?? theme['c-primary-alpha-800'],
+      }}>
         <ControlBtn size={CONTROL_SIZE} playSize={PLAY_SIZE} iconSize={CONTROL_ICON} playIconSize={PLAY_ICON} variant='filled' playVariant='filled' grow={1} playGrow={1.15} />
       </View>
     </View>
-  ), [theme, isHome])
+  ), [theme, isHome, cardRadius])
 
   // console.log('render pb')
 

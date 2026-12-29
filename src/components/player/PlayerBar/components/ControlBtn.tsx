@@ -38,7 +38,7 @@ export interface ControlBtnProps {
 
 // 实心按钮：不使用半透明叠色（会发灰），统一走接近实色的品牌色 + 白色图标，
 // 再压一层 1dp 白色高光边和 elevation，做出实体按键的质感。
-const filledButtonStyle = (size: number, grow: number, elevation: number): ViewStyle => ({
+const filledButtonStyle = (size: number, grow: number, elevation: number, borderColor: string): ViewStyle => ({
   ...styles.cotrolBtn,
   flexGrow: grow,
   flexShrink: 1,
@@ -46,7 +46,7 @@ const filledButtonStyle = (size: number, grow: number, elevation: number): ViewS
   height: scaleSizeH(size),
   borderRadius: scaleSizeW(size / 2),
   borderWidth: 1,
-  borderColor: 'rgba(255, 255, 255, 0.28)',
+  borderColor,
   elevation,
 })
 
@@ -68,11 +68,14 @@ const PlayPrevBtn = ({ size = TOUCH_SIZE, iconSize = BTN_SIZE, variant = 'plain'
   return (
     <TouchableOpacity
       // c-primary-alpha-100 是 0.90 不透明度的品牌绿，接近实色，压在淡绿胶囊上不会发灰
-      style={{ ...filledButtonStyle(size, grow, 3), backgroundColor: theme['c-primary-alpha-100'] }}
+      style={{
+        ...filledButtonStyle(size, grow, 3, theme['skin-control-border-color'] ?? 'rgba(255, 255, 255, 0.28)'),
+        backgroundColor: theme['skin-control-background'] ?? theme['c-primary-alpha-100'],
+      }}
       activeOpacity={0.6}
       onPress={handlePlayPrev}
     >
-      <Icon name='prevMusic' color={theme['c-primary-light-1000']} size={iconSize} />
+      <Icon name='prevMusic' color={theme['skin-control-icon-color'] ?? theme['c-primary-light-1000']} size={iconSize} />
     </TouchableOpacity>
   )
 }
@@ -94,11 +97,14 @@ const PlayNextBtn = ({ size = TOUCH_SIZE, iconSize = BTN_SIZE, variant = 'plain'
 
   return (
     <TouchableOpacity
-      style={{ ...filledButtonStyle(size, grow, 3), backgroundColor: theme['c-primary-alpha-100'] }}
+      style={{
+        ...filledButtonStyle(size, grow, 3, theme['skin-control-border-color'] ?? 'rgba(255, 255, 255, 0.28)'),
+        backgroundColor: theme['skin-control-background'] ?? theme['c-primary-alpha-100'],
+      }}
       activeOpacity={0.6}
       onPress={handlePlayNext}
     >
-      <Icon name='nextMusic' color={theme['c-primary-light-1000']} size={iconSize} />
+      <Icon name='nextMusic' color={theme['skin-control-icon-color'] ?? theme['c-primary-light-1000']} size={iconSize} />
     </TouchableOpacity>
   )
 }
@@ -135,11 +141,14 @@ const TogglePlayBtn = ({
   return (
     <TouchableOpacity
       // 播放键用不透明品牌色 + 更高 elevation，比两侧更“实”，主操作一眼可见
-      style={{ ...filledButtonStyle(finalSize, finalGrow, 5), backgroundColor: theme['c-primary'] }}
+      style={{
+        ...filledButtonStyle(finalSize, finalGrow, 5, theme['skin-control-border-color'] ?? 'rgba(255, 255, 255, 0.28)'),
+        backgroundColor: theme['skin-play-background'] ?? theme['c-primary'],
+      }}
       activeOpacity={0.6}
       onPress={togglePlay}
     >
-      <Icon name={isPlay ? 'pause' : 'play'} color={theme['c-primary-light-1000']} size={finalIconSize} />
+      <Icon name={isPlay ? 'pause' : 'play'} color={theme['skin-play-icon-color'] ?? theme['c-primary-light-1000']} size={finalIconSize} />
     </TouchableOpacity>
   )
 }

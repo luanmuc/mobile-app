@@ -36,14 +36,31 @@ interface IconProps extends Omit<ComponentProps<IconType>, 'style'> {
 export const Icon = memo(({ size = 15, rawSize, color, style, ...props }: IconProps) => {
   const theme = useTheme()
   const textShadow = useTextShadow()
-  const newStyle = textShadow ? StyleSheet.compose({
-    textShadowColor: theme['c-primary-dark-300-alpha-800'],
-    textShadowOffset: { width: 0.2, height: 0.2 },
-    textShadowRadius: 2,
-  }, style) : style
+  const skinShadowColor = theme['skin-icon-shadow-color']
+  const skinOpacity = theme['skin-icon-opacity']
+  const iconScale = Number(theme['skin-icon-scale'] ?? 1)
+  const baseSize = rawSize ?? scaleSizeW(size)
+  const skinStyle: TextStyle = {
+    ...(skinShadowColor
+      ? {
+          textShadowColor: skinShadowColor,
+          textShadowOffset: { width: 0, height: 0 },
+          textShadowRadius: 4,
+        }
+      : {}),
+    ...(skinOpacity != null ? { opacity: Number(skinOpacity) } : {}),
+  }
+  const newStyle = textShadow
+    ? StyleSheet.compose({
+      textShadowColor: theme['c-primary-dark-300-alpha-800'],
+      textShadowOffset: { width: 0.2, height: 0.2 },
+      textShadowRadius: 2,
+      ...skinStyle,
+    }, style)
+    : StyleSheet.compose(skinStyle, style)
   return (
     <IcoMoon
-      size={rawSize ?? scaleSizeW(size)}
+      size={iconScale !== 1 ? baseSize * iconScale : baseSize}
       color={color ?? theme['c-font']}
       // @ts-expect-error
       style={newStyle}

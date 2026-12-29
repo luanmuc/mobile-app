@@ -11,9 +11,21 @@ export interface ButtonProps extends BtnProps {
 
 export default memo(({ disabled, size = 14, onPress, children }: ButtonProps) => {
   const theme = useTheme()
+  const buttonRadius = Number(theme['skin-button-radius'] ?? 4)
+  const buttonBorderWidth = Number(theme['skin-button-border-width'] ?? 0)
 
   return (
-    <Button style={{ ...styles.button, backgroundColor: theme['c-button-background'] }} onPress={onPress} disabled={disabled}>
+    <Button
+      style={{
+        ...styles.button,
+        borderRadius: buttonRadius,
+        borderWidth: buttonBorderWidth,
+        borderColor: theme['skin-button-border-color'] ?? 'transparent',
+        backgroundColor: theme['c-button-background'],
+      }}
+      onPress={onPress}
+      disabled={disabled}
+    >
       <Text size={size} color={theme['c-button-font']}>{children}</Text>
     </Button>
   )

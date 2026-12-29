@@ -300,6 +300,25 @@ declare global {
           'c-badge-primary': string
           'c-badge-secondary': string
           'c-badge-tertiary': string
+
+          // 整套主题皮肤（可选）：不同主题自行定义表面、按钮、图标与背景罩层
+          'skin-id'?: string
+          'skin-content-background'?: string
+          'skin-button-border-color'?: string
+          'skin-button-border-width'?: string
+          'skin-button-radius'?: string
+          'skin-card-radius'?: string
+          'skin-card-border-color'?: string
+          'skin-icon-scale'?: string
+          'skin-icon-opacity'?: string
+          'skin-icon-shadow-color'?: string
+          'skin-bg-tint'?: string
+          'skin-play-background'?: string
+          'skin-play-icon-color'?: string
+          'skin-control-background'?: string
+          'skin-control-icon-color'?: string
+          'skin-control-border-color'?: string
+          'skin-capsule-background'?: string
         }
       }
     }

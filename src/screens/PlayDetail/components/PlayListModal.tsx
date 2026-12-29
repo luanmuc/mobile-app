@@ -97,7 +97,12 @@ export default forwardRef<ModalType, {}>((props, ref) => {
   return (
     <Modal ref={ref} bgColor="rgba(0,0,0,0.45)" statusBarPadding={false}>
       <View style={styles.container}>
-        <View style={{ ...styles.card, backgroundColor: theme['c-content-background'], borderColor: theme['c-border-background'] }}>
+        <View style={{
+          ...styles.card,
+          borderRadius: Number(theme['skin-card-radius'] ?? 12),
+          backgroundColor: theme['c-content-background'],
+          borderColor: theme['skin-card-border-color'] ?? theme['c-border-background'],
+        }}>
           <View style={styles.header}>
             <Text size={16} color={theme['c-font']}>{listName}</Text>
             <Text size={12} color={theme['c-font-label']}>{t('play_list_song_count', { num: list.length })}</Text>

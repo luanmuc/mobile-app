@@ -161,18 +161,18 @@ export default forwardRef<PopupType, PopupProps>(({
             maxHeight: '78%',
             minHeight: '20%',
             // backgroundColor: 'white',
-            borderTopLeftRadius: 8,
-            borderTopRightRadius: 8,
+            borderTopLeftRadius: Number(theme['skin-card-radius'] ?? 8),
+            borderTopRightRadius: Number(theme['skin-card-radius'] ?? 8),
           },
         ] as const
     }
-  }, [position, statusBarHeight])
+  }, [position, statusBarHeight, theme])
 
   return (
     <Modal onHide={onHide} keyHide={keyHide} bgHide={bgHide} bgColor="rgba(50,50,50,.2)" ref={modalRef}>
       <View style={{ ...styles.centeredView, ...centeredViewStyle, paddingBottom: keyboardShown ? keyboardHeight : 0 }}>
         <View style={{ ...styles.modalView, ...modalViewStyle, backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => true}>
-          <View style={styles.header}>
+          <View style={{ ...styles.header, borderTopLeftRadius: Number(theme['skin-card-radius'] ?? 8), borderTopRightRadius: Number(theme['skin-card-radius'] ?? 8) }}>
             <Text size={13} style={styles.title} numberOfLines={1}>{title}</Text>
             {closeBtnComponent}
           </View>
