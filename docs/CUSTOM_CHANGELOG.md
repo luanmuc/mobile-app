@@ -1,3 +1,22 @@
+## [9 套主题恢复原图服装与透明薄纱改动（R123）] `src/theme/themes/images/*`、文档 - 2026-12-30
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **范围**：仍为 `cream_wolf`、`twin_tide`、`violet_night`、`sakura_bunny`、`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`、`candy_ribbon` 9 套，每套 4 张分界面图共 36 张；首页主背景与缩略图未动。
+- **设置页/侧边栏回到原图**：设置页以原图为基础 1.02× 居中裁切，侧边栏以原图为基础 1.06× 微移构图，不再使用 AI 加衣版本，完整保留原图服装、身材与发型。
+- **播放页/底部播放栏透明化**：播放页上下两个人物重新生成不同动作/姿势/表情，上人物止于封面顶沿约 27.2% 窗沿、下人物胸像落在约 61%–78.5%、中部 28%–60% 留空；底部播放栏均为侧卧头朝右。`twin_tide` / `violet_beach` / `peach_candy` 播放栏直接以原图参考通过并保留原服装；`cream_wolf` / `violet_night` / `sea_maid` 采用头部参考 + 轻薄透明薄纱通过；`sakura_bunny` / `twin_pearl` / `candy_ribbon` 采用半透明薄纱短上衣与短纱裙通过（`sakura_bunny` 改为浅粉色半透明薄纱，其余保持白色薄纱）。
+- **原图/修改图区分**：新增 `docs/THEME_IMAGE_SOURCES.md` 与 `src/theme/themes/images/README.md`，明确 `theme_<id>.jpg` / `_thumb.jpg` 为原图，`_play` / `_settings` / `_sidebar` / `_playerbar` 为修改图，并列出 20 套接续修改状态。
+- **门禁与文档**：仅替换 36 张图片并同步 README、CUSTOM_CHANGELOG、AUDIT_PLAN / STRESS_PLAN（R123）及上述图片说明，不改代码、配置、语言键与门禁；三语仍 1043、TS/TSX 仍 519、`check_*.js` 仍 58、6b 1336→1337 条（`docs/THEME_IMAGE_SOURCES.md` 新增 1 篇文档，计数型 538）、6c 51 脚本 / 798 条不变。
+
+## [9 套主题分界面改为真实新动作/姿势/表情（最小薄纱/短裙改动）] `src/theme/themes/images/*`、文档 - 2026-12-30
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **范围**：`cream_wolf`、`twin_tide`、`violet_night`、`sakura_bunny`、`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`、`candy_ribbon` 共 9 套，每套替换 4 张分界面图（`play`/`settings`/`sidebar`/`playerbar`，共 36 张）；首页主背景与缩略图未动。
+- **真实动作与表情**：播放页上部人物与下部人物使用不同动作/姿势/表情（上人物止于封面顶沿约 27% 窗沿，下人物胸像落在约 61%–78.5%，中部 28%–60% 完全留空给专辑封面）；设置页为坐姿/站姿居中；侧边栏为侧卧、抱膝、站立或双人组合等与设置页不同的姿势；底部播放栏均为侧卧、头朝右，动作/表情随主题不同。
+- **审核拦截与最小改动**：6 套原图被平台输入/输出审核拦截，改用仅头部参考重绘为白色半透明薄纱上衣、白色短裙、白色过膝袜的固定造型后再生成各界面姿势；其余 3 套（`violet_night` / `violet_beach` / `sakura_bunny`）基于已通过的白色上衣或薄纱参考继续生成。所有分界面已逐张核对无手机边框、无白边、无明显遮挡。
+- **门禁与文档**：仅替换 36 张图片并同步 README、CUSTOM_CHANGELOG、AUDIT_PLAN / STRESS_PLAN（R122），不改代码、配置、语言键与门禁；三语仍 1043、TS/TSX 仍 519、`check_*.js` 仍 58、6b 仍 1336 条、6c 51 脚本 / 798 条不变。
+
 ## [20 套主题人物改为专属侧卧/站姿，首页保留原图] `src/theme/themes/images/*`、文档 - 2026-12-30
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

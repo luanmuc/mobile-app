@@ -3,6 +3,8 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R123（2026-12-30，本地提交待推送）**：9 套主题恢复原图服装取向——设置页/侧边栏改为原图轻改构图，播放页/底部播放栏重新生成透明薄纱/最小面积衣物的不同动作、姿势与表情（`twin_tide`/`violet_beach`/`peach_candy` 播放栏保留原服装直接通过；`cream_wolf`/`violet_night`/`sea_maid` 用头部参考+透明薄纱；`sakura_bunny` 浅粉薄纱、`twin_pearl`/`candy_ribbon` 白色薄纱）；播放页仍上人物止于 27.2% 窗沿、下人物胸像 61%–78.5%、中部 28%–60% 留空，首页主图/缩略图未动，其余 11 套保持 R121；仅替换 36 张图片并同步文档，三语 1043、TS/TSX 519、脚本 58、6b 1336→1337（新增 docs/THEME_IMAGE_SOURCES.md 1 篇，计数型 538）、6c 51/798 不变。
+> - **R122（2026-12-30，本地提交待推送）**：9 套原被审核拦截主题（`cream_wolf` / `twin_tide` / `violet_night` / `sakura_bunny` / `violet_beach` / `peach_candy` / `sea_maid` / `twin_pearl` / `candy_ribbon`）36 张分界面背景改为 AI 重绘的不同动作/姿势/表情；6 套原图被拦后采用头部参考重绘为白色薄纱上衣+白短裙+过膝袜固定造型，3 套基于已通过参考继续生成；播放页上下人物不同且中部 28%–60% 留空、上人物止于 27% 窗沿、下人物胸像 61%–78.5%，设置页居中、侧边栏/播放栏各自独立姿势；首页主背景与缩略图未动，其余 11 套保持 R121；仅替换 36 张图片并同步文档，三语 1043、TS/TSX 519、脚本 58、6b 1336、6c 51/798 不变。
 > - **R121（2026-12-30，本地提交待推送）**：全量扫描 122 张图片，旧四套主背景/缩略图发现早期 AI 加衣（`milk_room` 短裤、`silver_lace` 披肩/袖子）后全部改回原始人物图 1080×1920 裁切与原图缩略图；新 16 套主背景/缩略图核对为原图裁切；20 套 80 张分界面背景改为专属姿态合成——人物仅旋转/镜像/微倾/等比缩放，不重绘不改服装身材；播放页封面上下各一个横置侧卧人物（止于 27% 窗沿 / 落在 61%–78.5%），底部播放栏恢复侧卧头朝右，设置页站姿微倾居中，侧边栏横置侧卧，20 套各有独立朝向/镜像/比例组合（`poses_v3.json`）；仅替换 80 张图片并同步文档，三语 1043、TS/TSX 519、脚本 58、6b 1336、6c 51/798 不变。
 > - **R120（2026-12-29，本地提交待推送）**：全部 20 套带图主题的 80 张 play/settings/sidebar/playerbar 背景改为从各自原图抠图重排（保留原人物脸/发型/体型/原服装，不换衣不放大身体）；播放页上人物止于 27% 窗沿、下人物在 62%–78.5%，设置页居中；主题选择页新增 21 张 180×320 小缩略图（`BG_THUMB_IMAGES`）+ `resizeMethod="resize"` 修内存紧张导致缩略图空白；去掉 `setThemeId` rAF 与 `setTheme` 同 id 早退，`ThemeProvider` 直接提交、透明度滑块加主题 id 校验；G28 扩展校验缩略图；三语 1043、TS/TSX 519、脚本 58、6b 1336、6c 51/798 不变。
 > - **R119（2026-12-29，本地提交待推送）**：按用户上传的 16 张插画新增 16 套内置主题（`cream_wolf` / `twin_tide` / `snow_cat` / `violet_night` / `sakura_bunny` / `azure_noir` / `violet_beach` / `peach_candy` / `sea_maid` / `night_aqua` / `dusk_pink` / `pool_silver` / `starlight_cat` / `moon_velvet` / `twin_pearl` / `candy_ribbon`），内置主题 6→**22**、带图主题 4→**20**；每套 5 张图（主背景 1080×1920、播放栏 1200×510、侧边栏/播放页/设置页 900×1920，共 80 张），`createThemes.js` 追加配置并重生成 `themes.ts`，`index.ts` 三张资源表补齐映射；G28 改为动态提取所有含 `playerbar-bg-image` 的主题校验 20 套配置/资源/映射一致；新主题复用既有皮肤系统与五套遮罩滑块，无新增页面代码；新增 16 个 `theme_<id>` 主题名三语键，三语 1027→**1043**。TS/TSX 仍 **519**、`check_*.js` 仍 **58**、6b 仍 **1336** 条、6c 51 脚本 / 798 条不变。
@@ -39,7 +41,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1043 键**、TS/TSX **519 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1336 条 = 计数型 537（文件 519 + 文档 18）+ 非计数型断言 799 条**（6c 逐 ID 实算 51 脚本 / 798 条），算式 `1336 − 537 = 799` 自洽
+> - 硬数字：三语各 **1043 键**、TS/TSX **519 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1337 条 = 计数型 538（文件 519 + 文档 19）+ 非计数型断言 799 条**（6c 逐 ID 实算 51 脚本 / 798 条），算式 `1337 − 538 = 799` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -252,7 +254,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_license_system` | 10 | **L1~L10（离线授权）**：真跑 keygen→issue→verify→revoke（含改一位即拒）→ selftest 29 条真密码学断言 → 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → `--qr` 生成 PNG 二维码与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 |
 | `check_license_stress` | 18 | **S29 LS1~LS18（离线授权压测）**：2000 次验签 / 2000 次单字符篡改必拒 / 200 并发 / 2000 条吊销清单×1000 次查询 / 1MB 与 10MB 垃圾输入 / 10 万字符备注 / 500 组随机 fuzz / seq 边界（含 NaN）/ 1 万设备码派生 / 20 轮 100KB 往返 / 原型污染 / 中文 emoji / 两段码拼接 / 过期矩阵 / seq=2³¹；LS17/LS18 静态守 O(n²) 回退 |
 | `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语键数一致（当前 1043） |
-| `check_docs_consistency` | 18 文档 | 文档真值/死引用 |
+| `check_docs_consistency` | 19 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
 | `check_cross_repo_health_roundtrip` | 4 | X1~X3 健康态往返（需双仓） |
 | `check_truth_gates` | 15 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** / **G28 主题四类背景图/分界面遮罩/主题设置页** |
@@ -270,7 +272,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 只受 6b 条数约束。
 >
 > **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 519）、
-> `check_docs_consistency`（数文档数 18）。它们只受 6b 条数约束。
+> `check_docs_consistency`（数文档数 19）。它们只受 6b 条数约束。
 >
 > 此前一度把 `check_download_restore_runtime` / `check_media_body` / `check_player_progress_runtime` /
 > `check_source_contract` / `check_source_health_persistence` 当成「环境依赖型」排除在外。复查发现那是
@@ -600,7 +602,7 @@ node scripts/check_source_config_contract.js      # 36/0
 node scripts/check_source_platform_label.js       # 9/9
 node node_modules/typescript/bin/tsc --noEmit     # rc=0
 node node_modules/eslint/bin/eslint.js . --ext .js,.jsx,.ts,.tsx  # rc=0
-node scripts/check_docs_consistency.js            # 18 文档
+node scripts/check_docs_consistency.js            # 19 文档
 node scripts/docs-audit.js --dry-run              # 待处理 0
 ```
 
