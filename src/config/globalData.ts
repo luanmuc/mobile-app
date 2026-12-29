@@ -43,9 +43,6 @@ global.lx = {
 
   // prevListPlayIndex: -1,
 
-  // syncKeyInfo: {},
-
-  // isEnableSyncLog: false, // 同步功能已停用（syncSetting 已注释），开关随日志系统重构移除
   isEnableUserApiLog: true, // 音源日志默认开启（b64：日志系统加固，默认全开便于排障）
 
   playerTrackId: '',
@@ -63,8 +60,6 @@ global.lx = {
   settingActiveId: 'basic',
 
   homePagerIdle: true,
-
-  // syncKeyInfo: initValue as LX.Sync.KeyInfo,
 
   // windowInfo: {
   //   screenW,

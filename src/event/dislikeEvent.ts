@@ -16,12 +16,11 @@ export class DislikeEvent extends Event {
   /**
    * 覆盖整个列表数据
    * @param dislikeData 列表数据
-   * @param isRemote 是否属于远程操作
    */
-  async dislike_data_overwrite(dislikeData: LX.Dislike.DislikeRules, isRemote: boolean = false) {
+  async dislike_data_overwrite(dislikeData: LX.Dislike.DislikeRules) {
     const dislikeInfo = await overwirteDislikeInfo(dislikeData)
     await updateList(dislikeInfo)
-    this.emit('dislike_data_overwrite', dislikeData, isRemote)
+    this.emit('dislike_data_overwrite', dislikeData)
     this.dislike_changed()
   }
 
@@ -30,24 +29,22 @@ export class DislikeEvent extends Event {
    * @param dislikeId 列表id
    * @param musicInfos 添加的歌曲信息
    * @param addMusicLocationType 添加在到列表的位置
-   * @param isRemote 是否属于远程操作
    */
-  async dislike_music_add(musicInfo: LX.Dislike.DislikeMusicInfo[], isRemote: boolean = false) {
+  async dislike_music_add(musicInfo: LX.Dislike.DislikeMusicInfo[]) {
     const dislikeInfo = await addDislikeInfo(musicInfo)
     await updateList(dislikeInfo)
-    this.emit('dislike_music_add', musicInfo, isRemote)
+    this.emit('dislike_music_add', musicInfo)
     this.dislike_changed()
   }
 
   /**
    * 清空列表内的歌曲
    * @param ids 列表Id
-   * @param isRemote 是否属于远程操作
    */
-  async dislike_music_clear(isRemote: boolean = false) {
+  async dislike_music_clear() {
     const dislikeInfo = await clearDislikeInfo()
     await updateList(dislikeInfo)
-    this.emit('dislike_music_clear', isRemote)
+    this.emit('dislike_music_clear')
     this.dislike_changed()
   }
 }

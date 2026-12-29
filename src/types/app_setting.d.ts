@@ -397,11 +397,6 @@ declare global {
        */
       'download.dir': string
       'download.autoStartOnLaunch': boolean
-
-      /**
-       * 是否启用同步
-       */
-      'sync.enable': boolean
     }
   }
 }

@@ -85,7 +85,6 @@ const defaultSetting: LX.AppSetting = {
   'download.dir': '',
   'download.autoStartOnLaunch': true,
 
-  'sync.enable': false,
 
   // 'theme.id': 'blue_plus',
   'theme.id': 'green',

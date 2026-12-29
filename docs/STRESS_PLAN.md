@@ -2,6 +2,8 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R110 变更（2026-12-29，本地提交未推送）**：删功能残留清理与数据同步整体下线：活跃清缓存页补回权限/通知/电池提醒重置并修正 PRM15 假绿；删除不可达设置 UI 与死 i18n/常量/注释；恢复「不喜欢」规则管理入口（设置→列表）；移除 `plugins/sync` 等同步链路与启动连接，旧同步存储键启动清理；压测面沿用 `check_permissions_flow`（PRM15 改查活跃 CleanCache）、`npm run preflight` 与文档门禁，三语 1099→**1021**、TS/TSX 558→**517**、脚本 59→**58**、6b 1378→**1333**。
+
 > **R109 变更（2026-12-28，本地提交未推送）**：在线歌曲长按菜单仅保留 播放/下载/添加列表/分享歌曲（移除 稍后播放/歌曲详情/清理缓存/不喜欢 项），三语 `add_to` 文案更名；仅菜单 UI/文案与死代码收敛，不改播放/下载/队列/缓存逻辑；压测面沿用既有 preflight、列表覆盖回滚与播放核心回归，无新增压测项。
 >
 > **R108 变更（2026-12-28，本地提交未推送）**：彻底移除 App「试听列表」（defaultList）：点击歌曲改走 TEMP 播放列表（搜索页补 onPlayList），移除后端状态/持久化/备份导出中的试听列表与 `@list__default` 清理，旧备份与旧同步 payload 的 default 条目忽略；压测面沿用歌单导入/同步回归并扩展 `check_list_overwrite_rollback.js` **5/0**（新增旧 payload defaultList 忽略）；三语 1100→**1099**。
@@ -181,7 +183,7 @@ node scripts/docs-audit.js --dry-run
 | S24 裸 console 归零 | eslint 全仓 rc0（随 preflight） |
 | S25 logger IO 成本 | G3 判据通过 |
 | `tsc --noEmit` / `build-test` | 0 error / rc0 |
-| 三语 / TS-TSX / 文档一致性 | 各 1099 键 / 558 文件 / 18 篇 |
+| 三语 / TS-TSX / 文档一致性 | 各 1021 键 / 517 文件 / 18 篇 |
 
 > 23 个压力脚本全部 rc0，本轮 0 红。`check_docs_consistency` 18 篇、`check_assertion_ledger` 1287=1287 已与 preflight 同轮复核。
 

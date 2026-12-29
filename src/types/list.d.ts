@@ -21,7 +21,6 @@ declare namespace LX {
       id: 'temp'
       name: '播放列表'
       // list: LX.Music.MusicInfo[]
-      // TODO: save default lists info
       meta: {
         id?: string
       }

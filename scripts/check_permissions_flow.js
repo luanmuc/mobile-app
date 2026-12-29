@@ -38,7 +38,7 @@ const downloadSettings = read('src/screens/Home/Views/Download/Settings.tsx')
 const choosePath = read('src/components/common/ChoosePath/index.tsx')
 const listAction = read('src/screens/Home/Views/Mylist/MyList/listAction.ts')
 const versionJs = read('src/utils/version.js')
-const resourceCache = read('src/screens/Home/Views/Setting/settings/Other/ResourceCache.tsx')
+const cleanCache = read('src/screens/Home/Views/Setting/settings/CleanCache.tsx')
 const constantTs = read('src/config/constant.ts')
 
 const manifestNoMedia = !/<uses-permission[^>]+android:name="android\.permission\.READ_MEDIA_(AUDIO|IMAGES|VIDEO)"/.test(manifest)
@@ -144,10 +144,13 @@ const versionOk = versionJs.includes('requestUnknownAppSourcesPermission') &&
   versionJs.indexOf('requestUnknownAppSourcesPermission') < versionJs.indexOf('await installApk(')
 check('PRM14', versionOk, '安装更新前检查安装未知应用权限，授权返回后自动继续 installApk')
 
-const resourceCacheOk = resourceCache.includes('resetStartupPermissionTip') &&
-  resourceCache.includes('resetNotificationPermissionCheck') &&
-  resourceCache.includes('resetIgnoringBatteryOptimizationCheck')
-check('PRM15', resourceCacheOk, '清缓存同时重置启动权限/通知/电池优化提醒跳过状态')
+const cleanCacheResetOk = cleanCache.includes('resetStartupPermissionTip') &&
+  cleanCache.includes('resetNotificationPermissionCheck') &&
+  cleanCache.includes('resetIgnoringBatteryOptimizationCheck') &&
+  (cleanCache.match(/resetStartupPermissionTip\(\)/g) || []).length >= 2 &&
+  (cleanCache.match(/resetNotificationPermissionCheck\(\)/g) || []).length >= 2 &&
+  (cleanCache.match(/resetIgnoringBatteryOptimizationCheck\(\)/g) || []).length >= 2
+check('PRM15', cleanCacheResetOk && !exists('src/screens/Home/Views/Setting/settings/Other/ResourceCache.tsx'), '活跃清缓存页（一键全部+资源缓存）同时重置启动权限/通知/电池优化提醒，且不再校验旧 ResourceCache')
 
 let i18nOk = true
 const langFiles = ['src/lang/zh-cn.json', 'src/lang/en-us.json', 'src/lang/zh-tw.json']

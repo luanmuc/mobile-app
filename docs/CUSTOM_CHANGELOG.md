@@ -1,3 +1,13 @@
+## [删功能残留清理：清缓存权限重置回退、不可达设置 UI、数据同步整体下线与死 i18n 收敛] `src/screens/Home/Views/Setting/settings/*`、`src/core/init/*`、`src/utils/data.ts`、`src/config/*`、`src/navigation/*`、`src/event/*`、三语言、`scripts/check_permissions_flow.js`、`.github/workflows/release.yml`、文档 - 2026-12-29
+
+**本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。
+
+- **P1 真回退修复 + 门禁假绿**：活跃 `CleanCache.tsx` 的一键全清与「资源缓存」分支补回 `resetStartupPermissionTip` / `resetNotificationPermissionCheck` / `resetIgnoringBatteryOptimizationCheck`；`check_permissions_flow.js` PRM15 改查 `CleanCache.tsx` 并断言两处分支均重置、旧 `Other/ResourceCache.tsx` 必须不存在。
+- **不可达设置 UI 清理**：删除 `Setting/settings/Backup/{index.tsx,Part.tsx,ListImportExport.tsx,All.js}`、`Vertical/{Header,NavList}.tsx`、`Other/{ResourceCache,MetaCache,index}.tsx` 与 `Other/` 旧管理页；保留仍被深链/我的列表导入导出调用的 `Backup/actions.ts`；将 `DislikeList.tsx`/`DislikeEditModal.tsx` 迁至 `settings/List/` 并挂入「设置 → 列表」，让「我的列表」保留的「不喜欢」菜单有规则管理入口。
+- **数据同步整体下线**：删除 `src/plugins/sync/`、`src/store/sync/`、`src/core/{sync.ts,init/sync.ts}`、`src/navigation/components/SyncModeModal.tsx`、`Setting/settings/Sync/`、同步类型 `sync/sync_common/list_sync/dislike_list_sync.d.ts`、`scripts/check_sync_client_runtime.js`（移出 `release.yml` 与 `check_assertion_ledger` 台账）；移除 `sync.enable` 设置/迁移、同步存储前缀与 `utils/data.ts` 同步存取函数、导航界面注册与 `selectSyncMode/syncStatusUpdated/onAnyModalDismissed`、列表/不喜欢事件的 `isRemote` 远程分支；`dataInit` 启动清理旧 `@sync_auth_key` / `@sync_host` / `@sync_host_history`，老用户不再在无 UI 的情况下后台连同步服务。
+- **死 i18n / 常量 / 注释**：三语删除 78 键（健康趋势/复制诊断/关闭、数据同步设置与模式、旧备份/其他缓存/旧音源/通知停止按钮等死键），键数 1099→1021；删除 `plugins/sync/constants.ts` 整文件随同步清理；`config/migrate.ts` 删除整段注释旧 `defaultList` 迁移代码与 `types/list.d.ts` 旧 TODO 注释；`appEvent/stateEvent/globalData/app.d.ts` 清同步注释与死方法。
+- **文档同步**：`README.md` 删除已失效的 `common.sourceAutoUpdate` 默认设置行；`SYNC_POINTS.md`/`MUSIC_SOURCE_GUIDE.md`/`KNOWN_ISSUES.md` 更新趋势弹窗下线、K36 后源码更新口径与 K29 被 K36 取代说明；`AUDIT_PLAN.md`/`STRESS_PLAN.md`/`AGENTS.md`/`RELEASE_SOP.md` 更新三语 1021、TS/TSX 517、脚本 58、6b 1333、6c 51 脚本 / 798 条。
+
 ## [在线歌曲长按菜单精简 + 「添加列表」更名] `src/components/OnlineList/ListMenu.tsx`、`src/components/OnlineList/index.tsx`、`src/components/OnlineList/listAction.ts`、三语言、文档 - 2026-12-28
 
 **本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。

@@ -95,9 +95,8 @@ export class ListEvent extends Event {
   /**
    * 覆盖整个列表数据
    * @param listData 列表数据
-   * @param isRemote 是否属于远程操作
    */
-  async list_data_overwrite(listData: MakeOptional<LX.List.ListDataFull, 'tempList'>, isRemote: boolean = false) {
+  async list_data_overwrite(listData: MakeOptional<LX.List.ListDataFull, 'tempList'>) {
     fixListIdType(listData.userList)
     // K30：动内存之前先留整份快照。下面三段落库任一失败都会让内存/磁盘错位，
     // 最坏是「元信息已写、旧歌已删、新歌没写」→ 重启后歌单变空；失败时按快照整体重建。
@@ -120,7 +119,7 @@ export class ListEvent extends Event {
       await saveListMusics([...allListIds.map(id => ({ id, musics: allMusicList.get(id) as LX.List.ListMusics }))])
 
       global.app_event.myListMusicUpdate(changedIds)
-      this.emit('list_data_overwrite', listData, isRemote)
+      this.emit('list_data_overwrite', listData)
       checkListExist(changedIds)
     } catch (err) {
       try {
@@ -137,9 +136,8 @@ export class ListEvent extends Event {
    * 批量创建列表
    * @param position 列表位置
    * @param lists 列表信息
-   * @param isRemote 是否属于远程操作
    */
-  async list_create(position: number, lists: LX.List.UserListInfo[], isRemote: boolean = false) {
+  async list_create(position: number, lists: LX.List.UserListInfo[]) {
     // const changedIds: string[] = []
     fixListIdType(lists)
     for (const list of lists) {
@@ -147,19 +145,18 @@ export class ListEvent extends Event {
       // changedIds.push(list.id)
     }
     await updateUserList(userLists)
-    this.emit('list_create', position, lists, isRemote)
+    this.emit('list_create', position, lists)
   }
 
   /**
    * 批量删除列表及列表内歌曲
    * @param ids 列表ids
-   * @param isRemote 是否属于远程操作
    */
-  async list_remove(ids: string[], isRemote: boolean = false) {
+  async list_remove(ids: string[]) {
     const changedIds = userListsRemove(ids)
     await updateUserList(userLists)
     await removeListMusics(ids)
-    this.emit('list_remove', ids, isRemote)
+    this.emit('list_remove', ids)
     global.app_event.myListMusicUpdate(changedIds)
 
     checkListExist(changedIds)
@@ -168,36 +165,33 @@ export class ListEvent extends Event {
   /**
    * 批量更新列表信息
    * @param lists 列表信息
-   * @param isRemote 是否属于远程操作
    */
-  async list_update(lists: LX.List.UserListInfo[], isRemote: boolean = false) {
+  async list_update(lists: LX.List.UserListInfo[]) {
     userListsUpdate(lists)
     await updateUserList(userLists)
-    this.emit('list_update', lists, isRemote)
+    this.emit('list_update', lists)
   }
 
   /**
    * 批量更新列表位置
    * @param position 列表位置
    * @param ids 列表ids
-   * @param isRemote 是否属于远程操作
    */
-  async list_update_position(position: number, ids: string[], isRemote: boolean = false) {
+  async list_update_position(position: number, ids: string[]) {
     userListsUpdatePosition(position, ids)
     await updateUserList(userLists)
-    this.emit('list_update_position', position, ids, isRemote)
+    this.emit('list_update_position', position, ids)
   }
 
   /**
    * 覆盖列表内歌曲
    * @param listId 列表id
    * @param musicInfos 音乐信息
-   * @param isRemote 是否属于远程操作
    */
-  async list_music_overwrite(listId: string, musicInfos: LX.Music.MusicInfo[], isRemote: boolean = false) {
+  async list_music_overwrite(listId: string, musicInfos: LX.Music.MusicInfo[]) {
     const changedIds = await listMusicOverwrite(listId, musicInfos)
     await checkUpdateList(changedIds)
-    this.emit('list_music_overwrite', listId, musicInfos, isRemote)
+    this.emit('list_music_overwrite', listId, musicInfos)
   }
 
   /**
@@ -205,12 +199,11 @@ export class ListEvent extends Event {
    * @param listId 列表id
    * @param musicInfos 添加的歌曲信息
    * @param addMusicLocationType 添加在到列表的位置
-   * @param isRemote 是否属于远程操作
    */
-  async list_music_add(listId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType, isRemote: boolean = false) {
+  async list_music_add(listId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType) {
     const changedIds = await listMusicAdd(listId, musicInfos, addMusicLocationType)
     await checkUpdateList(changedIds)
-    this.emit('list_music_add', listId, musicInfos, addMusicLocationType, isRemote)
+    this.emit('list_music_add', listId, musicInfos, addMusicLocationType)
   }
 
   /**
@@ -219,12 +212,11 @@ export class ListEvent extends Event {
    * @param toId 目标列表id
    * @param musicInfos 移动的歌曲信息
    * @param addMusicLocationType 添加在到列表的位置
-   * @param isRemote 是否属于远程操作
    */
-  async list_music_move(fromId: string, toId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType, isRemote: boolean = false) {
+  async list_music_move(fromId: string, toId: string, musicInfos: LX.Music.MusicInfo[], addMusicLocationType: LX.AddMusicLocationType) {
     const changedIds = await listMusicMove(fromId, toId, musicInfos, addMusicLocationType)
     await checkUpdateList(changedIds)
-    this.emit('list_music_move', fromId, toId, musicInfos, addMusicLocationType, isRemote)
+    this.emit('list_music_move', fromId, toId, musicInfos, addMusicLocationType)
   }
 
   /**
@@ -232,35 +224,32 @@ export class ListEvent extends Event {
    * @param listId
    * @param listId 列表Id
    * @param ids 要删除歌曲的id
-   * @param isRemote 是否属于远程操作
    */
-  async list_music_remove(listId: string, ids: string[], isRemote: boolean = false) {
+  async list_music_remove(listId: string, ids: string[]) {
     const changedIds = await listMusicRemove(listId, ids)
     // console.log(changedIds)
     await checkUpdateList(changedIds)
-    this.emit('list_music_remove', listId, ids, isRemote)
+    this.emit('list_music_remove', listId, ids)
   }
 
   /**
    * 批量更新歌曲信息
    * @param musicInfos 歌曲&列表信息
-   * @param isRemote 是否属于远程操作
    */
-  async list_music_update(musicInfos: LX.List.ListActionMusicUpdate, isRemote: boolean = false) {
+  async list_music_update(musicInfos: LX.List.ListActionMusicUpdate) {
     const changedIds = await listMusicUpdateInfo(musicInfos)
     await checkUpdateList(changedIds)
-    this.emit('list_music_update', musicInfos, isRemote)
+    this.emit('list_music_update', musicInfos)
   }
 
   /**
    * 清空列表内的歌曲
    * @param ids 列表Id
-   * @param isRemote 是否属于远程操作
    */
-  async list_music_clear(ids: string[], isRemote: boolean = false) {
+  async list_music_clear(ids: string[]) {
     const changedIds = await listMusicClear(ids)
     await checkUpdateList(changedIds)
-    this.emit('list_music_clear', ids, isRemote)
+    this.emit('list_music_clear', ids)
   }
 
   /**
@@ -268,12 +257,11 @@ export class ListEvent extends Event {
    * @param listId 列表ID
    * @param position 新位置
    * @param ids 歌曲id
-   * @param isRemote 是否属于远程操作
    */
-  async list_music_update_position(listId: string, position: number, ids: string[], isRemote: boolean = false) {
+  async list_music_update_position(listId: string, position: number, ids: string[]) {
     const changedIds = await listMusicUpdatePosition(listId, position, ids)
     await checkUpdateList(changedIds)
-    this.emit('list_music_update_position', listId, position, ids, isRemote)
+    this.emit('list_music_update_position', listId, position, ids)
   }
 }
 

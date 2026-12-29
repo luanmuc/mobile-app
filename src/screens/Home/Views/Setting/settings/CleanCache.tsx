@@ -4,7 +4,7 @@ import { View, StyleSheet } from 'react-native'
 import Section from '../components/Section'
 import SubTitle from '../components/SubTitle'
 import Button from '../components/Button'
-import { toast, confirmDialog } from '@/utils/tools'
+import { toast, confirmDialog, resetStartupPermissionTip, resetNotificationPermissionCheck, resetIgnoringBatteryOptimizationCheck } from '@/utils/tools'
 import { getAppCacheSize, clearAppCache } from '@/utils/nativeModules/cache'
 import { getCacheSize, clearCache } from '@/plugins/player/utils'
 import { getMetaCache, clearMusicUrl, clearOtherSource, clearLyric, clearEditedLyric } from '@/utils/data'
@@ -70,6 +70,9 @@ export default memo(() => {
         clearLyric(),
         clearEditedLyric(),
         clearLogs(),
+        resetNotificationPermissionCheck(),
+        resetIgnoringBatteryOptimizationCheck(),
+        resetStartupPermissionTip(),
       ]).then(() => {
         toast(t('setting_other_cache_clear_success_tip'))
       }).finally(() => {
@@ -96,6 +99,9 @@ export default memo(() => {
             confirmClean(async() => {
               await clearAppCache()
               await clearCache()
+              await resetNotificationPermissionCheck()
+              await resetIgnoringBatteryOptimizationCheck()
+              await resetStartupPermissionTip()
             })
           }}>{t('setting_other_cache_clear_btn')}</Button>
         </View>

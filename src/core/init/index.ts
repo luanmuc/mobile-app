@@ -5,7 +5,6 @@ import initI18n from './i18n'
 import initUserApi from './userApi'
 import initPlayer from './player'
 import dataInit from './dataInit'
-import initSync from './sync'
 import initCommonState from './common'
 import { initDeeplink } from './deeplink'
 import { setApiSource } from '@/core/apiSource'
@@ -108,11 +107,6 @@ export default async() => {
   void migrateDownloadDir()
   await initCommonState(setting)
   bootLog('Common State inited.')
-
-  void initSync(setting)
-  bootLog('Sync inited.')
-
-  // syncSetting()
 
   // v8.17：真机健康摘要——未配 PAT 或距上次成功 <20h 时静默返回；不做后台定时器
   void maybeUploadDigest()
