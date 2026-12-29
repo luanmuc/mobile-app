@@ -1,17 +1,47 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { View, TouchableOpacity, type ImageSourcePropType } from 'react-native'
-import { setTheme } from '@/core/theme'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  View,
+  TouchableOpacity,
+  Modal,
+  ScrollView,
+  type ImageSourcePropType,
+} from 'react-native'
+import { applyTheme, setTheme } from '@/core/theme'
+import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
 import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
+import { isUrl } from '@/utils'
+import { extname, existsFile, mkdir, rename, selectFile, unlink } from '@/utils/fs'
+import { createStyle, toast } from '@/utils/tools'
 
 import SubTitle from '../../components/SubTitle'
-import { BG_IMAGES, getAllThemes, type LocalTheme } from '@/theme/themes'
+import Button from '../../components/Button'
+import CheckBoxItem from '../../components/CheckBoxItem'
+import {
+  BG_IMAGES,
+  CUSTOM_THEME_ID,
+  getAllThemes,
+  getThemeBgImageSource,
+  saveTheme,
+  themeImagesDirectoryPath,
+  type LocalTheme,
+} from '@/theme/themes'
+import {
+  createCustomTheme,
+  defaultPrimaryRgb,
+  parsePrimaryRgb,
+  rgbToCss,
+  rgbToHex,
+  type CustomThemePrimary,
+} from '@/theme/themes/customTheme'
 import Text from '@/components/common/Text'
-import { createStyle } from '@/utils/tools'
+import Input from '@/components/common/Input'
+import Slider from '@/components/common/Slider'
 import { scaleSizeH } from '@/utils/pixelRatio'
-import { Icon } from '@/components/common/Icon'
 import ImageBackground from '@/components/common/ImageBackground'
+
+const PRESET_COLORS = ['#4DAF7C', '#2196F3', '#FF9800', '#F44336', '#E91E63', '#9C27B0', '#607D8B', '#111827']
 
 const useActive = (id: string) => {
   const activeThemeId = useSettingValue('theme.id')
@@ -19,11 +49,10 @@ const useActive = (id: string) => {
   return isActive
 }
 
-const ThemeItem = ({ id, name, color, image, setTheme, showAll }: {
+const ThemeItem = ({ id, name, color, image, setTheme }: {
   id: string
   name: string
   color: string
-  showAll: boolean
   image?: ImageSourcePropType
   setTheme: (id: string) => void
 }) => {
@@ -31,39 +60,18 @@ const ThemeItem = ({ id, name, color, image, setTheme, showAll }: {
   const isActive = useActive(id)
 
   return (
-    showAll || isActive ? (
-      <TouchableOpacity style={{ ...styles.item, width: scaleSizeH(ITEM_HEIGHT) }} activeOpacity={0.5} onPress={() => { setTheme(id) }}>
-        <View style={{ ...styles.colorContent, width: scaleSizeH(COLOR_ITEM_HEIGHT), borderColor: isActive ? color : 'transparent' }}>
-          {
-            image
-              ? <ImageBackground style={{ ...styles.imageContent, width: scaleSizeH(IMAGE_HEIGHT), backgroundColor: color }}
-                  imageStyle={{ borderRadius: 4 }}
-                  source={image} />
-              : <View style={{ ...styles.imageContent, width: scaleSizeH(IMAGE_HEIGHT), backgroundColor: color }}></View>
-            }
-        </View>
-        <Text style={styles.name} size={12} color={isActive ? color : theme['c-font']} numberOfLines={1}>{name}</Text>
-      </TouchableOpacity>
-    ) : null
-  )
-}
-
-const MoreBtn = ({ showAll, setShowAll }: {
-  showAll: boolean
-  setShowAll: (showAll: boolean) => void
-}) => {
-  const theme = useTheme()
-  const t = useI18n()
-
-  return (
-    showAll ? null
-      : (
-          <TouchableOpacity style={styles.moreBtn} activeOpacity={0.5} onPress={() => { setShowAll(!showAll) }}>
-            <Text size={14} color={theme['c-primary-font']} numberOfLines={1}>{t('setting_basic_theme_more_btn_show')}</Text>
-            <Icon name="chevron-right" size={12} color={theme['c-primary-font']} />
-          </TouchableOpacity>
-        )
-
+    <TouchableOpacity style={{ ...styles.item, width: scaleSizeH(ITEM_HEIGHT) }} activeOpacity={0.5} onPress={() => { setTheme(id) }}>
+      <View style={{ ...styles.colorContent, width: scaleSizeH(COLOR_ITEM_HEIGHT), borderColor: isActive ? color : 'transparent' }}>
+        {
+          image
+            ? <ImageBackground style={{ ...styles.imageContent, width: scaleSizeH(IMAGE_HEIGHT), backgroundColor: color }}
+                imageStyle={{ borderRadius: 4 }}
+                source={image} />
+            : <View style={{ ...styles.imageContent, width: scaleSizeH(IMAGE_HEIGHT), backgroundColor: color }}></View>
+        }
+      </View>
+      <Text style={styles.name} size={12} color={isActive ? color : theme['c-font']} numberOfLines={1}>{name}</Text>
+    </TouchableOpacity>
   )
 }
 
@@ -73,10 +81,227 @@ interface ThemeInfo {
   dataPath: string
 }
 const initInfo: ThemeInfo = { themes: [], userThemes: [], dataPath: '' }
-export default memo(() => {
-  const [showAll, setShowAll] = useState(false)
+
+const CustomThemeEditor = ({
+  visible,
+  theme,
+  onClose,
+  onSaved,
+}: {
+  visible: boolean
+  theme?: LX.Theme
+  onClose: () => void
+  onSaved: () => void
+}) => {
   const t = useI18n()
+  const activeTheme = useTheme()
+  const [name, setName] = useState('')
+  const [primaryRgb, setPrimaryRgb] = useState<CustomThemePrimary>(defaultPrimaryRgb)
+  const [isDark, setIsDark] = useState(false)
+  const [bgImage, setBgImage] = useState('')
+  const [pendingBgPath, setPendingBgPath] = useState<string | null>(null)
+  const pendingBgPathRef = useRef<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+
+  const setPendingPath = useCallback((path: string | null) => {
+    pendingBgPathRef.current = path
+    setPendingBgPath(path)
+  }, [])
+
+  useEffect(() => {
+    if (!visible) return
+    setName(theme?.name ?? '')
+    setPrimaryRgb(parsePrimaryRgb(theme?.config.themeColors['c-primary']))
+    setIsDark(theme?.isDark ?? false)
+    setBgImage(theme?.config.extInfo['bg-image'] ?? '')
+    setPendingPath(null)
+  }, [visible, theme, setPendingPath])
+
+  const cleanupPending = useCallback(async() => {
+    const path = pendingBgPathRef.current
+    if (!path) return
+    setPendingPath(null)
+    try {
+      await unlink(path)
+    } catch {}
+  }, [setPendingPath])
+
+  const handleCancel = useCallback(() => {
+    void cleanupPending()
+    onClose()
+  }, [cleanupPending, onClose])
+
+  const updateChannel = useCallback((index: number, value: number) => {
+    setPrimaryRgb(prev => {
+      const next: CustomThemePrimary = [...prev]
+      next[index] = Math.min(255, Math.max(0, Math.round(value)))
+      return next
+    })
+  }, [])
+
+  const pickBackground = useCallback(async() => {
+    try {
+      if (!(await existsFile(themeImagesDirectoryPath))) await mkdir(themeImagesDirectoryPath)
+      const file = await selectFile({ mimeTypes: ['image/*'], toPath: themeImagesDirectoryPath })
+      if (!file?.data) return
+      const ext = extname(file.name) || 'jpg'
+      const uniqueName = `custom_bg_${Date.now()}.${ext}`
+      let finalPath = file.data
+      const renamed = await rename(file.data, uniqueName)
+      if (renamed) finalPath = `${themeImagesDirectoryPath}/${uniqueName}`
+      const storedName = finalPath.slice(finalPath.lastIndexOf('/') + 1)
+      const previousPending = pendingBgPathRef.current
+      if (previousPending && previousPending !== finalPath) {
+        try {
+          await unlink(previousPending)
+        } catch {}
+      }
+      setPendingPath(finalPath)
+      setBgImage(storedName)
+    } catch {
+      toast(t('setting_basic_theme_custom_bg_select_failed'))
+    }
+  }, [t, setPendingPath])
+
+  const removeBackground = useCallback(() => {
+    void cleanupPending()
+    setBgImage('')
+  }, [cleanupPending])
+
+  const handleSave = useCallback(async() => {
+    if (isSaving) return
+    setIsSaving(true)
+    try {
+      const oldBg = theme?.config.extInfo['bg-image'] ?? ''
+      const finalName = name.trim() || t('setting_basic_theme_custom')
+      const nextTheme = createCustomTheme({
+        name: finalName,
+        primaryRgb,
+        isDark,
+        bgImage,
+      })
+      await saveTheme(nextTheme)
+      updateSetting({ 'common.isAutoTheme': false, 'theme.id': CUSTOM_THEME_ID })
+      applyTheme(nextTheme)
+
+      if (oldBg && oldBg !== bgImage && !isUrl(oldBg) && !oldBg.startsWith('file://') && !oldBg.startsWith('/')) {
+        try {
+          await unlink(`${themeImagesDirectoryPath}/${oldBg}`)
+        } catch {}
+      }
+      if (pendingBgPathRef.current && pendingBgPathRef.current !== `${themeImagesDirectoryPath}/${bgImage}`) {
+        try {
+          await unlink(pendingBgPathRef.current)
+        } catch {}
+      }
+      setPendingPath(null)
+      onSaved()
+    } catch {
+      toast(t('setting_basic_theme_custom_save_failed'))
+    } finally {
+      setIsSaving(false)
+    }
+  }, [bgImage, isDark, isSaving, name, onSaved, primaryRgb, setPendingPath, t, theme])
+
+  const bgPreview = useMemo(() => {
+    if (!bgImage) return undefined
+    if (pendingBgPath && bgImage === pendingBgPath.slice(pendingBgPath.lastIndexOf('/') + 1)) {
+      return { uri: `file://${pendingBgPath}` }
+    }
+    return getThemeBgImageSource(bgImage)
+  }, [bgImage, pendingBgPath])
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={handleCancel}>
+      <View style={styles.modalMask}>
+        <View style={{ ...styles.editorCard, backgroundColor: activeTheme['c-content-background'] }}>
+          <Text style={styles.editorTitle} size={16}>{t('setting_basic_theme_custom')}</Text>
+          <ScrollView style={styles.editorBody} keyboardShouldPersistTaps="handled">
+            <Text style={styles.fieldLabel} size={13}>{t('setting_basic_theme_custom_name')}</Text>
+            <Input
+              value={name}
+              onChangeText={setName}
+              maxLength={24}
+              placeholder={t('setting_basic_theme_custom')}
+              style={{ ...styles.textInput, backgroundColor: activeTheme['c-primary-input-background'], color: activeTheme['c-font'] }}
+            />
+
+            <View style={styles.fieldHeader}>
+              <Text style={styles.fieldLabel} size={13}>{t('setting_basic_theme_custom_primary')}</Text>
+              <Text size={12} color={activeTheme['c-primary']}>{rgbToHex(primaryRgb)}</Text>
+            </View>
+            <View style={styles.swatchRow}>
+              {
+                PRESET_COLORS.map(color => {
+                  const rgb = parsePrimaryRgb(color)
+                  const selected = rgbToHex(rgb) === rgbToHex(primaryRgb)
+                  return (
+                    <TouchableOpacity
+                      key={color}
+                      style={{ ...styles.swatch, backgroundColor: color, borderColor: selected ? activeTheme['c-font'] : 'transparent' }}
+                      activeOpacity={0.6}
+                      onPress={() => { setPrimaryRgb(rgb) }}
+                    />
+                  )
+                })
+              }
+            </View>
+            {
+              (['R', 'G', 'B'] as const).map((channel, index) => (
+                <View key={channel} style={styles.sliderRow}>
+                  <Text style={styles.channelLabel} size={13}>{channel}</Text>
+                  <Slider
+                    value={primaryRgb[index]}
+                    minimumValue={0}
+                    maximumValue={255}
+                    step={1}
+                    onValueChange={(value) => { updateChannel(index, value) }}
+                  />
+                  <Text style={styles.channelValue} size={12}>{primaryRgb[index]}</Text>
+                </View>
+              ))
+            }
+
+            <CheckBoxItem check={isDark} label={t('setting_basic_theme_custom_dark')} onChange={setIsDark} />
+
+            <Text style={{ ...styles.fieldLabel, ...styles.bgLabel }} size={13}>{t('setting_basic_theme_custom_bg')}</Text>
+            <View style={styles.bgRow}>
+              <View style={{ ...styles.bgPreview, backgroundColor: rgbToCss(primaryRgb) }}>
+                {bgPreview ? <ImageBackground style={styles.bgPreviewImage} imageStyle={{ borderRadius: 4 }} source={bgPreview} /> : null}
+              </View>
+              <View style={styles.bgInfo}>
+                <Text size={12} numberOfLines={1} color={activeTheme['c-font-label']}>
+                  {bgImage || t('setting_basic_theme_custom_bg_none')}
+                </Text>
+                <View style={styles.bgActions}>
+                  <Button onPress={() => { void pickBackground() }}>{t('setting_basic_theme_custom_bg_select')}</Button>
+                  {bgImage ? <Button onPress={removeBackground}>{t('setting_basic_theme_custom_bg_remove')}</Button> : null}
+                </View>
+              </View>
+            </View>
+          </ScrollView>
+          <View style={styles.editorActions}>
+            <Button onPress={handleCancel} disabled={isSaving}>{t('cancel')}</Button>
+            <Button onPress={() => { void handleSave() }} disabled={isSaving}>{t('setting_basic_theme_custom_save')}</Button>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  )
+}
+
+export default memo(() => {
+  const t = useI18n()
+  const theme = useTheme()
   const [themeInfo, setThemeInfo] = useState(initInfo)
+  const [editorVisible, setEditorVisible] = useState(false)
+
+  const reloadThemes = useCallback(() => {
+    void getAllThemes().then(info => {
+      setThemeInfo({ ...info, userThemes: [...info.userThemes] })
+    })
+  }, [])
+
   const setThemeId = useCallback((id: string) => {
     requestAnimationFrame(() => {
       setTheme(id)
@@ -84,8 +309,12 @@ export default memo(() => {
   }, [])
 
   useEffect(() => {
-    void getAllThemes().then(setThemeInfo)
-  }, [])
+    reloadThemes()
+  }, [reloadThemes])
+
+  const customTheme = useMemo(() => {
+    return themeInfo.userThemes.find(item => item.id === CUSTOM_THEME_ID)
+  }, [themeInfo.userThemes])
 
   return (
     <SubTitle title={t('setting_basic_theme')}>
@@ -96,26 +325,35 @@ export default memo(() => {
               key={id}
               color={config.themeColors['c-theme']}
               image={config.extInfo['bg-image'] ? BG_IMAGES[config.extInfo['bg-image']] : undefined}
-              showAll={showAll}
               id={id}
               name={t(`theme_${id}`)}
               setTheme={setThemeId} />
           })
         }
         {
-          themeInfo.userThemes.map(({ id, name, config }) => {
-            return <ThemeItem
-              key={id}
-              color={config.themeColors['c-theme']}
-              // image={undefined}
-              showAll={showAll}
-              id={id}
-              name={name}
-              setTheme={setThemeId} />
-          })
+          customTheme ? <ThemeItem
+            key={customTheme.id}
+            color={customTheme.config.themeColors['c-theme']}
+            image={getThemeBgImageSource(customTheme.config.extInfo['bg-image'])}
+            id={customTheme.id}
+            name={customTheme.name}
+            setTheme={setThemeId} /> : null
         }
-        <MoreBtn showAll={showAll} setShowAll={setShowAll} />
+        <TouchableOpacity style={{ ...styles.customBtn, borderColor: theme['c-primary'] }} activeOpacity={0.5} onPress={() => { setEditorVisible(true) }}>
+          <Text size={12} color={theme['c-primary']} numberOfLines={1}>
+            {t(customTheme ? 'setting_basic_theme_custom_edit' : 'setting_basic_theme_custom')}
+          </Text>
+        </TouchableOpacity>
       </View>
+      <CustomThemeEditor
+        visible={editorVisible}
+        theme={customTheme}
+        onClose={() => { setEditorVisible(false) }}
+        onSaved={() => {
+          setEditorVisible(false)
+          reloadThemes()
+        }}
+      />
     </SubTitle>
   )
 })
@@ -129,12 +367,10 @@ const styles = createStyle({
     flexWrap: 'wrap',
     gap: 10,
     marginTop: 5,
+    alignItems: 'center',
   },
   item: {
-    // marginRight: 15,
     alignItems: 'center',
-    // marginTop: 5,
-    // backgroundColor: 'rgba(0,0,0,0.2)',
   },
   colorContent: {
     height: COLOR_ITEM_HEIGHT,
@@ -142,21 +378,118 @@ const styles = createStyle({
     borderWidth: 1.6,
     alignItems: 'center',
     justifyContent: 'center',
-    // backgroundColor: 'rgba(0,0,0,0.2)',
   },
   imageContent: {
     height: IMAGE_HEIGHT,
     borderRadius: 4,
-    // elevation: 1,
   },
   name: {
     marginTop: 2,
   },
-  moreBtn: {
-    marginLeft: 10,
+  customBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    // justifyContent: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 4,
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
+  },
+  modalMask: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  editorCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '85%',
+    borderRadius: 8,
+    padding: 16,
+  },
+  editorTitle: {
+    fontWeight: 'bold',
+    marginBottom: 10,
+  },
+  editorBody: {
+    flexGrow: 0,
+  },
+  fieldLabel: {
+    marginBottom: 4,
+  },
+  fieldHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  textInput: {
+    borderRadius: 4,
+    paddingLeft: 8,
+    paddingRight: 8,
+    height: 36,
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
+    marginTop: 6,
+    marginBottom: 6,
+  },
+  swatch: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+  },
+  sliderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  channelLabel: {
+    width: 16,
+  },
+  channelValue: {
+    width: 28,
+    textAlign: 'right',
+  },
+  bgLabel: {
+    marginTop: 12,
+  },
+  bgRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 4,
+  },
+  bgPreview: {
+    width: 86,
+    height: 64,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  bgPreviewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  bgInfo: {
+    flex: 1,
+    gap: 6,
+  },
+  bgActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  editorActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 12,
+    gap: 6,
   },
 })

@@ -9,17 +9,28 @@ import { type ImageSourcePropType } from 'react-native'
 
 export const BG_IMAGES = {
   'china_ink.jpg': require('./images/china_ink.jpg') as ImageSourcePropType,
-  'jqbg.jpg': require('./images/jqbg.jpg') as ImageSourcePropType,
-  'landingMoon.png': require('./images/landingMoon2.png') as ImageSourcePropType,
-  'myzcbg.jpg': require('./images/myzcbg.jpg') as ImageSourcePropType,
-  'xnkl.png': require('./images/xnkl.png') as ImageSourcePropType,
 } as const
 
 
+export const CUSTOM_THEME_ID = 'custom'
+export const themeImagesDirectoryPath = privateStorageDirectoryPath + '/theme_images'
+
+export const getThemeBgImageSource = (bgImage?: string): ImageSourcePropType | undefined => {
+  if (!bgImage) return
+  if (isUrl(bgImage) || bgImage.startsWith('file://')) return { uri: bgImage }
+  if (bgImage.startsWith('/')) return { uri: `file://${bgImage}` }
+  const base = privateStorageDirectoryPath.startsWith('file://') ? privateStorageDirectoryPath : `file://${privateStorageDirectoryPath}`
+  return { uri: `${base}/theme_images/${bgImage}` }
+}
+
 let userThemes: LX.Theme[]
-export const getAllThemes = async() => {
+export const initUserThemes = async() => {
   // eslint-disable-next-line require-atomic-updates
   userThemes ??= await getUserTheme()
+  return userThemes
+}
+export const getAllThemes = async() => {
+  await initUserThemes()
   return {
     themes,
     userThemes,
@@ -28,6 +39,7 @@ export const getAllThemes = async() => {
 }
 
 export const saveTheme = async(theme: LX.Theme) => {
+  await initUserThemes()
   const targetTheme = userThemes.find(t => t.id === theme.id)
   if (targetTheme) Object.assign(targetTheme, theme)
   else userThemes.push(theme)
@@ -35,6 +47,7 @@ export const saveTheme = async(theme: LX.Theme) => {
 }
 
 export const removeTheme = async(id: string) => {
+  await initUserThemes()
   const index = userThemes.findIndex(t => t.id === id)
   if (index < 0) return
   userThemes.splice(index, 1)
@@ -46,26 +59,19 @@ type ColorsKey = keyof LX.Theme['config']['themeColors']
 type ExtInfoKey = keyof LX.Theme['config']['extInfo']
 const varColorRxp = /^var\((.+)\)$/
 export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
+  const extInfo = { ...theme.config.extInfo }
   let bgImg: ImageSourcePropType | undefined
   if (theme.isCustom) {
-    if (theme.config.extInfo['bg-image']) {
-      theme.config.extInfo['bg-image'] =
-        isUrl(theme.config.extInfo['bg-image'])
-          ? theme.config.extInfo['bg-image']
-          : `${privateStorageDirectoryPath}/theme_images/${theme.config.extInfo['bg-image']}`
-    }
-  } else {
-    const extInfo = (theme as LocalTheme).config.extInfo
-    if (extInfo['bg-image']) {
-      if (!theme.isDark || !settingState.setting['theme.hideBgDark']) bgImg = BG_IMAGES[extInfo['bg-image']]
+    bgImg = getThemeBgImageSource(extInfo['bg-image'])
+  } else if (extInfo['bg-image']) {
+    if (!theme.isDark || !settingState.setting['theme.hideBgDark']) {
+      bgImg = BG_IMAGES[extInfo['bg-image'] as keyof typeof BG_IMAGES]
     }
   }
 
-  theme.config.extInfo = { ...theme.config.extInfo }
-
-  for (const [k, v] of Object.entries(theme.config.extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
+  for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
     if (!v.startsWith('var(')) continue
-    theme.config.extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
+    extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
   }
 
   return {
@@ -73,7 +79,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     name: theme.name,
     isDark: theme.isDark,
     ...theme.config.themeColors,
-    ...theme.config.extInfo,
+    ...extInfo,
     'c-font': theme.config.themeColors['c-850'],
     'c-font-label': theme.config.themeColors['c-450'],
     'c-primary-font': theme.config.themeColors['c-primary'],
@@ -96,7 +102,6 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
   } as const
 }
 
-
 // const copyTheme = (theme: LX.Theme): LX.Theme => {
 //   return {
 //     ...theme,
@@ -118,7 +123,7 @@ export const getTheme = async() => {
   //   // : 'china_ink'
   //   : settingState.setting['theme.id']
   let themeId = settingState.setting['common.isAutoTheme'] && shouldUseDarkColors
-    ? 'black'
+    ? 'china_ink'
     : settingState.setting['theme.id']
   // themeId = 'naruto'
   // themeId = 'pink'
@@ -128,7 +133,7 @@ export const getTheme = async() => {
     userThemes = await getUserTheme()
     theme = userThemes.find(theme => theme.id == themeId)
     if (!theme) {
-      themeId = settingState.setting['theme.id'] == 'auto' && shouldUseDarkColors ? 'black' : 'green'
+      themeId = settingState.setting['common.isAutoTheme'] && shouldUseDarkColors ? 'china_ink' : 'green'
       theme = themes.find(theme => theme.id == themeId) as LX.Theme
     }
   }

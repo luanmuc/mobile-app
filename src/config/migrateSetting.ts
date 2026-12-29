@@ -42,16 +42,15 @@ export default (setting: any): Partial<LX.AppSetting> => {
     setting['theme.id'] = setting.themeId
   }
 
-  // 清理澎湃主题残留：澎湃/澎湃深色主题已从主题列表移除，升级用户需回退到原版主题
-  if (setting['theme.id'] === 'hyperos' || setting['theme.id'] === 'hyperos_dark') {
-    setting['theme.id'] = 'green'
-  }
-  if (setting['theme.lightId'] === 'hyperos' || setting['theme.lightId'] === 'hyperos_dark') {
-    setting['theme.lightId'] = 'green'
-  }
-  if (setting['theme.darkId'] === 'hyperos' || setting['theme.darkId'] === 'hyperos_dark') {
-    setting['theme.darkId'] = 'black'
-  }
+  // 清理已下线主题残留：内置主题精简为「绿意盎然」「近墨者黑」，旧主题统一回退
+  const removedThemeIds = new Set([
+    'hyperos', 'hyperos_dark',
+    'blue', 'blue_plus', 'orange', 'brown', 'red', 'pink', 'purple', 'grey',
+    'ming', 'blue2', 'black', 'mid_autumn', 'naruto', 'happy_new_year',
+  ])
+  if (removedThemeIds.has(setting['theme.id'] as string)) setting['theme.id'] = 'green'
+  if (removedThemeIds.has(setting['theme.lightId'] as string)) setting['theme.lightId'] = 'green'
+  if (removedThemeIds.has(setting['theme.darkId'] as string)) setting['theme.darkId'] = 'china_ink'
 
   // 播放页「允许通过拖拽歌词调整播放进度」默认开启（用户要求）：老版本升级后自动勾选
   if (compareVer(setting.version as string, '1.9.1-b31') < 0) {

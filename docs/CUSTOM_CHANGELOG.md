@@ -1,3 +1,13 @@
+## [主题精简为「绿意盎然」「近墨者黑」+ 自定义主题与背景] `src/theme/themes/*`、`src/screens/Home/Views/Setting/settings/Theme/Theme.tsx`、`src/config/{defaultSetting,migrateSetting}.ts`、`src/lang/*.json`、文档 - 2026-12-29
+
+**本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。
+
+- **内置主题精简**：`createThemes.js` 仅保留 `green`（绿意盎然）与 `china_ink`（近墨者黑），重新生成 `themes.ts`；删除 `jqbg.jpg` / `landingMoon2.png` / `myzcbg.jpg` / `xnkl.png` 4 张主题背景图；移除「更多主题」折叠入口与 14 个下线主题的三语 key。
+- **默认与迁移**：`defaultSetting.ts` 去掉按月份自动切换新年皮肤的块（否则 1~2 月会指向已删主题），`theme.darkId` 默认改 `china_ink`；`migrateSetting.ts` 将旧版内置主题 id（含 hyperos/hyperos_dark 与清单内 14 个已删主题）统一回退到 `green`，暗色主题回退到 `china_ink`；`getTheme` 自动暗色分支改映射 `china_ink`。
+- **自定义主题**：新增 `src/theme/themes/customTheme.ts`（按原版 `createThemeColors` 算法生成 232 键配色，支持主色 RGB、深浅色、名称、背景图）；`Theme.tsx` 提供「自定义主题 / 编辑自定义主题」弹窗：8 个主色预设 + R/G/B 滑块、深色模式开关、选择/移除背景图；`saveTheme`/`removeTheme` 先初始化 `userThemes`；`buildActiveThemeColors` 修复自定义主题背景不返回 `{uri}` 的缺口，本地背景统一输出 `{ uri: 'file://...' }`。
+- **背景图选择**：复用现有 `selectFile({ mimeTypes:['image/*'], toPath })` 经系统文件选择器复制到应用私有 `theme_images` 目录并重命名为 `custom_bg_<时间戳>.<扩展名>`，无需新增存储权限；保存时删除旧自定义背景与未采用临时文件，取消选择时清理已拷贝临时文件。
+- **文档与验证**：`AUDIT_PLAN.md`（R111、硬数字 1018 键 / 518 TS/TSX / 6b 1334 = 536+798）、`STRESS_PLAN.md`、`AGENTS.md`、`DEV_SETUP.md`、`DOWNLOAD_DESIGN.md`、`MERGE_GUIDE.md`、`RELEASE_SOP.md`、`SYNC_POINTS.md`、`README.md` 同步；`npm run preflight` **57 通过 / 0 失败**（tsc 0 error、eslint 0 error）。
+
 ## [删功能残留清理：清缓存权限重置回退、不可达设置 UI、数据同步整体下线与死 i18n 收敛] `src/screens/Home/Views/Setting/settings/*`、`src/core/init/*`、`src/utils/data.ts`、`src/config/*`、`src/navigation/*`、`src/event/*`、三语言、`scripts/check_permissions_flow.js`、`.github/workflows/release.yml`、文档 - 2026-12-29
 
 **本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。
