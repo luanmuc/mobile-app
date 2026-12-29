@@ -8,18 +8,18 @@
 
 | 后缀 | 含义 | 状态 |
 | --- | --- | --- |
-| `theme_<id>.jpg` | **原图 / 首页主背景**，1080×1920 | 保留原图，不要覆盖 |
+| `theme_<id>.jpg` | **原图 / 首页主背景**，1080×1920 | 保留原图，不要覆盖（例外：`peach_summer` 按要求改为正面站姿新绘） |
 | `theme_<id>_thumb.jpg` | 原图缩略图 | 保留原图，不要覆盖 |
 | `theme_<id>_play.jpg` | 修改图：播放页背景，900×1920，上下双人物 | AI 重绘 |
-| `theme_<id>_settings.jpg` | 修改图：设置页背景，900×1920 | 第 1 批 9 套为原图轻改构图；其余为 rotate/mirror 版 |
+| `theme_<id>_settings.jpg` | 修改图：设置页背景，900×1920 | R123 9 套为原图轻改构图；`peach_summer`（R124）为 AI 重绘新姿势；其余为 rotate/mirror 版 |
 | `theme_<id>_sidebar.jpg` | 修改图：侧边栏背景，900×1920 | 同上 |
 | `theme_<id>_playerbar.jpg` | 修改图：底部播放栏背景，1200×510 | AI 重绘 |
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R123 / 2026-12-30）
+## 当前状态（R124 / 2026-12-30）
 
-已做 R123 真实动作改造的 9 套（设置页/侧边栏为原图轻改构图，播放页/播放栏为 AI 重绘动作 + 透明薄纱/最小面积衣物）：
+已做真实动作改造的 10 套（R123 9 套 + R124 `peach_summer`；R123 9 套设置页/侧边栏为原图轻改构图，`peach_summer` 四个分界面均为 AI 重绘新姿势；播放页/播放栏为 AI 重绘动作 + 透明薄纱/最小面积衣物或原服装）：
 
 | id | 主题名 | play | settings | sidebar | playerbar |
 | --- | --- | --- | --- | --- | --- |
@@ -32,10 +32,13 @@
 | `sea_maid` | 海风女仆 | AI 薄纱双姿 | 原图轻改 | 原图轻改 | AI 薄纱侧卧 |
 | `twin_pearl` | 双生珠光 | AI 白薄纱双姿 | 原图轻改 | 原图轻改 | AI 白薄纱侧卧 |
 | `candy_ribbon` | 粉糖缎带 | AI 白薄纱双姿 | 原图轻改 | 原图轻改 | AI 白薄纱侧卧 |
+| `peach_summer` | 粉桃晴夏 | AI 原服装双姿 | AI 原服装背手站姿 | AI 原服装遮阳站姿 | AI 原服装俯卧托腮 |
 
-其余 11 套仍为 R121 旋转/镜像/微倾版（尚未做真实动作重绘，后续只替换四个分界面后缀即可）：
+`peach_summer` 的首页主背景与缩略图（R124）也按要求改为正面站姿新绘（旧侧身原图见 git 历史）。
 
-`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`snow_cat`、`azure_noir`、`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`
+其余 10 套仍为 R121 旋转/镜像/微倾版（尚未做真实动作重绘，后续只替换四个分界面后缀即可）：
+
+`milk_room`、`straw_hat`、`silver_lace`、`snow_cat`、`azure_noir`、`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`
 
 ## 接续修改约定
 
