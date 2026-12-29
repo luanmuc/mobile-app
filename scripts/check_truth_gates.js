@@ -205,7 +205,7 @@ try {
 } catch (e) { S('G23', e.message) }
 
 
-// G28 四套主题背景图：播放栏 / 侧边栏 / 播放页 / 设置页的配置、资源、构建映射与页面接入一致
+// G28 全部定制主题背景图：播放栏 / 侧边栏 / 播放页 / 设置页的配置、资源、构建映射与页面接入一致
 try {
   const create = rd('src/theme/themes/createThemes.js')
   const index = rd('src/theme/themes/index.ts')
@@ -220,7 +220,7 @@ try {
   const settingVerticalMain = rd('src/screens/Home/Views/Setting/Vertical/Main.tsx')
   const settingBasic = rd('src/screens/Home/Views/Setting/settings/Basic/index.tsx')
   const themeSection = rd('src/screens/Home/Views/Setting/settings/Theme/index.tsx')
-  const ids = ['peach_summer', 'milk_room', 'straw_hat', 'silver_lace']
+  const ids = [...create.matchAll(/\n {2}\{\n {4}id: '([a-z0-9_]+)',[\s\S]*?\n {2}\},/g)].filter(m => m[0].includes("'playerbar-bg-image'")).map(m => m[1])
   const surfaces = ['playerbar', 'sidebar', 'play', 'settings']
   const missingConfig = []
   const missingFile = []
@@ -277,7 +277,7 @@ try {
     hasThemeSection ? '' : '主题设置未独立为设置首页第一项或基础设置仍有残留',
   ].filter(Boolean)
   if (bad.length) F('G28', bad.join('；'))
-  else P('G28', '四套主题背景图（播放栏/侧边栏/播放页/设置页）与分界面遮罩浓度、独立主题设置页：配置/资源/构建映射/页面接入一致')
+  else P('G28', `${ids.length} 套定制主题背景图（播放栏/侧边栏/播放页/设置页）与分界面遮罩浓度、独立主题设置页：配置/资源/构建映射/页面接入一致`)
 } catch (e) { S('G28', e.message) }
 
 console.log(red ? `\n❌ 口径门禁：${red} 条不一致` : '\n✅ 口径门禁：全部一致')

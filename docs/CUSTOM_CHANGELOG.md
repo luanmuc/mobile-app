@@ -1,3 +1,12 @@
+## [新增 16 套整套主题：暖冬白绒 / 双生海妖 / 银耳猫系 / 紫夜微光 / 粉樱兔梦 / 碧海黑曜 / 紫霞海盐 / 粉桃甜心 / 海风女仆 / 夜海水兰 / 暮色绯粉 / 泳池银辉 / 星梦蓝猫 / 月白绒雪 / 双生珠光 / 粉糖缎带] `src/theme/themes/*`、`src/theme/themes/images/*`、`scripts/check_truth_gates.js`、文档 - 2026-12-29
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **16 套新内置主题**：按用户上传的 16 张插画各扩展为一套完整主题（`cream_wolf` 暖冬白绒 / `twin_tide` 双生海妖 / `snow_cat` 银耳猫系 / `violet_night` 紫夜微光 / `sakura_bunny` 粉樱兔梦 / `azure_noir` 碧海黑曜 / `violet_beach` 紫霞海盐 / `peach_candy` 粉桃甜心 / `sea_maid` 海风女仆 / `night_aqua` 夜海水兰 / `dusk_pink` 暮色绯粉 / `pool_silver` 泳池银辉 / `starlight_cat` 星梦蓝猫 / `moon_velvet` 月白绒雪 / `twin_pearl` 双生珠光 / `candy_ribbon` 粉糖缎带），内置主题 6→**22**；每套配置完整 `skin-*` 皮肤键（内容底色、圆角、描边、图标柔光、播放键/控制键/胶囊配色）与主色/字体色，主题选择页自动展示主背景缩略图。
+- **五类专属背景图**：每套新增 5 张图——主背景 `theme_<id>.jpg`（1080×1920）、底部播放栏 `theme_<id>_playerbar.jpg`（1200×510，2.35:1）、侧边栏 / 播放页 / 设置页 `theme_<id>_{sidebar,play,settings}.jpg`（均 900×1920），16 套共 80 张（约 19MB），全部按既有构图规范：播放页为同一角色上下双姿态（上方探头、下方坐姿，中部留封面区），设置页人物居中，侧边栏人物在下半部且上方留白；沿用原图/参考角色形象并保持服装完整得体。
+- **配置与资源接入**：`createThemes.js` 追加 16 套主题配置并重生成 `themes.ts`；`src/theme/themes/index.ts` 的 `BG_IMAGES` / `PLAYERBAR_BG_IMAGES` / `SURFACE_BG_IMAGES` 补齐 16 套主图、16 张播放栏图与 48 张分界面图映射；新主题填写四类背景字段后自动获得既有五套分界面遮罩浓度滑块，无需新增页面代码；三语新增 16 个 `theme_<id>` 主题名键（1027→**1043**）。
+- **门禁与文档**：G28 由硬编码四套主题改为从 `createThemes.js` 动态提取所有含 `playerbar-bg-image` 的主题，逐套校验播放栏/侧边栏/播放页/设置页的配置、资源文件、映射表与页面接入（当前 20 套全部通过）；同步 README、AUDIT_PLAN / STRESS_PLAN（R119）。TS/TSX 仍 **519**、`check_*.js` 仍 **58**、6b 仍 **1336** 条、6c 51 脚本 / 798 条不变。
+
 ## [底部播放栏遮罩浓度可调，四套设置页人物上移至画面中部] `src/theme/themes/*`、`src/components/player/PlayerBar/index.tsx`、`ThemeBgOpacity.tsx`、三语、`scripts/check_truth_gates.js`、设置页背景图、文档 - 2026-12-29
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
