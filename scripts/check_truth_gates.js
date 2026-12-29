@@ -220,6 +220,7 @@ try {
   const settingVerticalMain = rd('src/screens/Home/Views/Setting/Vertical/Main.tsx')
   const settingBasic = rd('src/screens/Home/Views/Setting/settings/Basic/index.tsx')
   const themeSection = rd('src/screens/Home/Views/Setting/settings/Theme/index.tsx')
+  const themePicker = rd('src/screens/Home/Views/Setting/settings/Theme/Theme.tsx')
   const ids = [...create.matchAll(/\n {2}\{\n {4}id: '([a-z0-9_]+)',[\s\S]*?\n {2}\},/g)].filter(m => m[0].includes("'playerbar-bg-image'")).map(m => m[1])
   const surfaces = ['playerbar', 'sidebar', 'play', 'settings']
   const missingConfig = []
@@ -234,6 +235,15 @@ try {
       if (!index.includes(`'${file}': require('./images/${file}')`)) missingMap.push(file)
     }
   }
+  const missingThumbFile = []
+  const missingThumbMap = []
+  for (const id of ['china_ink', ...ids]) {
+    const file = id === 'china_ink' ? 'china_ink_thumb.jpg' : `theme_${id}_thumb.jpg`
+    if (!fs.existsSync(path.join(root, `src/theme/themes/images/${file}`))) missingThumbFile.push(file)
+    if (!new RegExp(`(?:'${id}'|\\b${id}\\b): require\\('./images/${file}'\\)`).test(index)) missingThumbMap.push(file)
+  }
+  const hasThemeThumbs = /BG_THUMB_IMAGES/.test(index) && /BG_THUMB_IMAGES\[id\]/.test(themePicker) &&
+    /resizeMethod="resize"/.test(themePicker) && !/BG_IMAGES\[/.test(themePicker)
   const hasBuild = /PLAYERBAR_BG_IMAGES\[extInfo\['playerbar-bg-image'\]/.test(index) &&
     /'playerbar-bg-image': playerBarBgImg/.test(index) &&
     /SURFACE_BG_IMAGES\[fileName as keyof typeof SURFACE_BG_IMAGES\]/.test(index) &&
@@ -268,6 +278,9 @@ try {
     missingConfig.length ? `配置缺 ${missingConfig.join(',')}` : '',
     missingFile.length ? `资源缺 ${missingFile.join(',')}` : '',
     missingMap.length ? `资源表缺 ${missingMap.join(',')}` : '',
+    missingThumbFile.length ? `缩略图缺 ${missingThumbFile.join(',')}` : '',
+    missingThumbMap.length ? `缩略图映射缺 ${missingThumbMap.join(',')}` : '',
+    hasThemeThumbs ? '' : '主题选择页未使用 BG_THUMB_IMAGES 小缩略图（禁止回退加载全尺寸主图）',
     hasBuild ? '' : 'buildActiveThemeColors 未完整输出四类背景图或分界面遮罩字段',
     hasBar ? '' : 'PlayerBar 未接入主题背景图/遮罩',
     hasSidebar ? '' : 'DrawerNav 未接入侧边栏主题背景图/分界面遮罩',
@@ -277,7 +290,7 @@ try {
     hasThemeSection ? '' : '主题设置未独立为设置首页第一项或基础设置仍有残留',
   ].filter(Boolean)
   if (bad.length) F('G28', bad.join('；'))
-  else P('G28', `${ids.length} 套定制主题背景图（播放栏/侧边栏/播放页/设置页）与分界面遮罩浓度、独立主题设置页：配置/资源/构建映射/页面接入一致`)
+  else P('G28', `${ids.length} 套定制主题背景图（播放栏/侧边栏/播放页/设置页）与分界面遮罩浓度、独立主题设置页、主题选择页 ${ids.length + 1} 张缩略图：配置/资源/构建映射/页面接入一致`)
 } catch (e) { S('G28', e.message) }
 
 console.log(red ? `\n❌ 口径门禁：${red} 条不一致` : '\n✅ 口径门禁：全部一致')

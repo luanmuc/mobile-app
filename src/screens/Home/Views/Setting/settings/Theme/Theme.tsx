@@ -19,7 +19,7 @@ import SubTitle from '../../components/SubTitle'
 import Button from '../../components/Button'
 import CheckBoxItem from '../../components/CheckBoxItem'
 import {
-  BG_IMAGES,
+  BG_THUMB_IMAGES,
   CUSTOM_THEME_ID,
   getAllThemes,
   getThemeBgImageSource,
@@ -66,6 +66,7 @@ const ThemeItem = ({ id, name, color, image, setTheme }: {
           image
             ? <ImageBackground style={{ ...styles.imageContent, width: scaleSizeH(IMAGE_HEIGHT), backgroundColor: color }}
                 imageStyle={{ borderRadius: 4 }}
+                resizeMethod="resize"
                 source={image} />
             : <View style={{ ...styles.imageContent, width: scaleSizeH(IMAGE_HEIGHT), backgroundColor: color }}></View>
         }
@@ -307,9 +308,8 @@ export default memo(() => {
   }, [])
 
   const setThemeId = useCallback((id: string) => {
-    requestAnimationFrame(() => {
-      setTheme(id)
-    })
+    // 立即写入设置并切换，不再等下一帧：避免快速点击/掉帧时最后一次选择被丢掉
+    setTheme(id)
   }, [])
 
   useEffect(() => {
@@ -328,7 +328,7 @@ export default memo(() => {
             return <ThemeItem
               key={id}
               color={config.themeColors['c-theme']}
-              image={config.extInfo['bg-image'] ? BG_IMAGES[config.extInfo['bg-image']] : undefined}
+              image={BG_THUMB_IMAGES[id]}
               id={id}
               name={t(`theme_${id}`)}
               setTheme={setThemeId} />

@@ -31,6 +31,31 @@ export const BG_IMAGES = {
   'theme_candy_ribbon.jpg': require('./images/theme_candy_ribbon.jpg') as ImageSourcePropType,
 } as const
 
+// 主题选择页专用小缩略图：避免一次解码 21 张 1080×1920 全尺寸主图造成内存压力和缩略图空白
+export const BG_THUMB_IMAGES: Record<string, ImageSourcePropType> = {
+  china_ink: require('./images/china_ink_thumb.jpg') as ImageSourcePropType,
+  peach_summer: require('./images/theme_peach_summer_thumb.jpg') as ImageSourcePropType,
+  milk_room: require('./images/theme_milk_room_thumb.jpg') as ImageSourcePropType,
+  straw_hat: require('./images/theme_straw_hat_thumb.jpg') as ImageSourcePropType,
+  silver_lace: require('./images/theme_silver_lace_thumb.jpg') as ImageSourcePropType,
+  cream_wolf: require('./images/theme_cream_wolf_thumb.jpg') as ImageSourcePropType,
+  twin_tide: require('./images/theme_twin_tide_thumb.jpg') as ImageSourcePropType,
+  snow_cat: require('./images/theme_snow_cat_thumb.jpg') as ImageSourcePropType,
+  violet_night: require('./images/theme_violet_night_thumb.jpg') as ImageSourcePropType,
+  sakura_bunny: require('./images/theme_sakura_bunny_thumb.jpg') as ImageSourcePropType,
+  azure_noir: require('./images/theme_azure_noir_thumb.jpg') as ImageSourcePropType,
+  violet_beach: require('./images/theme_violet_beach_thumb.jpg') as ImageSourcePropType,
+  peach_candy: require('./images/theme_peach_candy_thumb.jpg') as ImageSourcePropType,
+  sea_maid: require('./images/theme_sea_maid_thumb.jpg') as ImageSourcePropType,
+  night_aqua: require('./images/theme_night_aqua_thumb.jpg') as ImageSourcePropType,
+  dusk_pink: require('./images/theme_dusk_pink_thumb.jpg') as ImageSourcePropType,
+  pool_silver: require('./images/theme_pool_silver_thumb.jpg') as ImageSourcePropType,
+  starlight_cat: require('./images/theme_starlight_cat_thumb.jpg') as ImageSourcePropType,
+  moon_velvet: require('./images/theme_moon_velvet_thumb.jpg') as ImageSourcePropType,
+  twin_pearl: require('./images/theme_twin_pearl_thumb.jpg') as ImageSourcePropType,
+  candy_ribbon: require('./images/theme_candy_ribbon_thumb.jpg') as ImageSourcePropType,
+}
+
 
 export const PLAYERBAR_BG_IMAGES = {
   'theme_peach_summer_playerbar.jpg': require('./images/theme_peach_summer_playerbar.jpg') as ImageSourcePropType,

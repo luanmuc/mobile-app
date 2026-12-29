@@ -11,6 +11,7 @@ import { updateSetting } from '@/core/common'
 import { getTheme } from '@/theme/themes'
 import { applyTheme } from '@/core/theme'
 import { createStyle } from '@/utils/tools'
+import settingState from '@/store/setting/state'
 
 type OpacitySettingKey = 'theme.bgOpacity' | 'theme.playerbarBgOpacity' | 'theme.sidebarBgOpacity' | 'theme.playBgOpacity' | 'theme.settingsBgOpacity'
 
@@ -58,7 +59,10 @@ const OpacitySlider = memo(({
         updateSetting({ 'theme.settingsBgOpacity': value })
         break
     }
+    const themeId = settingState.setting['theme.id']
     void getTheme().then(theme => {
+      // 拖动滑块期间若已切到别的主题，丢弃这次过期应用
+      if (settingState.setting['theme.id'] !== themeId) return
       applyTheme(theme)
     }).catch(() => {})
   }, [opacity, settingKey])

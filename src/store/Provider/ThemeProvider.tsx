@@ -10,9 +10,8 @@ export default memo(({ children }: {
 
   useEffect(() => {
     const handleUpdateTheme = (theme: LX.ActiveTheme) => {
-      requestAnimationFrame(() => {
-        setTheme(theme)
-      })
+      // 直接提交：事件总线已按顺序 setImmediate 派发，再套 rAF 会在快速切换时留下旧主题的延迟帧
+      setTheme(theme)
     }
     global.state_event.on('themeUpdated', handleUpdateTheme)
     return () => {
