@@ -91,6 +91,7 @@ const makeSetup = () => {
     './playList': { playMusic: (...args) => calls.push(['playMusic', ...args]) },
     '@/utils/fs': { existsFile: async() => false, moveFile: async() => {}, privateStorageDirectoryPath: '', temporaryDirectoryPath: '' },
     '@/utils/tools': { toast: () => {} },
+    '@/config': { notificationIcon: 1, notificationBlankIcon: 1 },
   })
   return { mod, calls, player }
 }

@@ -1,3 +1,12 @@
+## [主题遮罩浓度滑杆 + 三套主题降低白罩 + 通知栏音乐小图标] `src/theme/themes/index.ts`、`ThemeBgOpacity.tsx`、`createThemes.js`、`src/plugins/player/utils.ts`、三语、文档 - 2026-12-29
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **背景遮罩浓度**：新增 `theme.bgOpacity`（0–100，默认 100）与主题页滑杆 `ThemeBgOpacity`，仅在当前主题有背景图时显示；`buildActiveThemeColors` 按百分比缩放全屏 `c-main-background` 的 alpha（卡片/弹窗/播放栏的 `c-content-background` 保持原不透明度，避免文字不可读）；滑杆松手即重算当前主题。
+- **三套主题默认白罩降低**：`milk_room` 0.72→0.50、`straw_hat` 0.50→0.36、`silver_lace` 0.52→0.38，`themes.ts` 由 `createThemes.js` 重新生成；`peach_summer` 维持 0.58。
+- **通知栏封面三角修复**：根因是 RNTP 通知 `smallIcon` 未传 `icon` 时默认用 `R.drawable.play`，HyperOS 媒体卡片会把 smallIcon 作为品牌角标叠在封面右下角；现改传全透明 `notification_blank.xhdpi.png`，封面只显示专辑图（小图标是 Android 通知必填项、不能从根上去掉，因此状态栏通知图标也会不可见）。
+- **三语与门禁**：新增 `setting_basic_theme_bg_opacity`（背景遮罩浓度 / 背景遮罩濃度 / Background overlay strength），三语 1022→**1023** 键；新增 `ThemeBgOpacity.tsx`，TS/TSX 518→**519**；`check_player_utils_runtime` 补 `@/config` 桩；同步 README、AUDIT_PLAN/STRESS_PLAN（R113）与当前基线数字；`check_*.js` 仍 58 个、6b 1334→**1335** 条。
+
 ## [新增四套整套主题：背景材质、按钮、图标与播放栏皮肤] `src/theme/themes/*`、`src/components/*`、`src/lang/*.json`、文档 - 2026-12-29
 
 **本地提交（未推送）**；未改版本号（仍 1.9.4，推送由 CI 自动递增）。上一提交 `058e3fad`（R111）已推送。

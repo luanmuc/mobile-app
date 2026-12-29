@@ -5,6 +5,7 @@ import BackgroundTimer from 'react-native-background-timer'
 import { playMusic as handlePlayMusic } from './playList'
 import { existsFile, moveFile, privateStorageDirectoryPath, temporaryDirectoryPath } from '@/utils/fs'
 import { toast } from '@/utils/tools'
+import { notificationBlankIcon } from '@/config'
 // import { PlayerMusicInfo } from '@/store/modules/player/playInfo'
 
 
@@ -341,7 +342,9 @@ export const updateOptions = async(options = {
   // stopIcon: require('./stop-icon.png'),
   // previousIcon: require('./previous-icon.png'),
   // nextIcon: require('./next-icon.png'),
-  // icon: notificationIcon, // The notification icon
+  // HyperOS 会把通知 smallIcon 作为品牌角标叠在专辑封面右下角；
+  // 用全透明图标让封面只显示专辑图（状态栏通知图标也会不可见，Android 仍满足 smallIcon 必填）
+  icon: notificationBlankIcon,
 }) => {
   return TrackPlayer.updateOptions(options)
 }

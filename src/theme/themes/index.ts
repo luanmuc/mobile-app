@@ -62,6 +62,14 @@ export type LocalTheme = typeof themes[number]
 type ColorsKey = keyof LX.Theme['config']['themeColors']
 type ExtInfoKey = keyof LX.Theme['config']['extInfo']
 const varColorRxp = /^var\((.+)\)$/
+const colorRgbaRxp = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/
+const scaleColorAlpha = (color: string, factor: number) => {
+  const matched = color.match(colorRgbaRxp)
+  if (!matched) return color
+  const baseAlpha = matched[4] == null ? 1 : Number(matched[4])
+  const alpha = Math.min(1, Math.max(0, baseAlpha * factor))
+  return `rgba(${Number(matched[1])}, ${Number(matched[2])}, ${Number(matched[3])}, ${Number(alpha.toFixed(3))})`
+}
 export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
   const extInfo = { ...theme.config.extInfo }
   let bgImg: ImageSourcePropType | undefined
@@ -76,6 +84,15 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
   for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
     if (typeof v !== 'string' || !v.startsWith('var(')) continue
     extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
+  }
+
+  // 背景遮罩浓度：只缩放全屏主罩层，卡片/弹窗保持原有不透明度以保证文字可读
+  const bgOpacity = Number(settingState.setting['theme.bgOpacity'] ?? 100)
+  if (bgImg && bgOpacity < 100) {
+    const mainBackground = extInfo['c-main-background']
+    if (typeof mainBackground === 'string') {
+      extInfo['c-main-background'] = scaleColorAlpha(mainBackground, Math.max(0, Math.min(100, bgOpacity)) / 100)
+    }
   }
 
   return {

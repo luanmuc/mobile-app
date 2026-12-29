@@ -1017,7 +1017,7 @@ export default [
       },
       "extInfo": {
         "c-app-background": "rgba(255, 255, 255, 0)",
-        "c-main-background": "rgba(250, 252, 255, 0.72)",
+        "c-main-background": "rgba(250, 252, 255, 0.50)",
         "bg-image": "theme_milk_room.jpg",
         "bg-image-position": "center",
         "bg-image-size": "cover",
@@ -1286,7 +1286,7 @@ export default [
       },
       "extInfo": {
         "c-app-background": "rgba(255, 255, 255, 0)",
-        "c-main-background": "rgba(250, 253, 255, 0.50)",
+        "c-main-background": "rgba(250, 253, 255, 0.36)",
         "bg-image": "theme_straw_hat.jpg",
         "bg-image-position": "center",
         "bg-image-size": "cover",
@@ -1555,7 +1555,7 @@ export default [
       },
       "extInfo": {
         "c-app-background": "rgba(255, 255, 255, 0)",
-        "c-main-background": "rgba(244, 249, 254, 0.52)",
+        "c-main-background": "rgba(244, 249, 254, 0.38)",
         "bg-image": "theme_silver_lace.jpg",
         "bg-image-position": "center",
         "bg-image-size": "cover",

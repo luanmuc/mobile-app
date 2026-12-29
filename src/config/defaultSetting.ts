@@ -93,6 +93,7 @@ const defaultSetting: LX.AppSetting = {
   'theme.hideBgDark': false,
   'theme.dynamicBg': false,
   'theme.fontShadow': false,
+  'theme.bgOpacity': 100,
 }
 
 
