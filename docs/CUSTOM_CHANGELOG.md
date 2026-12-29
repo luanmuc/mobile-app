@@ -1,3 +1,12 @@
+## [四套主题新增底部播放栏主题背景图] `src/theme/themes/*`、`src/components/player/PlayerBar/index.tsx`、`scripts/check_truth_gates.js`、文档 - 2026-12-29
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **四套主题播放栏插画**：为粉桃晴夏 / 晨白奶蓝 / 海盐白裙 / 银纱水岸新增 `theme_<id>_playerbar.jpg`（1200×510、约 2.35:1，单张 56~112KB、合计约 325KB），人物按原主题图调整为头朝右侧卧、手托腮/手撑头，保留原人物造型并压缩后入包。
+- **主题配置与构建**：`createThemes.js` 四套主题新增 `playerbar-bg-image` 字段并重新生成 `themes.ts`；`src/theme/themes/index.ts` 新增 `PLAYERBAR_BG_IMAGES`，`buildActiveThemeColors` 输出 `theme['playerbar-bg-image']`；`LX.ActiveTheme` / `extInfo` 类型同步。绿意盎然 / 近墨者黑 / 自定义主题不配置该字段时继续使用原卡片底色，不显示背景图。
+- **PlayerBar 接入**：容器改用 `ImageBackground`（`resizeMode='cover'`，圆角跟随 `skin-card-radius`）；有主题背景图时叠加一层 `c-content-background` 浅色遮罩（opacity 0.62），保留人物背景同时保证歌名/歌手/时间可读；无图时行为与原版一致。
+- **门禁与文档**：`check_truth_gates` 新增 G28，校验四套配置、图片资源、映射表与 PlayerBar 接入一致；同步 README、AUDIT_PLAN / STRESS_PLAN（R114）。三语仍 1023、TS/TSX 仍 519、`check_*.js` 仍 58、6b 1335→**1336** 条（`check_truth_gates` 14→15 条断言）不变。
+
 ## [主题遮罩浓度滑杆 + 三套主题降低白罩 + 通知栏音乐小图标] `src/theme/themes/index.ts`、`ThemeBgOpacity.tsx`、`createThemes.js`、`src/plugins/player/utils.ts`、三语、文档 - 2026-12-29
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

@@ -7,6 +7,7 @@ import Title from './components/Title'
 import PlayInfo from './components/PlayInfo'
 import ControlBtn from './components/ControlBtn'
 import BarProgress from './components/BarProgress'
+import ImageBackground from '@/components/common/ImageBackground'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
@@ -21,6 +22,8 @@ const CONTROL_SIZE = 36
 const PLAY_SIZE = 40
 const CONTROL_ICON = 24
 const PLAY_ICON = 26
+// 播放栏背景图上的浅色遮罩：保留人物轮廓同时保证歌名/歌手/时间可读
+const BG_OVERLAY_OPACITY = 0.62
 
 export default memo(({ isHome = false }: { isHome?: boolean }) => {
   // const { onLayout, ...layout } = useLayout()
@@ -29,30 +32,49 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
   const autoHidePlayBar = useSettingValue('common.autoHidePlayBar')
   const cardRadius = scaleSizeW(Number(theme['skin-card-radius'] ?? 28))
 
-  const playerComponent = useMemo(() => (
-    <View style={{
-      ...styles.container,
-      borderRadius: cardRadius,
-      backgroundColor: theme['c-content-background'],
-      borderColor: theme['skin-card-border-color'] ?? theme['c-primary-alpha-700'],
-    }}>
-      <View style={styles.topRow}>
-        <Pic isHome={isHome} size={PIC_SIZE} />
-        <View style={styles.infoColumn}>
-          <Title isHome={isHome} />
-          <PlayInfo isHome={isHome} />
+  const playerComponent = useMemo(() => {
+    const playerBarBgImage = theme['playerbar-bg-image']
+    return (
+      <ImageBackground
+        style={{
+          ...styles.container,
+          borderRadius: cardRadius,
+          backgroundColor: theme['c-content-background'],
+          borderColor: theme['skin-card-border-color'] ?? theme['c-primary-alpha-700'],
+        }}
+        imageStyle={{ borderRadius: cardRadius }}
+        source={playerBarBgImage}
+        resizeMode='cover'
+      >
+        {playerBarBgImage
+          ? <View
+              pointerEvents='none'
+              style={{
+                ...styles.bgOverlay,
+                borderRadius: cardRadius,
+                backgroundColor: theme['c-content-background'],
+                opacity: BG_OVERLAY_OPACITY,
+              }}
+            />
+          : null}
+        <View style={styles.topRow}>
+          <Pic isHome={isHome} size={PIC_SIZE} />
+          <View style={styles.infoColumn}>
+            <Title isHome={isHome} />
+            <PlayInfo isHome={isHome} />
+          </View>
         </View>
-      </View>
-      <BarProgress isHome={isHome} />
-      <View style={{
-        ...styles.capsule,
-        backgroundColor: theme['skin-capsule-background'] ?? theme['c-primary-alpha-900'],
-        borderColor: theme['skin-control-border-color'] ?? theme['c-primary-alpha-800'],
-      }}>
-        <ControlBtn size={CONTROL_SIZE} playSize={PLAY_SIZE} iconSize={CONTROL_ICON} playIconSize={PLAY_ICON} variant='filled' playVariant='filled' grow={1} playGrow={1.15} />
-      </View>
-    </View>
-  ), [theme, isHome, cardRadius])
+        <BarProgress isHome={isHome} />
+        <View style={{
+          ...styles.capsule,
+          backgroundColor: theme['skin-capsule-background'] ?? theme['c-primary-alpha-900'],
+          borderColor: theme['skin-control-border-color'] ?? theme['c-primary-alpha-800'],
+        }}>
+          <ControlBtn size={CONTROL_SIZE} playSize={PLAY_SIZE} iconSize={CONTROL_ICON} playIconSize={PLAY_ICON} variant='filled' playVariant='filled' grow={1} playGrow={1.15} />
+        </View>
+      </ImageBackground>
+    )
+  }, [theme, isHome, cardRadius])
 
   // console.log('render pb')
 
@@ -77,6 +99,13 @@ const styles = createStyle({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.18,
     shadowRadius: 12,
+  },
+  bgOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
   },
   topRow: {
     flexDirection: 'row',

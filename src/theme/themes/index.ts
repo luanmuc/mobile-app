@@ -16,6 +16,14 @@ export const BG_IMAGES = {
 } as const
 
 
+export const PLAYERBAR_BG_IMAGES = {
+  'theme_peach_summer_playerbar.jpg': require('./images/theme_peach_summer_playerbar.jpg') as ImageSourcePropType,
+  'theme_milk_room_playerbar.jpg': require('./images/theme_milk_room_playerbar.jpg') as ImageSourcePropType,
+  'theme_straw_hat_playerbar.jpg': require('./images/theme_straw_hat_playerbar.jpg') as ImageSourcePropType,
+  'theme_silver_lace_playerbar.jpg': require('./images/theme_silver_lace_playerbar.jpg') as ImageSourcePropType,
+} as const
+
+
 export const CUSTOM_THEME_ID = 'custom'
 export const themeImagesDirectoryPath = privateStorageDirectoryPath + '/theme_images'
 
@@ -81,6 +89,11 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     }
   }
 
+  let playerBarBgImg: ImageSourcePropType | undefined
+  if (extInfo['playerbar-bg-image']) {
+    playerBarBgImg = PLAYERBAR_BG_IMAGES[extInfo['playerbar-bg-image'] as keyof typeof PLAYERBAR_BG_IMAGES]
+  }
+
   for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
     if (typeof v !== 'string' || !v.startsWith('var(')) continue
     extInfo[k] = theme.config.themeColors[v.replace(varColorRxp, '$1') as ColorsKey]
@@ -120,6 +133,7 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'c-content-background': extInfo['skin-content-background'] ?? theme.config.themeColors['c-primary-light-1000'],
     'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
     'bg-image': bgImg,
+    'playerbar-bg-image': playerBarBgImg,
   } as const
 }
 

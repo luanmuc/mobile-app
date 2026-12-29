@@ -204,6 +204,29 @@ try {
   else P('G23', `compileSdk ${cs} / targetSdk ${ts} / buildTools ${bt} 自洽`)
 } catch (e) { S('G23', e.message) }
 
+
+// G28 四套主题底部播放栏背景图：配置、资源、构建映射与 PlayerBar 接入一致
+try {
+  const create = rd('src/theme/themes/createThemes.js')
+  const index = rd('src/theme/themes/index.ts')
+  const bar = rd('src/components/player/PlayerBar/index.tsx')
+  const ids = ['peach_summer', 'milk_room', 'straw_hat', 'silver_lace']
+  const missingConfig = ids.filter(id => !create.includes(`'playerbar-bg-image': 'theme_${id}_playerbar.jpg'`))
+  const missingFile = ids.filter(id => !fs.existsSync(path.join(root, `src/theme/themes/images/theme_${id}_playerbar.jpg`)))
+  const missingMap = ids.filter(id => !index.includes(`'theme_${id}_playerbar.jpg': require('./images/theme_${id}_playerbar.jpg')`))
+  const hasBuild = /PLAYERBAR_BG_IMAGES\[extInfo\['playerbar-bg-image'\]/.test(index) && /'playerbar-bg-image': playerBarBgImg/.test(index)
+  const hasBar = /theme\['playerbar-bg-image'\]/.test(bar) && /<ImageBackground/.test(bar) && /BG_OVERLAY_OPACITY/.test(bar)
+  const bad = [
+    missingConfig.length ? `配置缺 ${missingConfig.join(',')}` : '',
+    missingFile.length ? `资源缺 ${missingFile.join(',')}` : '',
+    missingMap.length ? `资源表缺 ${missingMap.join(',')}` : '',
+    hasBuild ? '' : 'buildActiveThemeColors 未输出 playerbar-bg-image',
+    hasBar ? '' : 'PlayerBar 未接入主题背景图/遮罩',
+  ].filter(Boolean)
+  if (bad.length) F('G28', bad.join('；'))
+  else P('G28', '四套主题播放栏背景图：配置/资源/构建映射/PlayerBar 接入一致')
+} catch (e) { S('G28', e.message) }
+
 console.log(red ? `\n❌ 口径门禁：${red} 条不一致` : '\n✅ 口径门禁：全部一致')
 if (require.main === module) process.exit(red ? 1 : 0)
 module.exports = { main: () => red }
