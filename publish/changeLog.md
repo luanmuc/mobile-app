@@ -2,15 +2,15 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- 990e7060 feat(theme): 按实机播放页空隙重排四套主题双人物背景
+- a4a63cd9 feat(theme): 底部播放栏遮罩浓度可调并居中四套设置页人物
 
 ### File MD5
 ```
-dbe98dabfe2080f881cfbe0c7aa8f75b  mobile-app-v1.9.4-b36-arm64-v8a.apk
-8d65c62f70a035d740bfda8bac057446  mobile-app-v1.9.4-b36-armeabi-v7a.apk
-b9b2831270e01dd38fcee6a161c4f9d7  mobile-app-v1.9.4-b36-universal.apk
-12dde86ce436f8a28b3e57505bd92ac2  mobile-app-v1.9.4-b36-x86.apk
-40b83e517b460b210038907dcca1ca67  mobile-app-v1.9.4-b36-x86_64.apk
+c13bb588ee5424728a08aa12c767f7ca  mobile-app-v1.9.4-b37-arm64-v8a.apk
+ab3be2bb8c9d7aeca56d45406a2223f3  mobile-app-v1.9.4-b37-armeabi-v7a.apk
+5e50b982142915991ef2ae8e19f58682  mobile-app-v1.9.4-b37-universal.apk
+98bd339aa0d97b4fc2e3a2e13d7c0d71  mobile-app-v1.9.4-b37-x86.apk
+8224f4484fb265521d228074b3a474f1  mobile-app-v1.9.4-b37-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
