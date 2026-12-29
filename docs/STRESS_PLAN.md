@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R116 变更（2026-12-29，本地提交待推送）**：四套主题播放页背景替换为上下双人物构图（上方人物封面顶沿探头枕手 + 下方人物全身站立，仍 900×1920），仅图片资源变化，不改主题配置/页面/三语/门禁；压测面沿用 `npm run preflight`、`tsc --noEmit`、改动文件 ESLint 与文档一致性检查，并在真机回归四套主题播放页封面与双人物显示效果；三语仍 **1026**、TS/TSX 仍 **519**、脚本仍 **58**、6b 仍 **1336** 条。
 > **R115 变更（2026-12-29，本地提交待推送）**：四套内置主题新增侧边栏 / 播放页 / 设置页专属背景（12 张 900×1920，合计约 1.7MB），`createThemes.js`/`themes.ts` 与 `buildActiveThemeColors` 输出 `sidebar-bg-image`/`play-bg-image`/`settings-bg-image` 及分界面遮罩字段；`PageContent` 支持 `bgImage`/`bgOverlayColor` 覆盖，播放页（竖/横）与设置页按 `navActiveId` 切换，侧边栏 `ImageBackground` + 主题遮罩字段；主题设置独立为设置首页首项；新增 `theme.sidebarBgOpacity`/`theme.playBgOpacity`/`theme.settingsBgOpacity` 三套滑块（与主界面 `theme.bgOpacity` 独立），需回归四套主题来回切换、四界面滑块松手即时生效、绿色/近墨者黑/自定义主题回退；压测面沿用 `npm run preflight`、`tsc --noEmit`、改动文件 ESLint、`check_truth_gates`（G28 扩为四类背景图/分界面遮罩/主题设置页）与文档一致性检查；三语 1023→**1026**、TS/TSX 仍 **519**、脚本仍 **58**、6b 仍 **1336** 条。
 > **R114 变更（2026-12-29，本地提交待推送）**：四套内置主题底部播放栏接入专属 1200×510 侧卧背景图，`createThemes.js`/`themes.ts`/`buildActiveThemeColors` 输出 `playerbar-bg-image`，`PlayerBar` 使用 `ImageBackground` + 0.62 浅色遮罩保证可读；压测面沿用 `npm run preflight`、`tsc --noEmit`、改动文件 ESLint、`check_truth_gates`（G28）与文档一致性检查；三语仍 **1023**、TS/TSX 仍 **519**、脚本仍 **58**、6b 1335→**1336** 条。
 > **R113 变更（2026-12-29，本地提交待推送）**：主题新增「背景遮罩浓度」设置（0–100%，仅缩放全屏 `c-main-background`，卡片/弹窗保持可读），调整晨白奶蓝/海盐白裙/银纱水岸默认遮罩；通知栏小图标改用全透明图标，避免 HyperOS 在封面右下角叠出默认播放三角/品牌角标（状态栏通知图标随之不可见）；三语 1022→**1023**、TS/TSX 518→**519**、脚本仍 **58**、6b 1334→**1335** 条。

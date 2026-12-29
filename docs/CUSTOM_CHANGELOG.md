@@ -1,3 +1,10 @@
+## [四套主题播放页背景改为上下双人物构图] `src/theme/themes/images/theme_*_play.jpg`、文档 - 2026-12-29
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **播放页背景重设计**：替换四张 `theme_<id>_play.jpg`（仍 900×1920），同一张背景中呈现同一角色的两个不同姿态——上方人物在专辑封面顶沿探头、双手交叠枕脸，只占画面顶部约 0%–11%；下方人物全身侧身站立，位于画面底部偏右；中部留给专辑封面与文字区，解决封面遮挡人物上半身的问题。人物保持原角色的脸、发型与服装，未改动主题配置、类型、页面代码、语言键与门禁。
+- **文档同步**：同步 README、AUDIT_PLAN / STRESS_PLAN（R116）。三语仍 **1026**、TS/TSX 仍 **519**、`check_*.js` 仍 **58**、6b 仍 **1336** 条不变。
+
 ## [四套主题新增侧边栏 / 播放页 / 设置页背景，主题设置独立并支持分界面遮罩浓度] `src/theme/themes/*`、`src/components/PageContent.tsx`、`src/screens/Home/*`、`src/screens/PlayDetail/*`、`src/screens/Home/Views/Setting/*`、三语、`scripts/check_truth_gates.js`、文档 - 2026-12-29
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
