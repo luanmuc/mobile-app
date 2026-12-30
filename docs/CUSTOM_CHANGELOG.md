@@ -1,3 +1,12 @@
+## [20 套主题侧边栏全部改回未修改的原始图（R125）] `src/theme/themes/images/*`、文档 - 2026-12-30
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **范围**：20 套带图主题的 `theme_<id>_sidebar.jpg` 全部替换为用户重新上传的 20 张原始图，按主题逐一核对身份后原样写入（仅 WebP→JPG 转码，不裁切、不缩放、不调色、不重绘，尺寸为各原图原始尺寸）。
+- **匹配结果**：`moon_velvet`(1920×3840) / `twin_pearl`(1080×1740) / `candy_ribbon`(1080×1522) / `cream_wolf`(1439×3072) / `violet_beach`(1204×1600) / `peach_candy`(1000×1540) / `starlight_cat`(1056×2336) / `twin_tide`(1339×1903) / `azure_noir`(2048×3072) / `sea_maid`(2199×3769) / `pool_silver`(1440×2574) / `snow_cat`(1080×2460) / `sakura_bunny`(1800×2560) / `night_aqua`(2372×3495) / `dusk_pink`(2349×3529) / `violet_night`(1024×1536) / `peach_summer`(1080×2460) / `milk_room`(1440×2550) / `straw_hat`(1440×2558) / `silver_lace`(1080×1928)。
+- **其余未动**：首页主背景、缩略图、播放页、设置页、底部播放栏图片不变；主题配置 `themes.ts` / `createThemes.js`、页面、三语、门禁均未改。
+- **门禁与文档**：同步更新 `README.md`、`docs/CUSTOM_CHANGELOG.md`、`docs/AUDIT_PLAN.md`、`docs/STRESS_PLAN.md`、`docs/THEME_IMAGE_SOURCES.md`、`src/theme/themes/images/README.md`；三语仍 1043、TS/TSX 仍 519、`check_*.js` 仍 58、6b 仍 1337 条、6c 51 脚本 / 798 条不变。
+
 ## [主题 1/20「粉桃晴夏」四张分界面全部 AI 重绘新动作（原服装不变，R124）] `src/theme/themes/images/*`、文档 - 2026-12-30
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
