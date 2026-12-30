@@ -8,7 +8,7 @@
 
 | 后缀 | 含义 | 状态 |
 | --- | --- | --- |
-| `theme_<id>.jpg` | **原图 / 首页主背景**，1080×1920 | 保留原图，不要覆盖（例外：`peach_summer` 自 R127、`milk_room` 自 R134、`straw_hat` 自 R135、`silver_lace` 自 R136 起为新姿势重绘的主图、`cream_wolf` 自 R137 起为原始图白底补宽+轻度锐化的主图、`twin_tide` 自 R138 起、`snow_cat` 自 R139 起、`violet_night` 自 R140 起、`sakura_bunny` 自 R141 起为新姿势重绘的主图） |
+| `theme_<id>.jpg` | **原图 / 首页主背景**，1080×1920 | 保留原图，不要覆盖（例外：`peach_summer` 自 R127、`milk_room` 自 R134、`straw_hat` 自 R135、`silver_lace` 自 R136 起为新姿势重绘的主图、`cream_wolf` 自 R137 起为原始图白底补宽+轻度锐化的主图、`twin_tide` 自 R138 起、`snow_cat` 自 R139 起、`violet_night` 自 R140 起、`sakura_bunny` 自 R141 起、`azure_noir` 自 R142 起为新姿势重绘的主图） |
 | `theme_<id>_thumb.jpg` | **原图缩略图**：R128 起 20 套统一由各主题未修改的原始图（同 `_sidebar`）裁切 180×320 | 固定原始图，永久不改 |
 | `theme_<id>_play.jpg` | 修改图：播放页背景，900×1920，上下双人物 | AI 重绘（`peach_summer` R131 起为透明纱新姿势全身：上俯卧托腮、下仰躺正面朝上；R132 下横条再放大罩杯并调胸型） |
 | `theme_<id>_settings.jpg` | 修改图：设置页背景，900×1920 | R123 9 套为原图轻改构图；`peach_summer` R127 起为透明纱侧身背手新姿势；其余为 rotate/mirror 版 |
@@ -17,7 +17,9 @@
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R141 / 2026-12-30）
+## 当前状态（R142 / 2026-12-30）
+
+**R142：第 10 套「碧海黑曜」`azure_noir` 按交接单续做——罩杯逐档放大到审核上限（主图 6 档、设置页 6 档、上横条 8 档、下横条 6 档、播放栏 5 档）+ 质感优化（主图/设置页/上横条/下横条各 1 轮成功，播放栏 4 次被 `output review not pass` 拦保持原版）+ 裁切合成（主图 1080×1920 / 设置页 900×1920 / 播放页 900×1920 上横条 900×522 + 下横条 900×336 / 播放栏 1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
 **R141：第 9 套「粉樱兔梦」`sakura_bunny` 按交接单续做——罩杯逐档放大到审核上限（主图 6 档含前账号 2 档、设置页 4 档、上横条 4 档、下横条 7 档、播放栏 9 档）+ 质感优化（下横条/播放栏 1 轮成功，设置页/上横条 2 次尝试成功，主图 3 次尝试成功）+ 裁切合成（同规格）；`_thumb`/`_sidebar` 固定原始图未动。**
 
@@ -65,9 +67,9 @@
 
 `peach_summer`（粉桃晴夏，R127）为透明纱新姿势：主页 1080×1920 / 缩略图 180×320 / 设置页 900×1920 / 播放页 900×1920（上下横条）/ 侧边栏 1080×2460 原始图 / 底部播放栏 1200×510。
 
-其余 6 套仍为 R121 旋转/镜像/微倾版（设置页/播放页/播放栏尚未做真实动作重绘；侧边栏均已为 R125 原始图不改；其中 `milk_room` 自 R134 起、`straw_hat` 自 R135 起、`silver_lace` 自 R136 起、`cream_wolf` 自 R137 起、`twin_tide` 自 R138 起、`snow_cat` 自 R139 起、`violet_night` 自 R140 起、`sakura_bunny` 自 R141 起已完成新姿势重绘 + 罩杯逐档放大 + 质感优化）：
+其余 5 套仍为 R121 旋转/镜像/微倾版（设置页/播放页/播放栏尚未做真实动作重绘；侧边栏均已为 R125 原始图不改；其中 `milk_room` 自 R134 起、`straw_hat` 自 R135 起、`silver_lace` 自 R136 起、`cream_wolf` 自 R137 起、`twin_tide` 自 R138 起、`snow_cat` 自 R139 起、`violet_night` 自 R140 起、`sakura_bunny` 自 R141 起、`azure_noir` 自 R142 起已完成新姿势重绘 + 罩杯逐档放大 + 质感优化）：
 
-`azure_noir`、`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`
+`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`
 
 ## 接续修改约定
 
