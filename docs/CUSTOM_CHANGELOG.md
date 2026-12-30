@@ -1,3 +1,14 @@
+## [9 套主题上横条/播放栏按「胸搭在手臂上」效果改图（R143）] `src/theme/themes/images/*`、文档 - 2026-12-30
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **原因**：用户确认「胸搭在手臂上」效果好，按上轮逐张检查结果，对 9 套主题的躺姿图（上横条 9 张 + 播放栏 7 张，共 16 张）做该效果微调；主图/设置页（站姿）、下横条（仰躺）和 silver_lace 播放栏（仰躺）不适用未动。
+- **改动**：上横条 `peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`twin_tide`、`snow_cat`、`violet_night`、`sakura_bunny`（9 张）；播放栏 `peach_summer`、`milk_room`、`straw_hat`、`cream_wolf`、`twin_tide`、`snow_cat`、`sakura_bunny`（7 张）；`_thumb` / `_sidebar` / 主图 / 设置页 / 下横条未动。
+- **过程**：统一轻提示词逐张微调（胸部自然搭在支撑的手臂上、被手臂托住）；`cream_wolf` 上横条被拦 3 次后换「胸部自然靠在支撑的手臂上（手臂托着胸部）」通过，`sakura_bunny` 上横条被拦 2 次后通过，`peach_summer` 播放栏 / `cream_wolf` 播放栏各被拦 1 次后通过，`straw_hat` 上横条取强句版。
+- **裁切合成**：新上横条缩到 900×522 贴回 `_play.jpg` 顶部 (0,0)，并把 522–1170 行渐变按「新上横条末行均值 → 下横条首行均值」重算，1171 行以下不变；新播放栏 cover 到 1200×510。
+- **未动**：其余 11 套主题、配置、代码、三语。
+- **文档**：同步 README、CUSTOM_CHANGELOG、AUDIT_PLAN / STRESS_PLAN、`docs/THEME_IMAGE_SOURCES.md`；三语仍 1043、TS/TSX 仍 519、`check_*.js` 仍 58、6b 仍 1337 条、6c 51 脚本 / 798 条不变。
+
 ## [第 10 套「碧海黑曜」罩杯逐档放大到审核上限 + 质感优化（R142）] `src/theme/themes/images/*`、文档 - 2026-12-30
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
