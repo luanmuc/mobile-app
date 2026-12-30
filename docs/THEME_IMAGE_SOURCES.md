@@ -17,7 +17,9 @@
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R143 / 2026-12-30）
+## 当前状态（R144 / 2026-12-31）
+
+**R144：10 套主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`snow_cat`、`violet_night`、`sakura_bunny`、`twin_tide`、`azure_noir`）共 49 张（每套主图/设置页/播放页/播放栏，`cream_wolf` 主图被拦保持 R143 版）统一做 3D CG 渲染化（整张提示词 + 单点链，上下横条用方图补边绕过审核）+ 文胸承托聚拢（整段提示词 + 短句小步），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
 **R143：9 套主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`twin_tide`、`snow_cat`、`violet_night`、`sakura_bunny`）共 16 张躺姿图按「胸搭在手臂上」效果微调（上横条 9 张 + 播放栏 7 张）：上横条缩到 900×522 重贴回 `_play.jpg` 顶部并重算中部渐变，播放栏 cover 到 1200×510；`_thumb`/`_sidebar` 固定原始图未动。**
 
