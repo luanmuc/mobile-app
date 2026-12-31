@@ -4,7 +4,7 @@ import Text from '@/components/common/Text'
 import { View } from 'react-native'
 import Input, { type InputType } from '@/components/common/Input'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { useI18n } from '@/lang'
 // import SourceSelector, { type SourceSelectorProps, type SourceSelectorType } from '../SourceSelector'
 import { type Source } from '@/store/songlist/state'
@@ -15,7 +15,7 @@ interface IdInputType {
   focus: () => void
 }
 const IdInput = forwardRef<IdInputType, {}>((props, ref) => {
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
   const [text, setText] = useState('')
   const inputRef = useRef<InputType>(null)
@@ -57,7 +57,7 @@ export default forwardRef<ModalType, ModalProps>(({ onOpenId }, ref) => {
   // const sourceSelectorRef = useRef<SourceSelectorType>(null)
   const inputRef = useRef<IdInputType>(null)
   const [visible, setVisible] = useState(false)
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
 
   const handleShow = (source: Source) => {

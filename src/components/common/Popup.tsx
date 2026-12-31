@@ -5,7 +5,7 @@ import Modal, { type ModalType } from './Modal'
 import { Icon } from '@/components/common/Icon'
 import { useKeyboard } from '@/utils/hooks'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import Text from './Text'
 import { useStatusbarHeight } from '@/store/common/hook'
 
@@ -70,7 +70,7 @@ export default forwardRef<PopupType, PopupProps>(({
   title = '',
   children,
 }: PopupProps, ref) => {
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const { keyboardShown, keyboardHeight } = useKeyboard()
   const statusBarHeight = useStatusbarHeight()
 

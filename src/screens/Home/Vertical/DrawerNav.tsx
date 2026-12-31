@@ -17,6 +17,7 @@ import { getPlayCount } from '@/core/player/playCount'
 import { useTimeoutExitTimeInfo } from '@/core/player/timeoutExit'
 import TimeoutExitEditModal, { type TimeoutExitEditModalType, useTimeInfo } from '@/components/TimeoutExitEditModal'
 import ImageBackground from '@/components/common/ImageBackground'
+import { SurfaceTextTheme } from '@/store/theme/SurfaceTextTheme'
 
 
 // 播放时长格式化：秒 → "M:SS" 或 "H:MM:SS"
@@ -200,37 +201,39 @@ export default memo(() => {
 
   const sidebarBgImage = theme['sidebar-bg-image']
   return (
-    <ImageBackground
-      style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}
-      source={sidebarBgImage}
-      resizeMode="cover"
-    >
-      {sidebarBgImage
-        ? <View
-            pointerEvents="none"
-            style={{
-              ...styles.bgOverlay,
-              backgroundColor: theme['c-content-background'],
-              opacity: theme['sidebar-bg-overlay-opacity'] ?? 0.40,
-            }}
-          />
-        : null}
-      <Header />
-      <ScrollView style={styles.menus}>
-        <View style={styles.list}>
-          {NAV_MENUS.slice(0, 6).map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
-          <TimeoutExitMenuItem />
-          {NAV_MENUS.slice(6).map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
-        </View>
-      </ScrollView>
+    <SurfaceTextTheme surface="sidebar">
+      <ImageBackground
+        style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}
+        source={sidebarBgImage}
+        resizeMode="cover"
+      >
+        {sidebarBgImage
+          ? <View
+              pointerEvents="none"
+              style={{
+                ...styles.bgOverlay,
+                backgroundColor: theme['c-content-background'],
+                opacity: theme['sidebar-bg-overlay-opacity'] ?? 0.40,
+              }}
+            />
+          : null}
+        <Header />
+        <ScrollView style={styles.menus}>
+          <View style={styles.list}>
+            {NAV_MENUS.slice(0, 6).map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
+            <TimeoutExitMenuItem />
+            {NAV_MENUS.slice(6).map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
+          </View>
+        </ScrollView>
 
-      {
-        showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
-      }
-      {
-        showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
-      }
-    </ImageBackground>
+        {
+          showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
+        }
+        {
+          showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
+        }
+      </ImageBackground>
+    </SurfaceTextTheme>
   )
 })
 

@@ -138,7 +138,7 @@ const Item = ({ id, name, desc, statusLabel, change }: {
       <Text style={styles.sourceLabel}>
         {name}
         {
-          desc ? <Text style={styles.sourceDesc} color={theme['c-font-label']} size={13}>  {desc}</Text> : null
+          desc ? <Text style={styles.sourceDesc} color={theme['settings-font-label']} size={13}>  {desc}</Text> : null
         }
         {
           statusLabel ? <Text style={styles.sourceStatus} size={13}>  {statusLabel}</Text> : null
@@ -493,7 +493,7 @@ export default memo(() => {
       </View>
       {/* 音源更新状态行：当前版本 + 上次检查时间，与「更新音源」按钮同处 */}
       <View style={styles.updatePanel}>
-        <Text size={13} color={theme['c-font-label']}>
+        <Text size={13} color={theme['settings-font-label']}>
           {t('source_update_panel_current', { version: currentSourceVersion || t('source_version_unknown') })}
           {' · '}
           {lastCheckAt ? t('source_update_panel_last_check', { time: formatLastCheck(lastCheckAt) }) : t('source_update_panel_never')}

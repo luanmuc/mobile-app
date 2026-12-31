@@ -5,7 +5,7 @@ import { useWindowSize } from '@/utils/hooks'
 import Modal, { type ModalType } from './Modal'
 
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import Text from './Text'
 import { scaleSizeH, scaleSizeW } from '@/utils/pixelRatio'
 
@@ -74,7 +74,7 @@ const Menu = ({
   fontSize = 15,
   center = false,
 }: Props) => {
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const windowSize = useWindowSize()
   // const fadeAnim = useRef(new Animated.Value(0)).current
   // console.log(buttonPosition)

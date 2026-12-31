@@ -214,6 +214,14 @@ try {
   const playVertical = rd('src/screens/PlayDetail/index.tsx')
   const playHorizontal = rd('src/screens/PlayDetail/Horizontal/index.tsx')
   const pageContent = rd('src/components/PageContent.tsx')
+  const aside = rd('src/screens/Home/Horizontal/Aside.tsx')
+  const surfaceText = rd('src/store/theme/SurfaceTextTheme.tsx')
+  const textPalettes = rd('src/theme/themes/textPalettes.ts')
+  const modal = rd('src/components/common/Modal.tsx')
+  const initCommon = rd('src/core/init/common.ts')
+  const initTheme = rd('src/core/init/theme.ts')
+  const navigation = rd('src/navigation/index.ts')
+  const hideBgDarkFile = rd('src/screens/Home/Views/Setting/settings/Theme/IsHideBgDark.tsx')
   const home = rd('src/screens/Home/index.tsx')
   const themeSettings = rd('src/screens/Home/Views/Setting/settings/Theme/ThemeBgOpacity.tsx')
   const settingMain = rd('src/screens/Home/Views/Setting/Main.tsx')
@@ -276,6 +284,26 @@ try {
     /GROUP_LIST: SettingScreenIds\[\] = \['theme', 'basic'/.test(settingVerticalMain) && /case 'theme': return <GroupTheme \/>/.test(settingVerticalMain) &&
     !/from '\.\.\/Theme'/.test(settingBasic) && !/<Theme \/>/.test(settingBasic) &&
     /Section title=\{t\('setting_theme'\)\}/.test(themeSection)
+  const hasSurfaceText = /surface-text-palettes/.test(index) && /THEME_SURFACE_RAW_LUMINANCE/.test(textPalettes) &&
+    /resolveSurfaceLuminance/.test(index) && /createSurfaceTheme/.test(surfaceText) &&
+    /SurfaceTextTheme surface="sidebar"/.test(aside) && /SurfaceTextTheme surface="sidebar"/.test(drawer) &&
+    /SurfaceTextTheme surface="play"/.test(playVertical) && /SurfaceTextTheme surface="playerbar"/.test(bar) &&
+    /SurfaceTextTheme surface="content"/.test(modal)
+  const hasDynamicBg = /dynamicBgSource/.test(pageContent) && /bgImage != null \|\| bgOverlayColor != null/.test(pageContent) &&
+    /isUsablePic/.test(initCommon) && /loadErrorPicUrl/.test(initCommon) && /picRequestId/.test(initCommon)
+  const hasHideBgDark = /const hideBgDark = theme\.isDark && !!settingState\.setting\['theme\.hideBgDark'\]/.test(index) &&
+    /const sidebarBgImg = hideBgDark \? undefined/.test(index) && /const settingsBgImg = hideBgDark \? undefined/.test(index) &&
+    !/if \(!theme\.isDark && !settingState\.setting\['common\.isAutoTheme'\]\) return/.test(hideBgDarkFile)
+  const hasAutoTheme = /shouldUseDarkColors \? settingState\.setting\['theme\.darkId'\] : settingState\.setting\['theme\.lightId'\]/.test(index) &&
+    /const activeTheme = useTheme\(\)/.test(themePicker) && /activeTheme\.id == id/.test(themePicker) &&
+    /getTheme\(\)\.then\(applyTheme\)\.catch\(\(\) => \{\}\)/.test(initTheme)
+  const hasCustomThemeDelete = /removeTheme/.test(themePicker) && /handleDelete/.test(themePicker) &&
+    /setting_basic_theme_custom_delete_confirm/.test(themePicker) && /setTheme\('green'\)/.test(themePicker) &&
+    /getThemeTextPalette\(\s*theme\.id,\s*theme\.isDark,\s*theme\.isCustom \? theme\.config\.themeColors\['c-primary'\]/.test(index) &&
+    /primaryColor/.test(textPalettes)
+  const hasNavThemeRefresh = /registerComponentDidAppearListener/.test(navigation) && /applyThemeToVisibleScreens/.test(navigation) &&
+    /Navigation\.mergeOptions\(componentId, options\)/.test(navigation) && /navigationBar/.test(navigation) &&
+    /componentBackgroundColor/.test(navigation)
   const bad = [
     missingConfig.length ? `配置缺 ${missingConfig.join(',')}` : '',
     missingFile.length ? `资源缺 ${missingFile.join(',')}` : '',
@@ -290,6 +318,12 @@ try {
     hasSettings ? '' : '设置页未监听 navActiveId 并切换到 settings-bg-image / settings-main-background',
     hasPerSurfaceOpacity ? '' : '主题透明度设置未覆盖主界面/底部播放栏/侧边栏/播放页/设置页五套滑块',
     hasThemeSection ? '' : '主题设置未独立为设置首页第一项或基础设置仍有残留',
+    hasSurfaceText ? '' : '界面级文字色板作用域未覆盖播放页/侧边栏/播放栏/弹窗或未按遮罩实时重算',
+    hasDynamicBg ? '' : '动态背景覆盖专属背景/旧封面残留防护缺失',
+    hasHideBgDark ? '' : '隐藏深色主题背景未统一作用于四类背景或切换后未刷新',
+    hasAutoTheme ? '' : '自动主题未按 darkId/lightId 生效或高亮/异常兜底缺失',
+    hasCustomThemeDelete ? '' : '自定义主题删除入口/当前主题回退/主色派生色板缺失',
+    hasNavThemeRefresh ? '' : '主题切换后可见页面导航栏/状态栏颜色未刷新',
   ].filter(Boolean)
   if (bad.length) F('G28', bad.join('；'))
   else P('G28', `${ids.length} 套定制主题背景图（播放栏/侧边栏/播放页/设置页）与分界面遮罩浓度、独立主题设置页、主题选择页 ${ids.length + 1} 张缩略图：配置/资源/构建映射/页面接入一致`)

@@ -260,6 +260,18 @@ declare global {
       'c-primary-light-1000-alpha-900': string
     }
 
+    interface SurfaceTextPalette {
+      main: string
+      label: string
+      accent: string
+      button: string
+      success: string
+      warning: string
+      danger: string
+    }
+
+    type ThemeSurface = 'home' | 'settings' | 'play' | 'sidebar' | 'playerbar' | 'content'
+
     type ActiveTheme = ThemeColors & Omit<Theme['config']['extInfo'], 'bg-image' | 'playerbar-bg-image' | 'sidebar-bg-image' | 'play-bg-image' | 'settings-bg-image'> & Pick<Theme, 'id' | 'name' | 'isDark'> & {
       'c-font': string
       'c-font-label': string
@@ -293,6 +305,7 @@ declare global {
       'settings-success-font': string
       'settings-warning-font': string
       'settings-danger-font': string
+      'surface-text-palettes'?: Partial<Record<ThemeSurface, SurfaceTextPalette>>
       'bg-image'?: ImageSourcePropType
       'playerbar-bg-image'?: ImageSourcePropType
       'sidebar-bg-image'?: ImageSourcePropType

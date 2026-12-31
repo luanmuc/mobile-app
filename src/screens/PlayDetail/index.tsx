@@ -9,6 +9,7 @@ import StatusBar from '@/components/common/StatusBar'
 import { setComponentId } from '@/core/common'
 import { COMPONENT_IDS } from '@/config/constant'
 import { useTheme } from '@/store/theme/hook'
+import { SurfaceTextTheme } from '@/store/theme/SurfaceTextTheme'
 
 export default ({ componentId }: { componentId: string }) => {
   const isHorizontalMode = useHorizontalMode()
@@ -20,13 +21,15 @@ export default ({ componentId }: { componentId: string }) => {
   }, [])
 
   return (
-    <PageContent bgImage={theme['play-bg-image']} bgOverlayColor={theme['play-main-background']}>
-      <StatusBar />
-      {
-        isHorizontalMode
-          ? <Horizontal componentId={componentId} />
-          : <Vertical componentId={componentId} />
-      }
-    </PageContent>
+    <SurfaceTextTheme surface="play">
+      <PageContent bgImage={theme['play-bg-image']} bgOverlayColor={theme['play-main-background']}>
+        <StatusBar />
+        {
+          isHorizontalMode
+            ? <Horizontal componentId={componentId} />
+            : <Vertical componentId={componentId} />
+        }
+      </PageContent>
+    </SurfaceTextTheme>
   )
 }

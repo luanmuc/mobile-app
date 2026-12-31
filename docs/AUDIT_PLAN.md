@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R160（2026-12-31，本地提交待推送）**：主题功能 8 项缺陷修复——① 按界面文字色板随遮罩浓度实时重算（新增 `THEME_SURFACE_RAW_LUMINANCE` 与六表面 `surface-text-palettes`，原色对比度不足 4.6:1 时沿原色相校正到 ≥4.8:1，20 套主题极端滑块组合最低约 4.61:1；新增 `SurfaceTextTheme` 为播放页/底部播放栏/横竖侧边栏/弹窗卡片提供独立文字色板作用域）；② 动态背景只在无专属背景的主界面生效并沿用当前遮罩，封面缺失/加载失败/切歌时清空旧 `bgPic`，请求序号防旧结果回写；③ `hideBgDark` 统一隐藏主界面/播放栏/侧边栏/播放页/设置页五类背景图（含自定义深色主题），开关切换后总是重算并应用主题；④ 自动主题按 `darkId`/`lightId` 取当前主题，主题选择高亮以实际生效主题为准，外观切换补 `.catch`；⑤ 自定义主题强调/按钮色由 `c-primary` 派生，不再固定蓝色兜底；⑥ 主题切换后对可见页面调用 `Navigation.mergeOptions` 刷新状态栏/导航栏/页面底色；⑦ 横屏 `Aside` 接入 `sidebar-bg-image`、遮罩浓度与侧边栏文字作用域，竖屏 `DrawerNav` 同步色板作用域；⑧ 自定义主题编辑弹窗新增删除入口（确认弹窗、删除当前主题回退 `green`、清理自定义背景与 pending、三语新增 3 键）；不改 20 套主题背景图、遮罩默认值与人物服装。G28 扩展覆盖上述 8 项回归断言；`tsc` 0 错、改动 ESLint 0 error、`preflight` 全绿、`check_assertion_ledger --quick` 50/0；TS/TSX 521→**522**、三语 1043→**1046**、`check_*.js` 仍 **58**、6b 1339→**1340**（计数型 541 = 文件 522 + 文档 19，非计数型 799）、6c 51 脚本 / 798 条不变。
 > - **R159（2026-12-31，本地提交待推送）**：更换应用图标为「星梦蓝猫」新设计——基于启动图的白发猫耳少女生成 1536×1536 原画，制作 5 个密度 `ic_launcher.png` / `ic_launcher_round.png`（圆角/圆形透明遮罩）与 5 个密度自适应背景层 `drawable-*/ic_launcher_background.png`（108/162/216/324/432），`mipmap-anydpi-v26` 改背景位图 + 透明前景 `drawable/ic_launcher_foreground.xml`，删除旧前景 PNG 与旧底色 XML；不改启动图、JS、主题背景/遮罩/人物服装、三语、脚本；XML 语法通过、`preflight` 57/0、`check_assertion_ledger --quick` 50/0，计数不变。
 > - **R158（2026-12-31，本地提交待推送）**：启动图铺满全屏修复——在 `values/styles.xml` 与 `values-v31/styles.xml` 的 `AppTheme` 增加 `windowDrawsSystemBarBackgrounds=true`、透明 `statusBarColor` / `navigationBarColor`、`windowLightStatusBar=false`、`windowLayoutInDisplayCutoutMode=shortEdges`，让启动图背景延伸至状态栏、刘海与导航栏区域；不改 JS、主题背景图/遮罩/人物服装、三语、脚本；XML 语法通过、`preflight` 57/0、`check_assertion_ledger --quick` 50/0，计数不变。
 > - **R157（2026-12-31，本地提交待推送）**：冷启动启动图改版——按用户选择，用 17 号主题「星梦蓝猫」侧边栏原图（`theme_starlight_cat_sidebar.webp`，1056×2336）作为固定启动图：新增 `drawable-nodpi/splash_background_image.webp` 与 `drawable/splash_background.xml`（fill 铺满），`AppTheme.windowBackground` 改为 `@drawable/splash_background`，`launch_background` 改为图中夜空紫蓝 `#7E84EF`（Android 12+ `windowSplashScreenBackground` 兜底）；不改 JS 初始化、主题背景图/遮罩/人物服装、三语、脚本；XML 语法通过、`tsc` 0 错、`preflight` 57/0、`check_assertion_ledger --quick` 50/0，TS/TSX 521、三语 1043、脚本 58、6b 1339、6c 51/798 不变。
@@ -77,7 +78,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1043 键**、TS/TSX **521 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1339 条 = 计数型 540（文件 521 + 文档 19）+ 非计数型断言 799 条**（6c 逐 ID 实算 51 脚本 / 798 条），算式 `1339 − 540 = 799` 自洽
+> - 硬数字：三语各 **1046 键**、TS/TSX **522 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1340 条 = 计数型 541（文件 522 + 文档 19）+ 非计数型断言 799 条**（6c 逐 ID 实算 51 脚本 / 798 条），算式 `1340 − 541 = 799` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -121,7 +122,7 @@
 | A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 10/0 |
 | A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 |
 | A-A07 | 配置契约 | `sourceConfig.ts` | `check_source_config_contract` 36/0；41 键（32 数字 + 9 布尔）三语 |
-| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1043 键、无重复、无缺占位符 |
+| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1046 键、无重复、无缺占位符 |
 | A-A09 | 播放/媒体/预算 | `playback*`、`media*` | 20/0、20/0、6/0 |
 | A-A10 | 日志目录/隐私 | `check_log_directory` | 15/0；无 URL/歌名/歌手 |
 | A-A11 | 仓库完成度 | 全仓 TODO/占位/半成品 | 逐条定性 |
@@ -241,7 +242,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 
 | 脚本 | 条数 | 守什么 |
 |---|---:|---|
-| `check_ts_syntax` | 521 文件 | TS/TSX 语法 0 错误 |
+| `check_ts_syntax` | 522 文件 | TS/TSX 语法 0 错误 |
 | `check_health_diagnostics` | 60 | 健康诊断契约（窗口/归因/证据/脱敏） |
 | `check_health_diagnostics_deep` | 51 | 逐分支断言 + 10 万条压力 |
 | `check_health_diagnostics_view` | 25 | 视图模型（折叠/分组/格式化） |
@@ -289,7 +290,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_release_state_contract` | 6 | versionCode / README 同步 / 同步正则与文案不漂移 |
 | `check_license_system` | 10 | **L1~L10（离线授权）**：真跑 keygen→issue→verify→revoke（含改一位即拒）→ selftest 29 条真密码学断言 → 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → `--qr` 生成 PNG 二维码与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 |
 | `check_license_stress` | 18 | **S29 LS1~LS18（离线授权压测）**：2000 次验签 / 2000 次单字符篡改必拒 / 200 并发 / 2000 条吊销清单×1000 次查询 / 1MB 与 10MB 垃圾输入 / 10 万字符备注 / 500 组随机 fuzz / seq 边界（含 NaN）/ 1 万设备码派生 / 20 轮 100KB 往返 / 原型污染 / 中文 emoji / 两段码拼接 / 过期矩阵 / seq=2³¹；LS17/LS18 静态守 O(n²) 回退 |
-| `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语键数一致（当前 1043） |
+| `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语键数一致（当前 1046） |
 | `check_docs_consistency` | 19 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
 | `check_cross_repo_health_roundtrip` | 4 | X1~X3 健康态往返（需双仓） |
@@ -307,7 +308,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（51 个 / 798 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
-> **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 521）、
+> **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 522）、
 > `check_docs_consistency`（数文档数 19）。它们只受 6b 条数约束。
 >
 > 此前一度把 `check_download_restore_runtime` / `check_media_body` / `check_player_progress_runtime` /
@@ -480,7 +481,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | --- | --- | --- |
 | `src/core/music/online.ts` | 失败分支 `sourceId = err.sourceId ?? err.detail[0].source` | H15 源码切片 + 本计划 §6 未覆盖项 |
 | `Health.tsx` | 20000 读取上限、truncated、复制摘要、分享失败回退、样本展开；最近异常窗口按“可信度→总体→错误码→其他线索”分层并默认折叠，展示逻辑收敛到 `healthDiagnosticsView`；finding/reason 走本地化 | H14/H18/H19/H27/H29 + 视图 25 条 |
-| `src/lang/*.json` | `health_copy_report` / `health_copy_done` 以及 17 个 `health_diag_*` 三语；诊断 finding 32 键 + reason 12 键 | `check_docs_consistency` 17 篇、三语各 1043 键 |
+| `src/lang/*.json` | `health_copy_report` / `health_copy_done` 以及 17 个 `health_diag_*` 三语；诊断 finding 32 键 + reason 12 键 | `check_docs_consistency` 17 篇、三语各 1046 键 |
 | `docs/AGENTS.md` 等 | 31→41 条（H22/H23 锁趋势单一来源/日志死 API，H24~H26 锁无基线不报新码/同码不重复/未加权样本提示，H27 锁窗口分层与折叠，H28 锁公共目录优先/私有日志回迁/目录逐级重建/任一分类写日志时补齐四类固定日志，H29 锁缓存命中独立计数）、采样/覆盖/证据口径 | `check_docs_consistency`、`docs-audit --dry-run` |
 
 ### 3. 断言矩阵（51 条）
@@ -633,7 +634,7 @@ node scripts/check_health_diagnostics_view.js     # 25/0
 node scripts/check_log_directory.js               # 15/0
 
 # 仓库门禁
-node scripts/check_ts_syntax.js                   # 521 文件 0 错误
+node scripts/check_ts_syntax.js                   # 522 文件 0 错误
 node scripts/check_source_config_contract.js      # 36/0
 node scripts/check_source_platform_label.js       # 9/9
 node node_modules/typescript/bin/tsc --noEmit     # rc=0

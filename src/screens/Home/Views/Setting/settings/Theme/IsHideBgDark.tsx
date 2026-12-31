@@ -8,7 +8,6 @@ import { updateSetting } from '@/core/common'
 import { useSettingValue } from '@/store/setting/hook'
 import { getTheme } from '@/theme/themes'
 import { applyTheme } from '@/core/theme'
-import settingState from '@/store/setting/state'
 
 export default memo(() => {
   const t = useI18n()
@@ -17,7 +16,6 @@ export default memo(() => {
     updateSetting({ 'theme.hideBgDark': isHideBgDark })
     // A05-020：同 IsAutoTheme，getTheme 缺 catch 会产生 unhandled rejection。
     void getTheme().then(theme => {
-      if (!theme.isDark && !settingState.setting['common.isAutoTheme']) return
       applyTheme(theme)
     }).catch(() => {})
   }

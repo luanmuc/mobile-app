@@ -1,7 +1,14 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 import { getUserTheme, saveUserTheme } from '@/utils/data'
 import themes from '@/theme/themes/themes'
-import { getThemeTextPalette } from '@/theme/themes/textPalettes'
+import {
+  THEME_SURFACE_RAW_LUMINANCE,
+  getThemeTextPalette,
+  parseCssColor,
+  relativeLuminanceFromRgb,
+  resolveThemeTextPalette,
+  type ThemeTextPalette,
+} from '@/theme/themes/textPalettes'
 import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
 import { isUrl } from '@/utils'
@@ -207,23 +214,24 @@ const scaleColorAlpha = (color: string, factor: number) => {
 }
 export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
   const extInfo = { ...theme.config.extInfo }
+  const hideBgDark = theme.isDark && !!settingState.setting['theme.hideBgDark']
   let bgImg: ImageSourcePropType | undefined
-  if (theme.isCustom) {
-    bgImg = getThemeBgImageSource(extInfo['bg-image'])
-  } else if (extInfo['bg-image']) {
-    if (!theme.isDark || !settingState.setting['theme.hideBgDark']) {
+  if (!hideBgDark) {
+    if (theme.isCustom) {
+      bgImg = getThemeBgImageSource(extInfo['bg-image'])
+    } else if (extInfo['bg-image']) {
       bgImg = BG_IMAGES[extInfo['bg-image'] as keyof typeof BG_IMAGES]
     }
   }
 
   let playerBarBgImg: ImageSourcePropType | undefined
-  if (extInfo['playerbar-bg-image']) {
+  if (!hideBgDark && extInfo['playerbar-bg-image']) {
     playerBarBgImg = PLAYERBAR_BG_IMAGES[extInfo['playerbar-bg-image'] as keyof typeof PLAYERBAR_BG_IMAGES]
   }
 
-  const sidebarBgImg = getSurfaceBgImage(extInfo['sidebar-bg-image'])
-  const playBgImg = getSurfaceBgImage(extInfo['play-bg-image'])
-  const settingsBgImg = getSurfaceBgImage(extInfo['settings-bg-image'])
+  const sidebarBgImg = hideBgDark ? undefined : getSurfaceBgImage(extInfo['sidebar-bg-image'])
+  const playBgImg = hideBgDark ? undefined : getSurfaceBgImage(extInfo['play-bg-image'])
+  const settingsBgImg = hideBgDark ? undefined : getSurfaceBgImage(extInfo['settings-bg-image'])
 
   for (const [k, v] of Object.entries(extInfo) as Array<[ExtInfoKey, LX.Theme['config']['extInfo'][ExtInfoKey]]>) {
     if (typeof v !== 'string' || !v.startsWith('var(')) continue
@@ -235,21 +243,107 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     const num = Number(value ?? fallback)
     return Number.isFinite(num) ? Math.max(0, Math.min(100, num)) : fallback
   }
-  const mainBackground = typeof extInfo['c-main-background'] === 'string' ? extInfo['c-main-background'] : ''
+  const baseMainBackground = typeof extInfo['c-main-background'] === 'string' ? extInfo['c-main-background'] : ''
   const bgOpacity = clampOpacity(settingState.setting['theme.bgOpacity'], 100)
-  if (bgImg && bgOpacity < 100 && mainBackground) {
-    extInfo['c-main-background'] = scaleColorAlpha(mainBackground, bgOpacity / 100)
+  if (bgImg && bgOpacity < 100 && baseMainBackground) {
+    extInfo['c-main-background'] = scaleColorAlpha(baseMainBackground, bgOpacity / 100)
   }
   const playerbarBgOpacity = clampOpacity(settingState.setting['theme.playerbarBgOpacity'], 60)
   const sidebarBgOpacity = clampOpacity(settingState.setting['theme.sidebarBgOpacity'], 40)
   const playBgOpacity = clampOpacity(settingState.setting['theme.playBgOpacity'], 100)
   const settingsBgOpacity = clampOpacity(settingState.setting['theme.settingsBgOpacity'], 100)
   const scaleSurfaceMainBackground = (surfaceBgImg: ImageSourcePropType | undefined, opacity: number) => {
-    if (!surfaceBgImg || !mainBackground) return extInfo['c-main-background']
-    return scaleColorAlpha(mainBackground, opacity / 100)
+    if (!surfaceBgImg || !baseMainBackground) return extInfo['c-main-background']
+    return scaleColorAlpha(baseMainBackground, opacity / 100)
   }
-  // 不铺底板、不改背景图与遮罩透明度：按当前主题切换全局与设置页共用的文字色板
-  const textPalette = getThemeTextPalette(theme.id, theme.isDark)
+
+  // 每个界面按自己当前实际背景（原始图中位亮度 + tint + 该界面当前遮罩浓度）重新选文字色板：
+  // 默认遮罩下保持已验收色板不变；用户调低任意界面遮罩后，仅该界面文字色随背景明暗自适应。
+  const contentBackground = extInfo['skin-content-background'] ?? theme.config.themeColors['c-primary-light-1000']
+  const tintColor = parseCssColor(extInfo['skin-bg-tint'])
+  const mainColor = parseCssColor(baseMainBackground)
+  const contentColor = parseCssColor(contentBackground)
+  const contentLuminance = contentColor ? relativeLuminanceFromRgb(contentColor.rgb) : 0.5
+  const rawLuminance = THEME_SURFACE_RAW_LUMINANCE[theme.id] ?? {}
+  const estimateImageLuminance = theme.isCustom ? (theme.isDark ? 0.15 : 0.65) : undefined
+  const applyTint = (baseLuminance: number) => {
+    if (!tintColor) return baseLuminance
+    const tintLuminance = relativeLuminanceFromRgb(tintColor.rgb)
+    return baseLuminance * (1 - tintColor.alpha) + tintLuminance * tintColor.alpha
+  }
+  const applyOverlay = (baseLuminance: number, color: ReturnType<typeof parseCssColor>, opacityFactor = 1) => {
+    if (!color) return baseLuminance
+    const alpha = color.alpha * opacityFactor
+    return baseLuminance * (1 - alpha) + relativeLuminanceFromRgb(color.rgb) * alpha
+  }
+  const getImageBaseLuminance = (surface: 'home' | 'settings' | 'play' | 'sidebar' | 'playerbar') => {
+    const value = rawLuminance[surface] ?? ((surface === 'settings' || surface === 'play') ? rawLuminance.home : undefined)
+    return value ?? estimateImageLuminance
+  }
+  const resolveSurfaceLuminance = (surface: LX.ThemeSurface): number => {
+    switch (surface) {
+      case 'home': {
+        if (bgImg) {
+          const base = getImageBaseLuminance('home')
+          if (base != null) return applyOverlay(applyTint(base), mainColor, bgOpacity / 100)
+        }
+        return applyOverlay(applyTint(contentLuminance), mainColor)
+      }
+      case 'settings': {
+        if (settingsBgImg) {
+          const base = getImageBaseLuminance('settings')
+          if (base != null) return applyOverlay(applyTint(base), mainColor, settingsBgOpacity / 100)
+        }
+        if (bgImg) {
+          const base = getImageBaseLuminance('home')
+          if (base != null) return applyOverlay(applyTint(base), mainColor, bgOpacity / 100)
+        }
+        return applyOverlay(applyTint(contentLuminance), mainColor)
+      }
+      case 'play': {
+        if (playBgImg) {
+          const base = getImageBaseLuminance('play')
+          if (base != null) return applyOverlay(applyTint(base), mainColor, playBgOpacity / 100)
+        }
+        if (bgImg) {
+          const base = getImageBaseLuminance('home')
+          if (base != null) return applyOverlay(applyTint(base), mainColor, bgOpacity / 100)
+        }
+        return applyOverlay(applyTint(contentLuminance), mainColor)
+      }
+      case 'sidebar': {
+        if (sidebarBgImg) {
+          const base = getImageBaseLuminance('sidebar')
+          if (base != null) return applyOverlay(base, contentColor, sidebarBgOpacity / 100)
+        }
+        return contentLuminance
+      }
+      case 'playerbar': {
+        if (playerBarBgImg) {
+          const base = getImageBaseLuminance('playerbar')
+          if (base != null) return applyOverlay(base, contentColor, playerbarBgOpacity / 100)
+        }
+        return contentLuminance
+      }
+      case 'content':
+        return contentLuminance
+    }
+  }
+  const seedPalette = getThemeTextPalette(
+    theme.id,
+    theme.isDark,
+    theme.isCustom ? theme.config.themeColors['c-primary'] : undefined,
+  )
+  const surfacePalettes: Record<LX.ThemeSurface, ThemeTextPalette> = {
+    home: resolveThemeTextPalette(seedPalette, resolveSurfaceLuminance('home')),
+    settings: resolveThemeTextPalette(seedPalette, resolveSurfaceLuminance('settings')),
+    play: resolveThemeTextPalette(seedPalette, resolveSurfaceLuminance('play')),
+    sidebar: resolveThemeTextPalette(seedPalette, resolveSurfaceLuminance('sidebar')),
+    playerbar: resolveThemeTextPalette(seedPalette, resolveSurfaceLuminance('playerbar')),
+    content: resolveThemeTextPalette(seedPalette, resolveSurfaceLuminance('content')),
+  }
+  const textPalette = surfacePalettes.home
+  const settingsPalette = surfacePalettes.settings
 
   return {
     id: theme.id,
@@ -279,19 +373,20 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'c-badge-secondary': textPalette.label,
     'c-badge-tertiary': textPalette.warning,
     'c-list-header-border-bottom': theme.config.themeColors['c-primary-alpha-900'],
-    'c-content-background': extInfo['skin-content-background'] ?? theme.config.themeColors['c-primary-light-1000'],
+    'c-content-background': contentBackground,
     'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
     'playerbar-bg-overlay-opacity': playerbarBgOpacity / 100,
     'sidebar-bg-overlay-opacity': sidebarBgOpacity / 100,
     'play-main-background': scaleSurfaceMainBackground(playBgImg, playBgOpacity),
     'settings-main-background': scaleSurfaceMainBackground(settingsBgImg, settingsBgOpacity),
-    'settings-font-main': textPalette.main,
-    'settings-font-label': textPalette.label,
-    'settings-accent-font': textPalette.accent,
-    'settings-button-font': textPalette.button,
-    'settings-success-font': textPalette.success,
-    'settings-warning-font': textPalette.warning,
-    'settings-danger-font': textPalette.danger,
+    'settings-font-main': settingsPalette.main,
+    'settings-font-label': settingsPalette.label,
+    'settings-accent-font': settingsPalette.accent,
+    'settings-button-font': settingsPalette.button,
+    'settings-success-font': settingsPalette.success,
+    'settings-warning-font': settingsPalette.warning,
+    'settings-danger-font': settingsPalette.danger,
+    'surface-text-palettes': surfacePalettes,
     'bg-image': bgImg,
     'playerbar-bg-image': playerBarBgImg,
     'sidebar-bg-image': sidebarBgImg,
@@ -320,18 +415,16 @@ export const getTheme = async() => {
   //     : settingState.setting['theme.lightId']
   //   // : 'china_ink'
   //   : settingState.setting['theme.id']
-  let themeId = settingState.setting['common.isAutoTheme'] && shouldUseDarkColors
-    ? 'china_ink'
+  const isAutoTheme = !!settingState.setting['common.isAutoTheme']
+  let themeId = isAutoTheme
+    ? (shouldUseDarkColors ? settingState.setting['theme.darkId'] : settingState.setting['theme.lightId'])
     : settingState.setting['theme.id']
-  // themeId = 'naruto'
-  // themeId = 'pink'
-  // themeId = 'black'
   let theme: LocalTheme | LX.Theme | undefined = themes.find(theme => theme.id == themeId)
   if (!theme) {
     userThemes = await getUserTheme()
     theme = userThemes.find(theme => theme.id == themeId)
     if (!theme) {
-      themeId = settingState.setting['common.isAutoTheme'] && shouldUseDarkColors ? 'china_ink' : 'green'
+      themeId = isAutoTheme ? (shouldUseDarkColors ? 'china_ink' : 'green') : 'green'
       theme = themes.find(theme => theme.id == themeId) as LX.Theme
     }
   }

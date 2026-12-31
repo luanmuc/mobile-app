@@ -3,7 +3,7 @@ import { FlatList, TouchableOpacity, View } from 'react-native'
 
 import Modal, { type ModalType } from '@/components/common/Modal'
 import Text from '@/components/common/Text'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { createStyle } from '@/utils/tools'
 import { getList } from '@/core/player/playInfo'
 import { playList } from '@/core/player/player'
@@ -46,7 +46,7 @@ const styles = createStyle({
 })
 
 export default forwardRef<ModalType, {}>((props, ref) => {
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
 
   const playInfo = usePlayInfo()

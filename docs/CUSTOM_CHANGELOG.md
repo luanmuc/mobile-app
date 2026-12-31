@@ -1,3 +1,17 @@
+## [主题功能 8 项缺陷修复（R160）] `src/theme/themes/textPalettes.ts`、`src/theme/themes/index.ts`、`src/store/theme/SurfaceTextTheme.tsx`、`src/components/PageContent.tsx`、`src/core/init/common.ts`、`src/core/init/theme.ts`、`src/navigation/index.ts`、`src/screens/Home/Horizontal/Aside.tsx`、`src/screens/Home/Vertical/DrawerNav.tsx`、主题设置/弹窗/播放栏/播放页、三语、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b65，推送后由 CI 递增）。
+
+- **起因**：按用户确认的只读审计修复顺序，处理主题功能 8 个问题：遮罩浓度变化后文字对比度、动态背景覆盖专属背景/旧封面残留、隐藏黑色主题背景开关无效、自动主题状态与高亮、自定义主题强调色、导航栏颜色刷新、横屏侧边栏背景、自定义主题删除入口。
+- **界面级文字色板自适应**：`textPalettes.ts` 新增 20 套主题五界面原始背景中位亮度表 `THEME_SURFACE_RAW_LUMINANCE` 与 `resolveThemeTextPalette`；`buildActiveThemeColors` 对 `home/settings/play/sidebar/playerbar/content` 六个表面，按原始图亮度 + `skin-bg-tint` + 该界面当前遮罩浓度估算实际背景亮度，对主题种子色板做对比度校正（原色对比度不足 4.6:1 时沿原色相向黑/白移动，目标 ≥4.8:1；默认遮罩下保持已验收色板不变），输出 `surface-text-palettes`。新增 `SurfaceTextTheme` / `useSurfaceTheme` / `createSurfaceTheme`，播放页、底部播放栏、横竖侧边栏、公共弹窗与内容卡片分别使用自身表面色板；自定义主题强调/按钮色由 `c-primary` 派生，不再固定蓝色 fallback。
+- **动态背景**：`PageContent` 只在无专属背景/遮罩的主界面使用动态封面并沿用当前遮罩浓度；`init/common.ts` 校验封面为空或 `loadErrorPicUrl` 时清空 `pic`/`bgPic`，prefetch 增加请求序号防旧结果回写，开关切换清空旧封面。
+- **隐藏深色主题背景**：`buildActiveThemeColors` 对深色主题（含自定义深色）统一隐藏主界面、底部播放栏、侧边栏、播放页、设置页背景图；`IsHideBgDark` 切换后总是重新 `getTheme().then(applyTheme).catch(...)`。
+- **自动主题与自定义主题**：`getTheme()` 自动模式按系统深浅取 `theme.darkId`/`theme.lightId`（缺失回退 `china_ink`/`green`）；主题选择高亮比较实际生效的 `useTheme().id`；外观变化回调补 `.catch`；自定义主题编辑弹窗新增删除按钮（确认弹窗、`removeTheme`、删除当前主题回退 `green`、清理自定义背景文件与 pending、三语新增 3 键）。
+- **横屏侧边栏与导航栏**：`Horizontal/Aside` 接入 `sidebar-bg-image`、遮罩浓度与侧边栏文字作用域；`Vertical/DrawerNav` 同步 `SurfaceTextTheme="sidebar"`；`navigation/index.ts` 监听可见页面，在 `themeUpdated` 时用 `Navigation.mergeOptions` 刷新状态栏、导航栏与页面底色。
+- **未动**：20 套主题背景图、五套遮罩默认值、人物服装、版本文件。
+- **门禁**：G28 扩展覆盖上述 8 项回归断言。
+- **验证**：`npx tsc --noEmit` 0 错；改动文件 ESLint 0 error；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败；计数：TS/TSX 521→**522**、三语 1043→**1046**、`check_*.js` 仍 **58**、6b 1339→**1340**（计数型 541 = 文件 522 + 文档 19，非计数型 799）、6c 51 脚本 / 798 条不变。
+
 ## [新应用图标：星梦蓝猫（R159）] `android/app/src/main/res/mipmap-*`、`drawable-*/ic_launcher_background.png`、`mipmap-anydpi-v26/ic_launcher*.xml`、`drawable/ic_launcher_foreground.xml`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4-b64，推送后由 CI 递增）。

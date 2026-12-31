@@ -10,6 +10,7 @@ import BarProgress from './components/BarProgress'
 import ImageBackground from '@/components/common/ImageBackground'
 import { createStyle } from '@/utils/tools'
 import { useTheme } from '@/store/theme/hook'
+import { SurfaceTextTheme } from '@/store/theme/SurfaceTextTheme'
 import { useSettingValue } from '@/store/setting/hook'
 import { scaleSizeW } from '@/utils/pixelRatio'
 
@@ -79,7 +80,7 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
 
   // console.log('render pb')
 
-  return autoHidePlayBar && keyboardShown ? null : playerComponent
+  return autoHidePlayBar && keyboardShown ? null : <SurfaceTextTheme surface="playerbar">{playerComponent}</SurfaceTextTheme>
 })
 
 

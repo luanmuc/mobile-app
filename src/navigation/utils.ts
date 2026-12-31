@@ -7,7 +7,7 @@ import {
 import themeState from '@/store/theme/state'
 
 
-export const getStatusBarStyle = (isDark: boolean) => isDark ? 'light' : 'dark'
+export const getStatusBarStyle = (isDark: boolean): 'light' | 'dark' => isDark ? 'light' : 'dark'
 
 export const dismissOverlay = async(compId: string) => Navigation.dismissOverlay(compId)
 

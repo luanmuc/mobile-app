@@ -4,7 +4,7 @@ import Popup, { type PopupType } from '@/components/common/Popup'
 import Button from '@/components/common/Button'
 import Text from '@/components/common/Text'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { getAvailableQualitys } from '@/core/music/utils'
 import { useI18n } from '@/lang'
 
@@ -27,7 +27,7 @@ interface Props {
 
 export default forwardRef<QualitySelectType, Props>(({ onConfirm }, ref) => {
   const t = useI18n()
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const [visible, setVisible] = useState(false)
   const popupRef = useRef<PopupType>(null)
   const musicInfoRef = useRef<LX.Music.MusicInfoOnline | null>(null)

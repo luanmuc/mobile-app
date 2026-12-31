@@ -3,7 +3,7 @@ import Text from '@/components/common/Text'
 import { type LayoutChangeEvent, View } from 'react-native'
 import Input, { type InputType } from '@/components/common/Input'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { useI18n } from '@/lang'
 import Dialog, { type DialogType } from '@/components/common/Dialog'
 import Button from '@/components/common/Button'
@@ -14,7 +14,7 @@ interface RuleInputType {
   focus: () => void
 }
 const RuleInput = forwardRef<RuleInputType, {}>((props, ref) => {
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
   const [text, setText] = useState('')
   const inputRef = useRef<InputType>(null)
@@ -66,7 +66,7 @@ export default forwardRef<DislikeEditModalType, DislikeEditModalProps>(({ onSave
   // const sourceSelectorRef = useRef<SourceSelectorType>(null)
   const inputRef = useRef<RuleInputType>(null)
   const [visible, setVisible] = useState(false)
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
 
   const handleShow = (rules: string) => {

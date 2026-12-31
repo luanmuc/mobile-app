@@ -4,7 +4,7 @@ import Dialog, { type DialogType } from './Dialog'
 import Button from './Button'
 import { createStyle } from '@/utils/tools'
 import { useI18n } from '@/lang/index'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import Text from './Text'
 
 const styles = createStyle({
@@ -88,7 +88,7 @@ export default forwardRef<ConfirmAlertType, ConfirmAlertProps>(({
   children,
   reverseBtn = false,
 }: ConfirmAlertProps, ref) => {
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
 
   const dialogRef = useRef<DialogType>(null)

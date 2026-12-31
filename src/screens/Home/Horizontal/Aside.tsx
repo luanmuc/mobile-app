@@ -11,6 +11,8 @@ import { exitApp, setNavActiveId } from '@/core/common'
 import { setActiveList } from '@/core/list'
 import { BorderWidths } from '@/theme'
 import { useSettingValue } from '@/store/setting/hook'
+import ImageBackground from '@/components/common/ImageBackground'
+import { SurfaceTextTheme } from '@/store/theme/SurfaceTextTheme'
 
 const NAV_WIDTH = 68
 
@@ -24,6 +26,13 @@ const styles = createStyle({
     borderRightWidth: BorderWidths.normal,
     paddingBottom: 10,
     width: NAV_WIDTH,
+  },
+  bgOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
   },
   header: {
     paddingTop: 15,
@@ -127,21 +136,38 @@ export default memo(() => {
     setNavActiveId(id)
   }
 
+  const sidebarBgImage = theme['sidebar-bg-image']
   return (
-    <View style={{ ...styles.container, borderRightColor: theme['c-border-background'] }}>
-      <Header />
-      <ScrollView style={styles.menus}>
-        <View style={styles.list}>
-          {NAV_MENUS.map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
-        </View>
-      </ScrollView>
-      {
-        showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
-      }
-      {
-        showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
-      }
-    </View>
+    <SurfaceTextTheme surface="sidebar">
+      <ImageBackground
+        style={{ ...styles.container, backgroundColor: theme['c-content-background'], borderRightColor: theme['c-border-background'] }}
+        source={sidebarBgImage}
+        resizeMode="cover"
+      >
+        {sidebarBgImage
+          ? <View
+              pointerEvents="none"
+              style={{
+                ...styles.bgOverlay,
+                backgroundColor: theme['c-content-background'],
+                opacity: theme['sidebar-bg-overlay-opacity'] ?? 0.40,
+              }}
+            />
+          : null}
+        <Header />
+        <ScrollView style={styles.menus}>
+          <View style={styles.list}>
+            {NAV_MENUS.map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}
+          </View>
+        </ScrollView>
+        {
+          showBackBtn ? <MenuItem id="back_home" icon="home" onPress={handlePress} /> : null
+        }
+        {
+          showExitBtn ? <MenuItem id="nav_exit" icon="exit2" onPress={handlePress} /> : null
+        }
+      </ImageBackground>
+    </SurfaceTextTheme>
   )
 })
 

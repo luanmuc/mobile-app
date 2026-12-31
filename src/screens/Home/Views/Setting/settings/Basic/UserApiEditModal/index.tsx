@@ -2,7 +2,7 @@ import { useRef, useImperativeHandle, forwardRef, useState } from 'react'
 import Text from '@/components/common/Text'
 import { View, TouchableOpacity } from 'react-native'
 import { createStyle, openUrl } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { useI18n } from '@/lang'
 import Dialog, { type DialogType } from '@/components/common/Dialog'
 import Button from '@/components/common/Button'
@@ -15,7 +15,7 @@ import ImportBtn from './ImportBtn'
 //   focus: () => void
 // }
 // const UrlInput = forwardRef<UrlInputType, {}>((props, ref) => {
-//   const theme = useTheme()
+//   const theme = useSurfaceTheme('content')
 //   const t = useI18n()
 //   const [text, setText] = useState('')
 //   const inputRef = useRef<InputType>(null)
@@ -66,7 +66,7 @@ export default forwardRef<UserApiEditModalType, {}>((props, ref) => {
   // const sourceSelectorRef = useRef<SourceSelectorType>(null)
   // const inputRef = useRef<UrlInputType>(null)
   const [visible, setVisible] = useState(false)
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
 
   const handleShow = () => {

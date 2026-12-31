@@ -43,12 +43,19 @@ export default ({ children, bgImage, bgOverlayColor }: Props) => {
   // }
   // console.log('render page content')
 
+  // 动态背景只在没有专属背景（设置页/播放页会传 bgImage/bgOverlayColor）的主界面生效，
+  // 并沿用与普通主题背景相同的 tint + 当前界面遮罩（滑块生效），不再用固定 0.76 浅色罩盖住专属背景。
+  const dynamicBgSource = useMemo(() => {
+    if (pic == null || bgImage != null || bgOverlayColor != null) return undefined
+    return { uri: pic, headers: defaultHeaders }
+  }, [bgImage, bgOverlayColor, pic])
   const themeComponent = useMemo(() => (
     <View style={{ flex: 1, overflow: 'hidden' }}>
       <ImageBackground
         style={{ position: 'absolute', left: 0, top: 0, height: windowSize.height, width: windowSize.width, backgroundColor: theme['c-content-background'] }}
-        source={bgImage ?? theme['bg-image']}
+        source={dynamicBgSource ?? (bgImage ?? theme['bg-image'])}
         resizeMode="cover"
+        blurRadius={dynamicBgSource ? BLUR_RADIUS : undefined}
       >
       </ImageBackground>
       {theme['skin-bg-tint']
@@ -58,29 +65,12 @@ export default ({ children, bgImage, bgOverlayColor }: Props) => {
         {children}
       </View>
     </View>
-  ), [bgImage, bgOverlayColor, children, theme, windowSize.height, windowSize.width])
-  const picComponent = useMemo(() => {
-    return (
-      <View style={{ flex: 1, overflow: 'hidden' }}>
-        <ImageBackground
-          style={{ position: 'absolute', left: 0, top: 0, height: windowSize.height, width: windowSize.width, backgroundColor: theme['c-content-background'] }}
-          source={{ uri: pic!, headers: defaultHeaders }}
-          resizeMode="cover"
-          blurRadius={BLUR_RADIUS}
-        >
-          <View style={{ flex: 1, flexDirection: 'column', backgroundColor: theme['c-content-background'], opacity: 0.76 }}></View>
-        </ImageBackground>
-        <View style={{ flex: 1, flexDirection: 'column' }}>
-          {children}
-        </View>
-      </View>
-    )
-  }, [children, pic, theme, windowSize.height, windowSize.width])
+  ), [bgImage, bgOverlayColor, children, theme, windowSize.height, windowSize.width, dynamicBgSource])
 
   return (
     <>
       <SizeView />
-      {pic ? picComponent : themeComponent}
+      {themeComponent}
     </>
   )
 }

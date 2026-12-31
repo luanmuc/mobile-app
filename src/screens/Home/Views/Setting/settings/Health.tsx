@@ -12,6 +12,7 @@ import { styles } from './health/styles'
 import { useI18n } from '@/lang'
 import Text from '@/components/common/Text'
 import { useTheme } from '@/store/theme/hook'
+import { SurfaceTextTheme, useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { getData, saveData } from '@/plugins/storage'
 import { logger } from '@/utils/logger'
 import {
@@ -64,6 +65,7 @@ const hasSample = hasHealthSample
 export default memo(() => {
   const t = useI18n()
   const theme = useTheme()
+  const contentTheme = useSurfaceTheme('content')
   const tt = useCallback((key: string) => t(key as Parameters<typeof t>[0]), [t])
   const ignored = (promise: Promise<unknown>) => { promise.catch(e => { logger.warn('Health', String(e)) }) }
   const [snapshot, setSnapshot] = useState<HealthSnapshot | null>(null)
@@ -790,27 +792,29 @@ export default memo(() => {
     </Section>
     </SettingsTextScope>
 
-    <HealthConfigModal
-      visible={showConfigModal}
-      theme={theme}
-      t={t}
-      tt={tt}
-      error={error}
-      configData={configData}
-      configInputs={configInputs}
-      setConfigInputs={setConfigInputs}
-      configBools={configBools}
-      setConfigBools={setConfigBools}
-      configErrors={configErrors}
-      setConfigErrors={setConfigErrors}
-      configSecrets={configSecrets}
-      setConfigSecrets={setConfigSecrets}
-      secretDirty={secretDirty}
-      setSecretDirty={setSecretDirty}
-      configErrorText={configErrorText}
-      onClose={() => { setShowConfigModal(false) }}
-      onSave={() => { ignored(saveConfig()) }}
-    />
+    <SurfaceTextTheme surface="content">
+      <HealthConfigModal
+        visible={showConfigModal}
+        theme={contentTheme}
+        t={t}
+        tt={tt}
+        error={error}
+        configData={configData}
+        configInputs={configInputs}
+        setConfigInputs={setConfigInputs}
+        configBools={configBools}
+        setConfigBools={setConfigBools}
+        configErrors={configErrors}
+        setConfigErrors={setConfigErrors}
+        configSecrets={configSecrets}
+        setConfigSecrets={setConfigSecrets}
+        secretDirty={secretDirty}
+        setSecretDirty={setSecretDirty}
+        configErrorText={configErrorText}
+        onClose={() => { setShowConfigModal(false) }}
+        onSave={() => { ignored(saveConfig()) }}
+      />
+    </SurfaceTextTheme>
 
     </ScrollView>
   )

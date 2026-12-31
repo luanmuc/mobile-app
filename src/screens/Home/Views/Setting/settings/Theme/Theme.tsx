@@ -4,13 +4,14 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  Alert,
   type ImageSourcePropType,
 } from 'react-native'
 import { applyTheme, setTheme } from '@/core/theme'
 import { updateSetting } from '@/core/common'
 import { useI18n } from '@/lang'
-import { useSettingValue } from '@/store/setting/hook'
 import { useTheme } from '@/store/theme/hook'
+import { SurfaceTextTheme, useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { isUrl } from '@/utils'
 import { extname, existsFile, mkdir, rename, selectFile, unlink } from '@/utils/fs'
 import { createStyle, toast } from '@/utils/tools'
@@ -23,6 +24,7 @@ import {
   CUSTOM_THEME_ID,
   getAllThemes,
   getThemeBgImageSource,
+  removeTheme,
   saveTheme,
   themeImagesDirectoryPath,
   type LocalTheme,
@@ -44,8 +46,9 @@ import ImageBackground from '@/components/common/ImageBackground'
 const PRESET_COLORS = ['#4DAF7C', '#2196F3', '#FF9800', '#F44336', '#E91E63', '#9C27B0', '#607D8B', '#111827']
 
 const useActive = (id: string) => {
-  const activeThemeId = useSettingValue('theme.id')
-  const isActive = useMemo(() => activeThemeId == id, [activeThemeId, id])
+  // 自动主题开启时实际应用的主题可能与手动选择的 theme.id 不同，以当前生效主题为准高亮
+  const activeTheme = useTheme()
+  const isActive = useMemo(() => activeTheme.id == id, [activeTheme.id, id])
   return isActive
 }
 
@@ -88,14 +91,16 @@ const CustomThemeEditor = ({
   theme,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   visible: boolean
   theme?: LX.Theme
   onClose: () => void
   onSaved: () => void
+  onDeleted: () => void
 }) => {
   const t = useI18n()
-  const activeTheme = useTheme()
+  const activeTheme = useSurfaceTheme('content')
   const [name, setName] = useState('')
   const [primaryRgb, setPrimaryRgb] = useState<CustomThemePrimary>(defaultPrimaryRgb)
   const [isDark, setIsDark] = useState(false)
@@ -204,6 +209,43 @@ const CustomThemeEditor = ({
     }
   }, [bgImage, isDark, isSaving, name, onSaved, primaryRgb, setPendingPath, t, theme])
 
+  const handleDelete = useCallback(() => {
+    if (!theme || isSaving) return
+    Alert.alert(
+      t('setting_basic_theme_custom_delete'),
+      t('setting_basic_theme_custom_delete_confirm'),
+      [
+        { text: t('cancel'), style: 'cancel' },
+        {
+          text: t('dl_action_delete'),
+          style: 'destructive',
+          // RN Alert 不消费返回值，异步回调内部已完整 try/catch；此规则属误报
+          // eslint-disable-next-line @typescript-eslint/no-misused-promises
+          onPress: async() => {
+            setIsSaving(true)
+            try {
+              const oldBg = theme.config.extInfo['bg-image'] ?? ''
+              const wasActive = activeTheme.id === theme.id
+              await removeTheme(theme.id)
+              if (wasActive) setTheme('green')
+              if (oldBg && !isUrl(oldBg) && !oldBg.startsWith('file://') && !oldBg.startsWith('/')) {
+                try {
+                  await unlink(`${themeImagesDirectoryPath}/${oldBg}`)
+                } catch {}
+              }
+              await cleanupPending()
+              onDeleted()
+            } catch {
+              toast(t('setting_basic_theme_custom_delete_failed'))
+            } finally {
+              setIsSaving(false)
+            }
+          },
+        },
+      ],
+    )
+  }, [activeTheme.id, cleanupPending, isSaving, onDeleted, t, theme])
+
   const bgPreview = useMemo(() => {
     if (!bgImage) return undefined
     if (pendingBgPath && bgImage === pendingBgPath.slice(pendingBgPath.lastIndexOf('/') + 1)) {
@@ -286,6 +328,7 @@ const CustomThemeEditor = ({
             </View>
           </ScrollView>
           <View style={styles.editorActions}>
+            {theme ? <Button onPress={handleDelete} disabled={isSaving} style={styles.deleteBtn}>{t('setting_basic_theme_custom_delete')}</Button> : null}
             <Button onPress={handleCancel} disabled={isSaving}>{t('cancel')}</Button>
             <Button onPress={() => { void handleSave() }} disabled={isSaving}>{t('setting_basic_theme_custom_save')}</Button>
           </View>
@@ -353,15 +396,21 @@ export default memo(() => {
           </Text>
         </TouchableOpacity>
       </View>
-      <CustomThemeEditor
-        visible={editorVisible}
-        theme={customTheme}
-        onClose={() => { setEditorVisible(false) }}
-        onSaved={() => {
-          setEditorVisible(false)
-          reloadThemes()
-        }}
-      />
+      <SurfaceTextTheme surface="content">
+        <CustomThemeEditor
+          visible={editorVisible}
+          theme={customTheme}
+          onClose={() => { setEditorVisible(false) }}
+          onSaved={() => {
+            setEditorVisible(false)
+            reloadThemes()
+          }}
+          onDeleted={() => {
+            setEditorVisible(false)
+            reloadThemes()
+          }}
+        />
+      </SurfaceTextTheme>
     </SubTitle>
   )
 })
@@ -497,7 +546,11 @@ const styles = createStyle({
   editorActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    alignItems: 'center',
     marginTop: 12,
     gap: 6,
+  },
+  deleteBtn: {
+    marginRight: 'auto',
   },
 })

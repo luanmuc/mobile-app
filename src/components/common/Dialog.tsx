@@ -5,7 +5,7 @@ import Modal, { type ModalType } from './Modal'
 import { Icon } from '@/components/common/Icon'
 import { useKeyboard } from '@/utils/hooks'
 import { createStyle } from '@/utils/tools'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import Text from './Text'
 import { scaleSizeH } from '@/utils/pixelRatio'
 
@@ -79,7 +79,7 @@ export default forwardRef<DialogType, DialogProps>(({
   children,
   height,
 }: DialogProps, ref) => {
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const cardRadius = Number(theme['skin-card-radius'] ?? 4)
   const { keyboardShown, keyboardHeight } = useKeyboard()
   const modalRef = useRef<ModalType>(null)

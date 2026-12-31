@@ -9,7 +9,7 @@ import Header from './components/Header'
 import Main from './components/Main'
 import Footer from './components/Footer'
 import { sizeFormate } from '@/utils'
-import { useTheme } from '@/store/theme/hook'
+import { useSurfaceTheme } from '@/store/theme/SurfaceTextTheme'
 import { useI18n } from '@/lang'
 import { type PathItem } from './components/ListItem'
 // import { getSelectedManagedFolder } from '@/utils/data'
@@ -107,7 +107,7 @@ export default forwardRef<ListType, ListProps>(({
   // A09-008：正在进行的读取 Promise。后到的读取请求改为排队等待，而不是被静默丢弃。
   const readingPromiseRef = useRef<Promise<unknown> | null>(null)
   const modalRef = useRef<ModalType>(null)
-  const theme = useTheme()
+  const theme = useSurfaceTheme('content')
   const t = useI18n()
 
   useImperativeHandle(ref, () => ({
