@@ -1,3 +1,12 @@
+## [冷启动白屏修复（R156）] `android/app/src/main/res/values/styles.xml`、`values/colors.xml`、`values-v31/styles.xml`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b62，推送后由 CI 递增）。
+
+- **起因**：用户反馈打开 App 约 0.5 秒白屏，询问是否卡顿/需要解决。定位结果是冷启动空窗白屏：`AppTheme` 未设置 `android:windowBackground`，系统启动窗口默认白底；`RNN NavigationActivity` 先挂一个透明默认根 View，RN 需等设置/主题/授权/播放器/数据初始化完成后才 `pushHomeScreen()`，这段时间直接露出系统白底。不是 UI 卡顿或渲染故障。
+- **做法（最小原生改动）**：新增 `values/colors.xml` 定义 `launch_background=#4DAF7C`（与应用主色同色系）；`values/styles.xml` 的 `AppTheme` 设置 `android:windowBackground=@color/launch_background`；新增 `values-v31/styles.xml` 为 Android 12+ 同时设置 `android:windowSplashScreenBackground=@color/launch_background`，系统启动屏与启动窗口同色衔接，默认显示应用图标，不再出现白底闪烁。
+- **未动**：JS 初始化顺序与 `src/app.ts` / `src/core/init` / 导航逻辑、20 套主题背景图与遮罩透明度、人物服装、三语、脚本、`publish/**` 版本文件。现有 `launch_screen.png`（旧版洛雪品牌图）保持未引用不改。
+- **验证**：3 个 Android XML 通过 XML 语法解析；仓库无本地 Android SDK，Gradle 资源合并与真机效果由 CI Build 验证；`npx tsc --noEmit` 0 错；`npm run preflight` 全绿；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败；计数：TS/TSX 521、三语 1043、`check_*.js` 58、6b 1339（计数型 540）、6c 51/798 不变（仅新增 Android XML 资源）。
+
 ## [20 套主题全局文字色板（R155）] `src/theme/themes/textPalettes.ts`、`src/theme/themes/index.ts`、`src/store/theme/state.ts`、`src/types/theme.d.ts`、全局文字颜色引用、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4-b61，推送后由 CI 递增）。
