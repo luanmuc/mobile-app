@@ -1,4 +1,6 @@
-#**R145：批次 1（A 组 5 套：`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`、`candy_ribbon`）25 张（每套主图/设置页/上横条/下横条/播放栏）先 3D CG 渲染化再文胸承托聚拢（上下横条 900×900 镜像补边方图出图再裁回，每阶段最多 3 次止损）：19 张有改动（13 张 3D+聚拢都成；5 张 3D 被拦只做聚拢——`violet_beach` 主图/设置页/播放栏、`candy_ribbon` 主图/设置页；1 张只做 3D——`twin_pearl` 播放栏），6 张保持原图（`peach_candy`、`sea_maid`、`twin_pearl` 的主图 + 设置页）；实际写入仓库 14 个文件（`violet_beach`、`candy_ribbon` 各 4；`peach_candy`、`sea_maid`、`twin_pearl` 各 2：`_play.jpg` + `_playerbar.jpg`），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
+#**R146：批次 2（B 组 5 套：`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`）20 个文件——先以头部裁切参考 + 原服装描述重绘 4 张新姿势（设置页侧身回眸 / 上横条俯卧托腮 / 下横条仰躺 / 播放栏侧卧，20/20 成功；主图沿用原图），再 3D CG 渲染化（24/25，`night_aqua` 主图 3 次被拦保留原图底图）+ 文胸承托聚拢（25/25，`pool_silver` 上横条用 2016×2016 方图补边绕过 `pre bottom line`）；重新裁切合成 `_play.jpg`（上横条 900×522 整图缩放 + 下横条 900×336 居中带裁切 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
+
+**R145：批次 1（A 组 5 套：`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`、`candy_ribbon`）25 张（每套主图/设置页/上横条/下横条/播放栏）先 3D CG 渲染化再文胸承托聚拢（上下横条 900×900 镜像补边方图出图再裁回，每阶段最多 3 次止损）：19 张有改动（13 张 3D+聚拢都成；5 张 3D 被拦只做聚拢——`violet_beach` 主图/设置页/播放栏、`candy_ribbon` 主图/设置页；1 张只做 3D——`twin_pearl` 播放栏），6 张保持原图（`peach_candy`、`sea_maid`、`twin_pearl` 的主图 + 设置页）；实际写入仓库 14 个文件（`violet_beach`、`candy_ribbon` 各 4；`peach_candy`、`sea_maid`、`twin_pearl` 各 2：`_play.jpg` + `_playerbar.jpg`），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
  主题图片：原图与修改图对照
 
@@ -19,7 +21,7 @@
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R145 / 2026-12-31）
+## 当前状态（R146 / 2026-12-31）
 
 **R144：10 套主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`snow_cat`、`violet_night`、`sakura_bunny`、`twin_tide`、`azure_noir`）共 49 张（每套主图/设置页/播放页/播放栏，`cream_wolf` 主图被拦保持 R143 版）统一做 3D CG 渲染化（整张提示词 + 单点链，上下横条用方图补边绕过审核）+ 文胸承托聚拢（整段提示词 + 短句小步），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
