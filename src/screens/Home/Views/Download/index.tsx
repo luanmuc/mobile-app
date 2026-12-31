@@ -280,13 +280,13 @@ export default () => {
                   hasActiveDownloading
                     ? (
                         <TouchableOpacity onPress={() => { void pauseAllDownload() }} style={styles.sectionBtn}>
-                          <Text size={12} color={theme['c-primary']}>{t('dl_action_pause_all')}</Text>
+                          <Text size={12} color={theme['c-primary-font']}>{t('dl_action_pause_all')}</Text>
                         </TouchableOpacity>
                       )
                     : hasPaused
                       ? (
                           <TouchableOpacity onPress={() => { void resumeAllDownload() }} style={styles.sectionBtn}>
-                            <Text size={12} color={theme['c-primary']}>{t('dl_action_resume_all')}</Text>
+                            <Text size={12} color={theme['c-primary-font']}>{t('dl_action_resume_all')}</Text>
                           </TouchableOpacity>
                         )
                       : null
@@ -295,7 +295,7 @@ export default () => {
             )
           : (
               <TouchableOpacity onPress={() => { void clearCompleted() }} style={styles.sectionBtn}>
-                <Text size={12} color={theme['c-primary']}>{t('dl_action_clear_completed')}</Text>
+                <Text size={12} color={theme['c-primary-font']}>{t('dl_action_clear_completed')}</Text>
               </TouchableOpacity>
             )
         }

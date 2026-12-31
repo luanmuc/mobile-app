@@ -29,7 +29,7 @@ export default ({ icon, label, size, color, onPress, onLongPress }: {
     return (
       <TouchableOpacity style={{ ...styles.cotrolBtn, height: BTN_WIDTH, minWidth: BTN_WIDTH }} activeOpacity={0.5} onPress={onPress} onLongPress={onLongPress}>
         <View style={[styles.tag, { borderColor: theme['c-primary-alpha-300'], backgroundColor: theme['c-primary-alpha-900'] }]}>
-          <Text size={12} color={color ?? theme['c-primary']} style={styles.tagText}>{label}</Text>
+          <Text size={12} color={color ?? theme['c-primary-font']} style={styles.tagText}>{label}</Text>
         </View>
       </TouchableOpacity>
     )
@@ -37,7 +37,7 @@ export default ({ icon, label, size, color, onPress, onLongPress }: {
 
   return (
     <TouchableOpacity style={{ ...styles.cotrolBtn, width: BTN_WIDTH, height: BTN_WIDTH }} activeOpacity={0.5} onPress={onPress} onLongPress={onLongPress}>
-      {icon ? <Icon name={icon} color={color ?? theme['c-550']} size={size ?? BTN_ICON_SIZE} /> : null}
+      {icon ? <Icon name={icon} color={color ?? theme['c-font-label']} size={size ?? BTN_ICON_SIZE} /> : null}
     </TouchableOpacity>
   )
 }

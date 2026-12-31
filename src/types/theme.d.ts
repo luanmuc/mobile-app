@@ -263,6 +263,9 @@ declare global {
     type ActiveTheme = ThemeColors & Omit<Theme['config']['extInfo'], 'bg-image' | 'playerbar-bg-image' | 'sidebar-bg-image' | 'play-bg-image' | 'settings-bg-image'> & Pick<Theme, 'id' | 'name' | 'isDark'> & {
       'c-font': string
       'c-font-label': string
+      'c-font-success': string
+      'c-font-warning': string
+      'c-font-danger': string
       'c-primary-font': string
       'c-primary-font-hover': string
       'c-primary-font-active': string

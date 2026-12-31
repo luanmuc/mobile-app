@@ -195,7 +195,7 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
               : <Text size={11} color={theme['c-font-label']} numberOfLines={1} style={styles.summary}>{summary}</Text>
           }
         </View>
-        <Text size={12} color={theme['c-primary']}>{expanded ? t('dl_settings_collapse') : t('dl_settings_expand')}</Text>
+        <Text size={12} color={theme['c-primary-font']}>{expanded ? t('dl_settings_collapse') : t('dl_settings_expand')}</Text>
       </TouchableOpacity>
 
       {
@@ -216,14 +216,14 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
                       onPress={() => { updateSetting({ 'download.maxTask': Math.max(1, maxTask - 1) }) }}
                       style={styles.stepBtn}
                     >
-                      <Text size={16} color={maxTask <= 1 ? theme['c-400'] : theme['c-primary']}>−</Text>
+                      <Text size={16} color={maxTask <= 1 ? theme['c-font-label'] : theme['c-primary-font']}>−</Text>
                     </TouchableOpacity>
                     <Text size={14} style={styles.stepValue}>{maxTask}</Text>
                     <TouchableOpacity
                       onPress={() => { updateSetting({ 'download.maxTask': Math.min(MAX_TASK_LIMIT, maxTask + 1) }) }}
                       style={styles.stepBtn}
                     >
-                      <Text size={16} color={maxTask >= MAX_TASK_LIMIT ? theme['c-400'] : theme['c-primary']}>＋</Text>
+                      <Text size={16} color={maxTask >= MAX_TASK_LIMIT ? theme['c-font-label'] : theme['c-primary-font']}>＋</Text>
                     </TouchableOpacity>
                   </View>
                 </Row>
@@ -242,22 +242,22 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
                       <Text size={13}>{t('dl_dir')}</Text>
                       <Text size={11} color={theme['c-font-label']} numberOfLines={1} style={styles.rowDesc}>{shortDir(dir, t)}</Text>
                     </View>
-                    <Text size={12} color={theme['c-primary']}>{showDirOptions ? t('dl_action_collapse') : t('dl_action_change')}</Text>
+                    <Text size={12} color={theme['c-primary-font']}>{showDirOptions ? t('dl_action_collapse') : t('dl_action_change')}</Text>
                   </TouchableOpacity>
                   {
                     showDirOptions
                       ? (
                           <View style={styles.subPanel}>
                             <TouchableOpacity onPress={() => { void applyDir('') }} style={styles.option}>
-                              <Text size={12} color={!dir ? theme['c-primary'] : theme['c-font']}>{t('dl_dir_default_option')}</Text>
+                              <Text size={12} color={!dir ? theme['c-primary-font'] : theme['c-font']}>{t('dl_dir_default_option')}</Text>
                               <Text size={10} color={theme['c-font-label']} numberOfLines={1}>{DEFAULT_DIR}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={() => { void applyDir(PRIVATE_DIR) }} style={styles.option}>
-                              <Text size={12} color={dir === PRIVATE_DIR ? theme['c-primary'] : theme['c-font']}>{t('dl_dir_private_option')}</Text>
+                              <Text size={12} color={dir === PRIVATE_DIR ? theme['c-primary-font'] : theme['c-font']}>{t('dl_dir_private_option')}</Text>
                               <Text size={10} color={theme['c-font-label']} numberOfLines={1}>{PRIVATE_DIR}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={() => { void pickDir() }} style={styles.option}>
-                              <Text size={12} color={theme['c-primary']}>{t('dl_dir_pick_option')}</Text>
+                              <Text size={12} color={theme['c-primary-font']}>{t('dl_dir_pick_option')}</Text>
                               <Text size={10} color={theme['c-font-label']}>{t('dl_dir_pick_desc')}</Text>
                             </TouchableOpacity>
                             <View style={styles.customRow}>
@@ -290,7 +290,7 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
                       <Text size={13}>{t('dl_file_name')}</Text>
                       <Text size={11} color={theme['c-font-label']} numberOfLines={1} style={styles.rowDesc}>{presetLabel(normalizeFileNameTemplate(fileName))}</Text>
                     </View>
-                    <Text size={12} color={theme['c-primary']}>{showNameOptions ? t('dl_action_collapse') : t('dl_action_change')}</Text>
+                    <Text size={12} color={theme['c-primary-font']}>{showNameOptions ? t('dl_action_collapse') : t('dl_action_change')}</Text>
                   </TouchableOpacity>
                   {
                     showNameOptions
@@ -304,7 +304,7 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
                                     onPress={() => { applyName(preset.value) }}
                                     style={{ ...styles.preset, borderColor: normalizeFileNameTemplate(fileName) === preset.value ? theme['c-primary'] : theme['c-font-label'] }}
                                   >
-                                    <Text size={12} color={normalizeFileNameTemplate(fileName) === preset.value ? theme['c-primary'] : theme['c-font']}>{t(preset.labelKey)}</Text>
+                                    <Text size={12} color={normalizeFileNameTemplate(fileName) === preset.value ? theme['c-primary-font'] : theme['c-font']}>{t(preset.labelKey)}</Text>
                                   </TouchableOpacity>
                                 ))
                               }

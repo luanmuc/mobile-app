@@ -19,12 +19,12 @@ import { buildSourceLabel, getSourceNameKey, resolvePlatformName, resolvePlayPla
 const PlayTimeCurrent = ({ timeStr }: { timeStr: string }) => {
   const theme = useTheme()
   // console.log(timeStr)
-  return <Text color={theme['c-500']}>{timeStr}</Text>
+  return <Text color={theme['c-font-label']}>{timeStr}</Text>
 }
 
 const PlayTimeMax = memo(({ timeStr }: { timeStr: string }) => {
   const theme = useTheme()
-  return <Text color={theme['c-500']}>{timeStr}</Text>
+  return <Text color={theme['c-font-label']}>{timeStr}</Text>
 })
 
 export default () => {

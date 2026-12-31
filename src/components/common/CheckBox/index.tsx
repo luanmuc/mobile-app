@@ -27,12 +27,12 @@ export default ({ check, label, children, onChange, helpTitle, helpDesc, disable
   const theme = useTheme()
   const [isDisabled, setDisabled] = useState(false)
   const tintColors = {
-    true: theme['c-primary'],
-    false: theme['c-600'],
+    true: theme['c-primary-font'],
+    false: theme['c-font-label'],
   }
   const disabledTintColors = {
-    true: theme['c-primary-alpha-600'],
-    false: theme['c-400'],
+    true: theme['c-font-label'],
+    false: theme['c-font-label'],
   }
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export default ({ check, label, children, onChange, helpTitle, helpDesc, disable
       ? (
           <View style={contentStyle}>
             <CheckBox status={check ? 'checked' : 'unchecked'} disabled={true} tintColors={disabledTintColors} size={size} />
-            <View style={labelStyle}>{label ? <Text style={styles.name} color={theme['c-500']} size={15 * size}>{label}</Text> : children}</View>
+            <View style={labelStyle}>{label ? <Text style={styles.name} color={theme['c-font-label']} size={15 * size}>{label}</Text> : children}</View>
             {helpComponent}
           </View>
         )

@@ -93,7 +93,7 @@ export default forwardRef<DialogType, DialogProps>(({
   const closeBtnComponent = useMemo(() => {
     return closeBtn
       ? <TouchableHighlight style={{ ...styles.closeBtn, borderTopRightRadius: cardRadius, width: scaleSizeH(HEADER_HEIGHT) }} underlayColor={theme['c-primary-dark-200-alpha-600']} onPress={() => modalRef.current?.setVisible(false)}>
-          <Icon name="close" color={theme['c-primary-dark-500-alpha-500']} size={10} />
+          <Icon name="close" color={theme['c-font-label']} size={10} />
         </TouchableHighlight>
       : null
   }, [closeBtn, theme, cardRadius])
@@ -103,7 +103,7 @@ export default forwardRef<DialogType, DialogProps>(({
       <View style={{ ...styles.centeredView, paddingBottom: keyboardShown ? keyboardHeight : 0 }}>
         <View style={{ ...styles.modalView, height, borderRadius: cardRadius, backgroundColor: theme['c-content-background'] }} onStartShouldSetResponder={() => true}>
           <View style={{ ...styles.header, borderTopLeftRadius: cardRadius, borderTopRightRadius: cardRadius, backgroundColor: theme['c-primary-light-100-alpha-100'] }}>
-            <Text style={styles.title} size={13} color={theme['c-primary-light-1000']} numberOfLines={1}>{title}</Text>
+            <Text style={styles.title} size={13} color={theme['c-font']} numberOfLines={1}>{title}</Text>
             {closeBtnComponent}
           </View>
           {children}

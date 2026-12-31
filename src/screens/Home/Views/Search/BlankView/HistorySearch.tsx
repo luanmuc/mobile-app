@@ -85,7 +85,7 @@ export default forwardRef<HistorySearchType, HistorySearchProps>((props, ref) =>
             <View style={styles.titleContent}>
               <Text size={16}>{t('search_history_search')}</Text>
               <TouchableOpacity onPress={handleClear} style={styles.titleBtn}>
-                <Icon name="eraser" color={theme['c-300']} size={14} />
+                <Icon name="eraser" color={theme['c-font-label']} size={14} />
               </TouchableOpacity>
             </View>
             <View style={styles.list}>

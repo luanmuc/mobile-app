@@ -96,10 +96,10 @@ const Header = () => {
   return (
     <View style={{ paddingTop: statusBarHeight, backgroundColor: theme['c-primary-light-700-alpha-500'] }}>
       <View style={styles.header}>
-        <Text style={styles.statsMain} size={20} color={theme['c-primary-dark-100-alpha-300']}>
+        <Text style={styles.statsMain} size={20} color={theme['c-primary-font']}>
           {t('drawer_stats_total', { num: playCount.playedCount })}
         </Text>
-        <Text style={styles.statsSub} size={12} color={theme['c-primary-dark-100-alpha-300']}>
+        <Text style={styles.statsSub} size={12} color={theme['c-font-label']}>
           {t('drawer_stats_today', { today: playCount.dayCount, time: formatPlayTime(playCount.dayTime) })}
         </Text>
       </View>

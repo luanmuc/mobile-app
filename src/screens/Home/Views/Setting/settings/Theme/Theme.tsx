@@ -233,7 +233,7 @@ const CustomThemeEditor = ({
 
             <View style={styles.fieldHeader}>
               <Text style={styles.fieldLabel} size={13}>{t('setting_basic_theme_custom_primary')}</Text>
-              <Text size={12} color={activeTheme['c-primary']}>{rgbToHex(primaryRgb)}</Text>
+              <Text size={12} color={activeTheme['settings-accent-font']}>{rgbToHex(primaryRgb)}</Text>
             </View>
             <View style={styles.swatchRow}>
               {

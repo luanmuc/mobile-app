@@ -33,12 +33,12 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   const colors = useMemo(() => {
     const active = activeLine == lineNum
     return active ? [
-      theme['c-primary'],
-      theme['c-primary-alpha-200'],
+      theme['c-primary-font'],
+      theme['c-primary-font'],
       1,
     ] as const : [
-      theme['c-350'],
-      theme['c-300'],
+      theme['c-font-label'],
+      theme['c-font-label'],
       0.6,
     ] as const
   }, [activeLine, lineNum, theme])

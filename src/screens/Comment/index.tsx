@@ -149,7 +149,7 @@ export default memo(({ componentId }: {
           </View>
           <View>
             <TouchableOpacity onPress={refreshComment} style={{ ...styles.btn, width: BAR_HEIGHT }}>
-              <Icon name="available_updates" size={20} color={theme['c-600']} />
+              <Icon name="available_updates" size={20} color={theme['c-font-label']} />
             </TouchableOpacity>
           </View>
         </View>

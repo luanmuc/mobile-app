@@ -122,10 +122,10 @@ export default forwardRef<ModalType, {}>((props, ref) => {
                   }}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text size={13} color={isCurrent ? theme['c-primary'] : theme['c-font']} numberOfLines={1} style={{ flex: 1 }}>
+                    <Text size={13} color={isCurrent ? theme['c-primary-font'] : theme['c-font']} numberOfLines={1} style={{ flex: 1 }}>
                       {isCurrent ? '▶ ' : ''}{index + 1}. {item.name}
                     </Text>
-                    {isCurrent ? <Text size={11} color={theme['c-primary']}>{t('playing')}</Text> : null}
+                    {isCurrent ? <Text size={11} color={theme['c-primary-font']}>{t('playing')}</Text> : null}
                   </View>
                   <Text size={11} color={theme['c-font-label']} numberOfLines={1} style={{ marginTop: 2 }}>{item.singer}</Text>
                 </TouchableOpacity>

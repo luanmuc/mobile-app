@@ -46,7 +46,7 @@ export default function HealthConfigModal(props: HealthConfigModalProps) {
       <View style={styles.modalOverlay}>
         <View style={[styles.modalContent, { backgroundColor: theme['c-content-background'] }]}>
           <Text size={16} color={theme['c-font']} style={styles.modalTitle}>{t('health_config_title')}</Text>
-          {error ? <Text size={11} color={'#b42318'}>{error}</Text> : null}
+          {error ? <Text size={11} color={theme['settings-danger-font']}>{error}</Text> : null}
           <ScrollView style={styles.modalScroll}>
             {configData && Object.keys(configData)
               .filter(key => !!CONFIG_UNIT_CONFIG[key])
@@ -76,7 +76,7 @@ export default function HealthConfigModal(props: HealthConfigModalProps) {
                       />
                       {unit ? <Text size={11} color={theme['c-font-label']} style={styles.configUnit}>{unit}</Text> : null}
                     </View>
-                    {configErrors[key] ? <Text size={10} color={'#b42318'}>{configErrorText(configErrors[key])}</Text> : null}
+                    {configErrors[key] ? <Text size={10} color={theme['settings-danger-font']}>{configErrorText(configErrors[key])}</Text> : null}
                     {/* 预设按钮 */}
                     {presets.length > 0 && (
                       <View style={styles.presetRow}>
@@ -88,7 +88,7 @@ export default function HealthConfigModal(props: HealthConfigModalProps) {
                               style={styles.presetBtn}
                               onPress={() => { setConfigInputs(prev => ({ ...prev, [key]: String(p) })) }}
                             >
-                              <Text size={11} color={isActive ? theme['c-primary'] : theme['c-font-label']}>{p}{unit}</Text>
+                              <Text size={11} color={isActive ? theme['settings-accent-font'] : theme['settings-font-label']}>{p}{unit}</Text>
                             </Button>
                           )
                         })}
@@ -144,7 +144,7 @@ export default function HealthConfigModal(props: HealthConfigModalProps) {
                       }}
                     >{t('health_credentials_clear')}</Button>
                   ) : null}
-                  {configErrors[key] ? <Text size={10} color={'#b42318'}>{configErrorText(configErrors[key])}</Text> : null}
+                  {configErrors[key] ? <Text size={10} color={theme['settings-danger-font']}>{configErrorText(configErrors[key])}</Text> : null}
                 </View>
               )
             })}
@@ -159,7 +159,7 @@ export default function HealthConfigModal(props: HealthConfigModalProps) {
                 <View style={styles.configSwitchText}>
                   <Text size={12} color={theme['c-font']}>{tt(configLabelKey(key)) || key}</Text>
                   {<Text size={10} color={theme['c-font-label']} style={styles.configDesc}>{tt(configDescKey(key))}</Text>}
-                  {configErrors[key] ? <Text size={10} color={'#b42318'}>{configErrorText(configErrors[key])}</Text> : null}
+                  {configErrors[key] ? <Text size={10} color={theme['settings-danger-font']}>{configErrorText(configErrors[key])}</Text> : null}
                 </View>
                 <Switch
                   value={configBools[key] ?? BOOL_CONFIG_DEFAULT[key]}

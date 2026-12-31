@@ -1,3 +1,14 @@
+## [20 套主题全局文字色板（R155）] `src/theme/themes/textPalettes.ts`、`src/theme/themes/index.ts`、`src/store/theme/state.ts`、`src/types/theme.d.ts`、全局文字颜色引用、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b61，推送后由 CI 递增）。
+
+- **起因**：R154 设置页专属色板方案经用户确认后，要求把同一思路扩展到 20 套主题全局所有文字，确保主界面、设置页、播放页、侧边栏、底部播放栏、弹窗/卡片上的文字都能按当前主题背景清晰可读并随主题切换。
+- **做法**：将 `settingsPalettes.ts` 泛化为 `textPalettes.ts`（`ThemeTextPalette` / `THEME_TEXT_PALETTES` / `getThemeTextPalette`），按 20 套主题五个界面（主界面 / 设置页 / 播放页 / 侧边栏 / 底部播放栏，按各自真实背景图与默认遮罩参数合成）中位亮度的最小值重新计算 7 个文字色（`main` / `label` / `accent` / `button` / `success` / `warning` / `danger`），在原有色板上做最小幅度色相保持加深；`buildActiveThemeColors` 将全局 `c-font`、`c-font-label`、`c-primary-font` / hover / active、`c-button-font` / selected 映射到该色板，并新增 `c-font-success` / `c-font-warning` / `c-font-danger`，`c-badge-*` 同步映射到色板；`settings-*` token 与全局色板共享同一组值。
+- **接入**：Text 默认色、Icon 默认色、Input 输入/占位/清除图标、列表序号/副标题/时间/来源等浅灰阶文字统一改用 `c-font-label`；主色文字（下载页操作、列表选中项、播放列表当前项、音质标签、音轨淡入选中值、授权页文案等）改用 `c-primary-font`；弹窗标题、关闭按钮、侧边栏头部统计、水平侧栏 Logo 改用色板；歌词激活/翻译/未激活改用色板；列表徽标改 `c-badge-*` 色板；健康配置弹窗错误红、授权页错误色与主按钮、主题弹窗主色 hex 文本统一接入。
+- **未动**：20 套主题背景图、所有背景遮罩透明度（`bgOpacity` / `playerbarBgOpacity` / `sidebarBgOpacity` / `playBgOpacity` / `settingsBgOpacity`）、人物服装、布局、三语、脚本。
+- **对比度**：20/20 套 7 token 对五界面最暗中位背景最小对比度 **4.89:1**（`twin_pearl` warning on play；全部 ≥4.5:1）；按钮文字对主题浅色按钮底最低 5.79:1；侧边栏头部文字对合成头部背景最低 5.38:1。
+- **验证**：`npx tsc --noEmit` 0 错；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败；计数：TS/TSX 521（色板模块改名，不变）、三语 1043、`check_*.js` 58、6b 1339（计数型 540）、6c 51/798 不变。
+
 ## [20 套主题设置页专用文字色板，撤掉白底板（R154）] `src/theme/themes/settingsPalettes.ts`、`src/theme/themes/index.ts`、`src/store/theme/state.ts`、`src/types/theme.d.ts`、`src/store/theme/hook.ts`、`src/components/common/Text.tsx`、`src/screens/Home/Views/Setting/`、文档 - 2026-12-31
 
 **本地提交（待推送，已撤回作废的上一提交与 b61 白底板方案）**；未改版本号（仍 1.9.4-b60，推送后由 CI 递增）。

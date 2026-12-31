@@ -26,7 +26,7 @@ export default ({ icon, label, color, onPress }: {
     return (
       <TouchableOpacity onPress={onPress} style={styles.button}>
         <View style={[styles.tag, { borderColor: theme['c-primary-alpha-300'], backgroundColor: theme['c-primary-alpha-900'] }]}>
-          <Text size={12} color={color ?? theme['c-primary']} style={styles.tagText}>{label}</Text>
+          <Text size={12} color={color ?? theme['c-primary-font']} style={styles.tagText}>{label}</Text>
         </View>
       </TouchableOpacity>
     )

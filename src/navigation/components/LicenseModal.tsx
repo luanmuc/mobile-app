@@ -20,9 +20,9 @@ import {
 import { toLogText } from '@/utils/logger'
 
 // 离线授权激活/状态页。文案只用中文：这是私人定制分支，不追求多语维护成本。
-const errorColor = '#e64a4a'
 const Content = ({ componentId }: { componentId: string }) => {
   const theme = useTheme()
+  const errorColor = theme['c-font-danger']
   const [status, setStatus] = useState<LicenseStatus | null>(null)
   const [code, setCode] = useState('')
   const [message, setMessage] = useState('')
@@ -220,9 +220,9 @@ const Content = ({ componentId }: { componentId: string }) => {
             activeOpacity={0.8}
             disabled={busy}
             onPress={handleActivate}
-            style={{ ...styles.btn, ...styles.btnPrimary, backgroundColor: theme['c-primary'], opacity: busy ? 0.6 : 1 }}
+            style={{ ...styles.btn, ...styles.btnPrimary, backgroundColor: theme['c-button-background'], opacity: busy ? 0.6 : 1 }}
           >
-            <Text size={15} color="#fff">{busy ? '激活中…' : '激活'}</Text>
+            <Text size={15} color={theme['c-button-font']}>{busy ? '激活中…' : '激活'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.7}

@@ -22,10 +22,10 @@ const PlayQualityTag = ({ label, prefix, size = 10 }: {
     <View style={[styles.container, { borderColor: theme['c-primary-alpha-300'], backgroundColor: theme['c-primary-alpha-900'] }]}>
       {
         prefix
-          ? <Text size={size} color={theme['c-primary-light-100']} style={styles.labelText}>{prefix}</Text>
+          ? <Text size={size} color={theme['c-font-label']} style={styles.labelText}>{prefix}</Text>
           : null
       }
-      <Text size={size} color={theme['c-primary']} style={styles.valueText}>{label}</Text>
+      <Text size={size} color={theme['c-primary-font']} style={styles.valueText}>{label}</Text>
     </View>
   )
 }

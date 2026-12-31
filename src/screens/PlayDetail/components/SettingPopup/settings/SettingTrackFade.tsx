@@ -54,7 +54,7 @@ export default () => {
             >
               <Text
                 size={12}
-                color={ms === fadeDurationMs ? theme['c-primary'] : theme['c-font-label']}
+                color={ms === fadeDurationMs ? theme['c-primary-font'] : theme['c-font-label']}
               >{ms}ms</Text>
             </TouchableOpacity>
           ))

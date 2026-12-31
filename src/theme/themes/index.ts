@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 import { getUserTheme, saveUserTheme } from '@/utils/data'
 import themes from '@/theme/themes/themes'
-import { getSettingsTextPalette } from '@/theme/themes/settingsPalettes'
+import { getThemeTextPalette } from '@/theme/themes/textPalettes'
 import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
 import { isUrl } from '@/utils'
@@ -248,8 +248,8 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     if (!surfaceBgImg || !mainBackground) return extInfo['c-main-background']
     return scaleColorAlpha(mainBackground, opacity / 100)
   }
-  // 设置页不铺底板、不改背景图与遮罩透明度：按当前主题切换对应的设置页专用文字色板
-  const settingsPalette = getSettingsTextPalette(theme.id, theme.isDark)
+  // 不铺底板、不改背景图与遮罩透明度：按当前主题切换全局与设置页共用的文字色板
+  const textPalette = getThemeTextPalette(theme.id, theme.isDark)
 
   return {
     id: theme.id,
@@ -257,21 +257,27 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     isDark: theme.isDark,
     ...theme.config.themeColors,
     ...extInfo,
-    'c-font': theme.config.themeColors['c-850'],
-    'c-font-label': theme.config.themeColors['c-450'],
-    'c-primary-font': theme.config.themeColors['c-primary'],
-    'c-primary-font-hover': theme.config.themeColors['c-primary-alpha-300'],
-    'c-primary-font-active': theme.config.themeColors['c-primary-dark-100-alpha-200'],
+    'c-font': textPalette.main,
+    'c-font-label': textPalette.label,
+    'c-primary-font': textPalette.accent,
+    'c-primary-font-hover': textPalette.accent,
+    'c-primary-font-active': textPalette.accent,
+    'c-font-success': textPalette.success,
+    'c-font-warning': textPalette.warning,
+    'c-font-danger': textPalette.danger,
     'c-primary-background': theme.config.themeColors['c-primary-light-400-alpha-700'],
     'c-primary-background-hover': theme.config.themeColors['c-primary-light-300-alpha-800'],
     'c-primary-background-active': theme.config.themeColors['c-primary-light-100-alpha-800'],
     'c-primary-input-background': theme.config.themeColors['c-primary-light-400-alpha-700'],
-    'c-button-font': theme.config.themeColors['c-primary-alpha-100'],
-    'c-button-font-selected': theme.config.themeColors['c-primary-dark-100-alpha-100'],
+    'c-button-font': textPalette.button,
+    'c-button-font-selected': textPalette.button,
     'c-button-background': theme.config.themeColors['c-primary-light-400-alpha-700'],
     'c-button-background-selected': theme.config.themeColors['c-primary-alpha-600'],
     'c-button-background-hover': theme.config.themeColors['c-primary-light-300-alpha-600'],
     'c-button-background-active': theme.config.themeColors['c-primary-light-100-alpha-600'],
+    'c-badge-primary': textPalette.accent,
+    'c-badge-secondary': textPalette.label,
+    'c-badge-tertiary': textPalette.warning,
     'c-list-header-border-bottom': theme.config.themeColors['c-primary-alpha-900'],
     'c-content-background': extInfo['skin-content-background'] ?? theme.config.themeColors['c-primary-light-1000'],
     'c-border-background': theme.config.themeColors['c-primary-light-100-alpha-700'],
@@ -279,13 +285,13 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'sidebar-bg-overlay-opacity': sidebarBgOpacity / 100,
     'play-main-background': scaleSurfaceMainBackground(playBgImg, playBgOpacity),
     'settings-main-background': scaleSurfaceMainBackground(settingsBgImg, settingsBgOpacity),
-    'settings-font-main': settingsPalette.main,
-    'settings-font-label': settingsPalette.label,
-    'settings-accent-font': settingsPalette.accent,
-    'settings-button-font': settingsPalette.button,
-    'settings-success-font': settingsPalette.success,
-    'settings-warning-font': settingsPalette.warning,
-    'settings-danger-font': settingsPalette.danger,
+    'settings-font-main': textPalette.main,
+    'settings-font-label': textPalette.label,
+    'settings-accent-font': textPalette.accent,
+    'settings-button-font': textPalette.button,
+    'settings-success-font': textPalette.success,
+    'settings-warning-font': textPalette.warning,
+    'settings-danger-font': textPalette.danger,
     'bg-image': bgImg,
     'playerbar-bg-image': playerBarBgImg,
     'sidebar-bg-image': sidebarBgImg,

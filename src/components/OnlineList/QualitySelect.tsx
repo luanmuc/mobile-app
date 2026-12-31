@@ -93,11 +93,11 @@ export default forwardRef<QualitySelectType, Props>(({ onConfirm }, ref) => {
                         <Text
                           size={14}
                           style={styles.itemText}
-                          color={isActive ? theme['c-primary'] : theme['c-font']}
+                          color={isActive ? theme['c-primary-font'] : theme['c-font']}
                         >{nameKey ? t(nameKey as Parameters<typeof t>[0]) : q}</Text>
                         {
                           isActive
-                            ? <Text size={14} color={theme['c-primary']}>✓</Text>
+                            ? <Text size={14} color={theme['c-primary-font']}>✓</Text>
                             : null
                         }
                       </TouchableOpacity>
