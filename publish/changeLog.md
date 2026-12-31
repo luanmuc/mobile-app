@@ -2,15 +2,15 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- 8e7bbd3c fix(theme): 修复主题功能审计发现的 8 项问题
+- 9d182b17 fix(playerbar): 底部播放栏三按钮改为完全透明图标
 
 ### File MD5
 ```
-b0f1aa2081f04f8fce536ae33e31b7aa  mobile-app-v1.9.4-b66-arm64-v8a.apk
-34fb4c362c5c211e1137431441da5753  mobile-app-v1.9.4-b66-armeabi-v7a.apk
-425f75d2a1051a5960204cc9bc3755c4  mobile-app-v1.9.4-b66-universal.apk
-4392f5969a28afb08bd079df87433c9c  mobile-app-v1.9.4-b66-x86.apk
-63f66ec1ee782ac7dd8643df4849b6f1  mobile-app-v1.9.4-b66-x86_64.apk
+94f459167dd15f3391fc2f0759ddb526  mobile-app-v1.9.4-b67-arm64-v8a.apk
+efbd78ede26107a6769872ec9959c80a  mobile-app-v1.9.4-b67-armeabi-v7a.apk
+3ee29ae894bbb72fbefeeb8f349efe6c  mobile-app-v1.9.4-b67-universal.apk
+a36927f659f2ce5451fcc0370f80471c  mobile-app-v1.9.4-b67-x86.apk
+b4cace1a7834c97239573ceb7340bf9f  mobile-app-v1.9.4-b67-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
