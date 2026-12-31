@@ -1,3 +1,14 @@
+## [5 套播放页下横条由竖构图半身像改回横构图全身（半躺 + 道具 + 薄纱，R153）] `assets-backup/theme-originals/theme_*_play.jpg`、`src/theme/themes/images/theme_*_play.webp`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **起因**：20 套主题 `_play.jpg`（900×1920）的下横条（900×336）里，有 5 套（violet_beach / peach_candy / sea_maid / twin_pearl / candy_ribbon）仍是旧的竖构图半身像，放进横条左右发空、看起来是竖图；其余 15 套已是仰躺全身横构图。
+- **做法**：这 5 套用「头部裁切参考 + 文字服装描述 + 半躺/倚靠 + 道具 + 透明薄纱 + 各自特色背景」重绘 2016×1169 横图（violet_beach 吊床拿圆扇 / peach_candy 粉色靠垫抱枕 / sea_maid 沙滩椅拿饮料 / twin_pearl 藤椅看书 / candy_ribbon 泳池躺椅），居中裁 900×336。
+- **合成**：沿用原规则——上横条 0–521 行保留、522–1170 行按「上横条末行均值 → 新下横条首行均值」线性渐变、1171–1506 行贴新下横条、1507 以下保留旧底；JPEG q90。
+- **写回**：5 张 `theme_<id>_play.jpg`（`assets-backup/theme-originals/`）+ 同名 WebP q85（`src/theme/themes/images/`），10 个文件。
+- **未动**：其余 15 套播放页、全部主图/设置页/上横条/播放栏、`_thumb`/`_sidebar`、`createThemes.js`、代码。
+- **验证**：5 张 `_play.jpg` 均 900×1920；`node scripts/check_docs_consistency.js`、`node scripts/check_truth_gates.js`、`python3 scripts/theme_images_webp.py verify` 通过。
+
 ## [底部播放栏三按钮改水晶透明玻璃（R152）] `src/components/player/PlayerBar/index.tsx`、`src/components/player/PlayerBar/components/ControlBtn.tsx`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

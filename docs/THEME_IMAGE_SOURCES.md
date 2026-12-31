@@ -1,3 +1,5 @@
+**R153：5 套（violet_beach、peach_candy、sea_maid、twin_pearl、candy_ribbon）播放页下横条（900×336）由旧的竖构图半身像重绘为横构图全身（半躺/倚靠 + 道具 + 透明薄纱，每套各不相同），重新合成 `_play.jpg`；其余 15 套与其它界面未动。**
+
 **R151：编译用主题图片改为 WebP q85（122 张，38.5 MB → 16.2 MB），原件（.jpg）备份在 `assets-backup/theme-originals/` 且不参与打包；`src/theme/themes/index.ts` 的 require 指向同名 `.webp`，映射键名仍为 `.jpg` 逻辑名；下文所有 `.jpg` 文件均指逻辑名，仓库内实际编译件为 `.webp`。**
 
 **R150：R149 被拦的 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）AI 再试一轮（镜像补方图 / 只改背景光影 / 半尺寸）仍全被拦，改走本地后期光影增强：LAB 亮度 CLAHE 局部对比 + S 曲线 + 轻微锐化，亮度标准差 0.169→0.219、0.162→0.198、0.144→0.184、0.222→0.249 等；人物/服装/颜色/构图未动；改动 6 个文件；`_thumb`/`_sidebar` 固定原始图未动。**
