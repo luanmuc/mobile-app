@@ -2,15 +2,17 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- 58c78a6c feat(playerbar): 底部播放栏胶囊与三按钮改水晶透明玻璃质感（R152）
+- 098b4990 chore: 版本信息对齐 b59，下一次构建产 b60
+- cef47d5a chore: 本次构建序号指定为 b60（build-state 48→59）
+- af23464d fix(theme): 5套播放页下横条由竖构图半身像改回横构图全身（半躺+道具+薄纱，R153）
 
 ### File MD5
 ```
-54301cc63fc318eb2edc041f6334b283  mobile-app-v1.9.4-b48-arm64-v8a.apk
-85745ad2d993f3898035170ee375c3f0  mobile-app-v1.9.4-b48-armeabi-v7a.apk
-767b1562561095a32c3194cdfcadc08b  mobile-app-v1.9.4-b48-universal.apk
-1602299925aa1faed998918edc56d422  mobile-app-v1.9.4-b48-x86.apk
-c5407f628535613dc59ce88051f8a3d2  mobile-app-v1.9.4-b48-x86_64.apk
+031f4bb6203b97275bf55a1602315cab  mobile-app-v1.9.4-b60-arm64-v8a.apk
+513bb992ecdccf8e9142ed0e787564cc  mobile-app-v1.9.4-b60-armeabi-v7a.apk
+ec93d314a03a7c8fa6bafe66d4f62298  mobile-app-v1.9.4-b60-universal.apk
+790708585cd798300126674bb99ed554  mobile-app-v1.9.4-b60-x86.apk
+4a72fe6e5019f10a0dab6bffb81c562e  mobile-app-v1.9.4-b60-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
