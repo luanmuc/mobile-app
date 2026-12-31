@@ -1,3 +1,5 @@
+**R148：批次 1（A 组 5 套：`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`、`candy_ribbon`）补跑——罩杯丰满 + 皮肤质感/电影感光影 + 薄纱透视（14/25 成功：`violet_beach` 5 张、`peach_candy` 上横条/下横条/播放栏、`sea_maid` 下横条/播放栏、`twin_pearl` 上横条/播放栏、`candy_ribbon` 上横条/下横条；其余 11 张多次被拦保持原状）+ 胸搭在手臂上（10/10：5 套的上横条 + 播放栏）；12 个文件改动、6 张原图（`peach_candy`、`sea_maid`、`twin_pearl` 的主图 + 设置页）保持不动；重新裁切合成 `_play.jpg` 与 `_playerbar.jpg`；`_thumb`/`_sidebar` 固定原始图未动。**
+
 **R147：批次 2（B 组 5 套：`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`）20 个文件补跑——罩杯丰满（4 张新姿势 × 4 套共 16 张全部成功，`starlight_cat` 原图平胸未做；强句被拦改轻句）+ 质感优化（24/25：皮肤更细腻通透、柔和高光、电影感光影、保持 3D CG 渲染质感，薄纱图加「薄纱部分更轻薄通透」；`night_aqua` 主图 3 次被拦保留聚拢版；`pool_silver` 上横条方图补边）+ 胸搭在手臂上（上横条 4 张 + 播放栏 4 张；`night_aqua` 播放栏改轻句通过；`pool_silver` 上横条方图补边）；重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
 #**R146：批次 2（B 组 5 套：`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`）20 个文件——先以头部裁切参考 + 原服装描述重绘 4 张新姿势（设置页侧身回眸 / 上横条俯卧托腮 / 下横条仰躺 / 播放栏侧卧，20/20 成功；主图沿用原图），再 3D CG 渲染化（24/25，`night_aqua` 主图 3 次被拦保留原图底图）+ 文胸承托聚拢（25/25，`pool_silver` 上横条用 2016×2016 方图补边绕过 `pre bottom line`）；重新裁切合成 `_play.jpg`（上横条 900×522 整图缩放 + 下横条 900×336 居中带裁切 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
@@ -23,7 +25,7 @@
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R147 / 2026-12-31）
+## 当前状态（R148 / 2026-12-31）
 
 **R144：10 套主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`snow_cat`、`violet_night`、`sakura_bunny`、`twin_tide`、`azure_noir`）共 49 张（每套主图/设置页/播放页/播放栏，`cream_wolf` 主图被拦保持 R143 版）统一做 3D CG 渲染化（整张提示词 + 单点链，上下横条用方图补边绕过审核）+ 文胸承托聚拢（整段提示词 + 短句小步），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
