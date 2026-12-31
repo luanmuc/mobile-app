@@ -1,3 +1,14 @@
+## [20 套主题光影复查：缺 CG 光影的 6 张补做（R149）] `src/theme/themes/images/*`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **原因**：用户要求复查 20 套主题图片的光影效果，看还有没有需要补的 CG 感光影。逐套核对后，前 10 套（R144）与批次 2（R146/R147）均已做过 3D CG / 质感光影，缺口集中在批次 1 与 `night_aqua` 主图：共 12 张从未拿到 3D CG 光影。
+- **补做（6 张成功）**：`violet_beach` 主图、设置页、播放栏，`twin_pearl` 主图，`candy_ribbon` 主图、设置页。提示词用单点光影句：「仅优化光影：明暗过渡更柔和、增加立体光影，3D CG 渲染质感，其余部分保持不变」「仅增加环境光染色：皮肤和环境带上柔和的光线反射，3D CG 渲染质感，其余部分保持不变」「仅给背景增加景深虚化：背景更柔和、有 3D CG 渲染的景深层次，主体保持清晰，其余部分保持不变」；`violet_beach` 设置页用的「仅给背景增加景深虚化…」一次通过。
+- **仍被拦 6 张保持原状**：`peach_candy` 主图 / 设置页、`sea_maid` 主图 / 设置页、`twin_pearl` 设置页、`night_aqua` 主图；本轮对每张共尝试「增强光影层次（电影感侧光 + 轮廓光）」「仅优化光影（立体光影）」「环境光染色」「景深虚化」「接触阴影 / 环境光遮蔽」5 种单点句，均被 output review / 输入拦截。
+- **改动文件**：6 个（`theme_violet_beach.jpg` / `_settings.jpg` / `_playerbar.jpg`、`theme_twin_pearl.jpg`、`theme_candy_ribbon.jpg` / `_settings.jpg`）。
+- **未动**：其余 19 套主题文件、`_thumb` / `_sidebar`、配置、代码、三语。
+- **文档**：同步 README、CUSTOM_CHANGELOG、AUDIT_PLAN / STRESS_PLAN、`docs/THEME_IMAGE_SOURCES.md`；三语仍 1043、TS/TSX 仍 519、`check_*.js` 仍 58、6b 仍 1337 条（计数型 538）、6c 51 脚本 / 798 条不变。
+
 ## [批次 1 补跑：罩杯丰满 + 质感光泽 + 薄纱透视 + 胸搭手臂（R148）] `src/theme/themes/images/*`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
