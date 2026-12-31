@@ -1,3 +1,23 @@
+## [新应用图标：星梦蓝猫（R159）] `android/app/src/main/res/mipmap-*`、`drawable-*/ic_launcher_background.png`、`mipmap-anydpi-v26/ic_launcher*.xml`、`drawable/ic_launcher_foreground.xml`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b64，推送后由 CI 递增）。
+
+- **起因**：用户要求基于「星梦蓝猫」启动图重新设计软件图标，不再使用旧图标。
+- **设计**：参考启动图中的白发猫耳少女身份与紫蓝星空背景，生成 1536×1536 新图标原画（白发猫耳、蓝紫眼睛、星空与发光音符，头像居中）；用原画本身做高斯虚化并压暗作为星空延展边，把主体缩放到画布 68% 居中融合，确保圆形/圆角矩形/自适应图标裁切下猫耳与头部完整保留；未使用文字、边框与水印。
+- **资源**：替换 5 个密度 `mipmap-*/ic_launcher.png`（48/72/96/144/192）与 `ic_launcher_round.png`（圆形透明遮罩）；新增 `drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_background.png`（108/162/216/324/432，自适应 108dp 背景层整幅画面）；`mipmap-anydpi-v26/ic_launcher.xml` / `ic_launcher_round.xml` 改为背景层位图 + 透明前景层 `drawable/ic_launcher_foreground.xml`；删除旧 `drawable/ic_launcher_foreground.png` 与 `values/ic_launcher_background.xml`（旧 #E8F4F8 底色）。
+- **未动**：启动图、JS、20 套主题背景图与遮罩、人物服装、三语、脚本、`publish/**` 版本文件。图标仅作为本地开发资源，尚未推送。
+- **验证**：Android XML 全部通过 XML 解析；本机无 Android SDK，Gradle 资源合并与真机桌面效果由 CI Build 验证；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败；计数：TS/TSX 521、三语 1043、`check_*.js` 58、6b 1339（计数型 540）、6c 51/798 不变。
+
+## [启动图铺满全屏修复（R158）] `android/app/src/main/res/values/styles.xml`、`values-v31/styles.xml`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b64，推送后由 CI 递增）。
+
+- **起因**：用户反馈 v1.9.4-b64 启动图没有铺满全屏，顶部通知栏（状态栏）区域空着。
+- **原因**：`AppTheme` 只设置了 `android:windowBackground`，没有把窗口背景交给状态栏区域；系统默认状态栏不透明，启动窗口绘制在状态栏下方，导致顶部留出一条空区；刘海屏也未声明延伸到挖孔区域。
+- **做法**：在 `values/styles.xml` 与 `values-v31/styles.xml` 的 `AppTheme` 增加 `android:windowDrawsSystemBarBackgrounds=true`、`android:statusBarColor=@android:color/transparent`、`android:navigationBarColor=@android:color/transparent`、`android:windowLightStatusBar=false`、`android:windowLayoutInDisplayCutoutMode=shortEdges`，让启动窗口背景延伸到状态栏、刘海与导航栏区域；`windowSplashScreenBackground=@color/launch_background`（`#7E84EF`）保留用于 Android 12+ 系统启动屏兜底。应用进入首页后状态栏/导航栏颜色仍由原有 RN 导航与 StatusBar 配置接管，未改 JS。
+- **未动**：启动图文件、JS 初始化、20 套主题背景图与遮罩透明度、人物服装、三语、脚本、`publish/**` 版本文件。
+- **验证**：Android XML 全部通过 XML 解析；本机无 Android SDK，Gradle 资源合并与真机启动观感由 CI Build 验证；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败；计数：TS/TSX 521、三语 1043、`check_*.js` 58、6b 1339（计数型 540）、6c 51/798 不变。
+
 ## [冷启动启动图改版（R157）] `android/app/src/main/res/drawable/splash_background.xml`、`drawable-nodpi/splash_background_image.webp`、`values/styles.xml`、`values-v31/styles.xml`、`values/colors.xml`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4-b63，推送后由 CI 递增）。

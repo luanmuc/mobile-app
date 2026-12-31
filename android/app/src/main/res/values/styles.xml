@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
@@ -6,6 +6,12 @@
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
         <!-- 冷启动窗口背景：显示「星梦蓝猫」启动图，React Native 初始化完成前由它承接 -->
         <item name="android:windowBackground">@drawable/splash_background</item>
+        <!-- 启动窗口延伸到状态栏 / 刘海 / 导航栏区域，让启动图铺满全屏（R158） -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
     </style>
 
 </resources>
