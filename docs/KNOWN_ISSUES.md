@@ -67,7 +67,7 @@
 
 | K57 | **下载功能审计 D1~D18**（并发代次/FileProvider 自定义目录/权限预检/重试范围/授权联动/健康 context/文件冲突/空间目标卷/重启开关/UI 滚动等） | 暂停恢复竞态、旧 job 删新 part、未授权占用队列、错误重试、自定义目录分享失败、标签缺失等 | `core/downloadManager.ts` 等 | ✅ 2026-12-23 全量修复（本地单提交，未推送）：`probe_download_fixes.js` 15/0，`check_download_*` 与 `check_file_name_template_runtime` 全绿，详见 `CUSTOM_CHANGELOG.md` 顶部与 `DOWNLOAD_DESIGN.md` |
 
-| K58 | **冷启动约 0.5 秒白屏**（用户反馈）：`AppTheme` 未设 `android:windowBackground`，系统启动窗口默认白底；RNN `NavigationActivity` 先挂透明默认根 View，RN 要等完整初始化后才 push 首页，期间露出白底 | 每次冷启动先闪约 0.5 秒白屏，被误认为卡顿；不影响功能与性能 | `android/app/src/main/res/values/styles.xml` + `values/colors.xml` + `values-v31/styles.xml` | ✅ R156 已修（最小原生改动）：`launch_background=#4DAF7C` 品牌绿，`AppTheme` 设 `android:windowBackground`，Android 12+ 同时设 `android:windowSplashScreenBackground`；不改 JS 初始化、主题背景图、遮罩透明度与人物服装；XML 语法通过 + preflight 全绿，Gradle 合并与真机启动由 CI/真机验证 |
+| K58 | **冷启动约 0.5 秒白屏**（用户反馈）：`AppTheme` 未设 `android:windowBackground`，系统启动窗口默认白底；RNN `NavigationActivity` 先挂透明默认根 View，RN 要等完整初始化后才 push 首页，期间露出白底 | 每次冷启动先闪约 0.5 秒白屏，被误认为卡顿；不影响功能与性能 | `android/app/src/main/res/values/styles.xml` + `values/colors.xml` + `values-v31/styles.xml` | ✅ R156 已修白屏（纯品牌绿窗口背景）；因纯色被反馈为「卡绿屏」，R157 改为固定启动图：使用 17 号主题「星梦蓝猫」侧边栏原图（`splash_background_image.webp`，fill 铺满），`launch_background=#7E84EF` 从启动图取色供 Android 12+ 系统启动屏兜底；未改 JS 初始化、主题背景图、遮罩透明度与人物服装；XML 语法通过 + preflight 全绿，Gradle 合并与真机启动由 CI/真机验证 |
 
 ## 维护规则
 

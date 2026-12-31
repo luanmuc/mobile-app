@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 冷启动窗口/Android 12+ 系统启动屏背景色（与应用主色同色系，避免启动瞬间白屏） -->
-    <color name="launch_background">#4DAF7C</color>
+    <!-- 启动阶段兜底底色 / Android 12+ 系统启动屏背景色（取自「星梦蓝猫」启动图顶部夜空紫蓝） -->
+    <color name="launch_background">#7E84EF</color>
 </resources>

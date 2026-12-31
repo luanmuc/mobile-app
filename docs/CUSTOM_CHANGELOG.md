@@ -1,3 +1,12 @@
+## [冷启动启动图改版（R157）] `android/app/src/main/res/drawable/splash_background.xml`、`drawable-nodpi/splash_background_image.webp`、`values/styles.xml`、`values-v31/styles.xml`、`values/colors.xml`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b63，推送后由 CI 递增）。
+
+- **起因**：R156 用纯品牌绿背景消除了白屏，但用户反馈变成约 0.5 秒“卡绿屏”，希望改为启动图。用户从 17 号主题「星梦蓝猫」的界面图中选定最后一张（侧边栏原图 `theme_starlight_cat_sidebar.webp`，1056×2336）作为启动图。
+- **做法**：把所选插画复制为 `res/drawable-nodpi/splash_background_image.webp`（不重新编码），新增 `res/drawable/splash_background.xml` 以 `bitmap gravity=fill` 铺满启动窗口；`AppTheme` 的 `android:windowBackground` 从纯色改为 `@drawable/splash_background`；`launch_background` 改为取自启动图顶部夜空的紫蓝色 `#7E84EF`，Android 12+ 的 `windowSplashScreenBackground` 使用该色兜底（系统启动屏结束后启动窗口显示完整插画）。
+- **未动**：JS 初始化流程、20 套主题背景图与遮罩透明度、人物服装、三语、脚本、`publish/**` 版本文件；不改主题启动图自动同步逻辑（固定为这一张启动图）。
+- **验证**：Android XML 全部通过 XML 解析；WebP 原图未重编码（335,174 bytes）；本机无 Android SDK，Gradle 资源合并与真机启动观感由 CI Build 验证；`npx tsc --noEmit` 0 错；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败；计数：TS/TSX 521、三语 1043、`check_*.js` 58、6b 1339（计数型 540）、6c 51/798 不变（仅新增 Android 启动图资源）。
+
 ## [冷启动白屏修复（R156）] `android/app/src/main/res/values/styles.xml`、`values/colors.xml`、`values-v31/styles.xml`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4-b62，推送后由 CI 递增）。

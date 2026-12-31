@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 冷启动启动图：使用「星梦蓝猫」侧边栏插画铺满启动窗口（与手机竖屏比例接近，fill 铺满） -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="fill"
+    android:src="@drawable/splash_background_image" />
