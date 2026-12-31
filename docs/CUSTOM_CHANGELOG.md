@@ -1,3 +1,12 @@
+## [底部播放栏三按钮改为完全透明图标（R161）] `src/components/player/PlayerBar/index.tsx`、`src/components/player/PlayerBar/components/ControlBtn.tsx`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b66，推送后由 CI 递增）。
+
+- **起因**：用户反馈底部播放栏只需要看见三个小按钮（三枚图标），半透明的胶囊托盘与按钮玻璃体、高光、投影都做成完全透明看不见，但保留原来大按钮的可点击区域。
+- **做法**：`PlayerBar` 胶囊托盘 `backgroundColor` 由 `rgba(255, 255, 255, 0.10)` 改为 `transparent`（描边/阴影/elevation 保持 0）；`ControlBtn` 的 `glass` 分支移除 0.14/0.20 白色玻璃底、顶部两段高光带、左上反光斑、投影与玻璃样式，改为 `transparentButtonStyle`：保留原 `flexGrow/flexShrink/flexBasis`、36/40 高度与圆角点击区，仅 `backgroundColor: 'transparent'` 并保留按压缩放反馈（`activeOpacity=0.45`）；三枚图标尺寸（24/26）与配色不变。
+- **未动**：播放栏容器布局/背景图/遮罩浓度、进度条、专辑图与文字、主题色板、20 套背景图、三语、其他页面播放控制按钮。
+- **验证**：`npx tsc --noEmit` 0 错；改动 2 文件 ESLint 0 error；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败；计数不变（TS/TSX 522、三语 1046、脚本 58、6b 1340、6c 51/798）。
+
 ## [主题功能 8 项缺陷修复（R160）] `src/theme/themes/textPalettes.ts`、`src/theme/themes/index.ts`、`src/store/theme/SurfaceTextTheme.tsx`、`src/components/PageContent.tsx`、`src/core/init/common.ts`、`src/core/init/theme.ts`、`src/navigation/index.ts`、`src/screens/Home/Horizontal/Aside.tsx`、`src/screens/Home/Vertical/DrawerNav.tsx`、主题设置/弹窗/播放栏/播放页、三语、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4-b65，推送后由 CI 递增）。

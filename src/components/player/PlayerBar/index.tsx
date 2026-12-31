@@ -66,8 +66,8 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
         <BarProgress isHome={isHome} />
         <View style={{
           ...styles.capsule,
-          // 胶囊托盘改极淡的透明玻璃底（0.10）：去掉原来的 0.9 浅色底、描边和阴影，背景图能透出来
-          backgroundColor: 'rgba(255, 255, 255, 0.10)',
+          // 胶囊托盘完全透明：只保留三枚图标的视觉与大点击区，不再显示任何托盘/玻璃底
+          backgroundColor: 'transparent',
           borderWidth: 0,
           elevation: 0,
           shadowOpacity: 0,
