@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R147 变更（2026-12-31，本地提交待推送）**：批次 2（B 组 5 套）20 个文件补跑「罩杯丰满（16/16）+ 质感优化（24/25）+ 胸搭在手臂上（上横条 4 + 播放栏 4）」，衣服颜色/脸型/构图不变，重新裁切合成 `_play.jpg` / `_playerbar.jpg`；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。
 > **R146 变更（2026-12-31，本地提交待推送）**：批次 2（B 组 5 套：`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`）20 个文件——头部参考重绘新姿势（20/20）+ 3D CG 渲染化（24/25，`night_aqua` 主图被拦保留原图）+ 文胸承托聚拢（25/25，`pool_silver` 上横条方图补边），重新裁切合成 `_play.jpg` / `_playerbar.jpg`；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语 1043、TS/TSX 519、脚本 58、6b 1337 不变。
 > **R145 变更（2026-12-31，本地提交待推送）**：批次 1（A 组 5 套：`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`、`candy_ribbon`）25 张主题图先 3D CG 渲染化再文胸承托聚拢（上下横条用 900×900 镜像补边方图出图再裁回；每阶段 3 次止损），19 张有改动、6 张保持原图，实际写入仓库 14 个文件并重新裁切合成 `_play.jpg` / `_playerbar.jpg`；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语 1043、TS/TSX 519、脚本 58、6b 1337 不变。
 > **R144 变更（2026-12-31，本地提交待推送）**：10 套主题 49 张主题图（主图/设置页/播放页/播放栏，`cream_wolf` 主图保留原版）统一做 3D CG 渲染化 + 文胸承托聚拢并重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语 1043、TS/TSX 519、脚本 58、6b 1337 不变。
