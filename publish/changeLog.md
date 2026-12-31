@@ -2,15 +2,21 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- 416a78e3 feat(theme): 10套主题3D CG渲染质感+胸部承托聚拢（R144，cream_wolf主图保持原版）
+- 071a04dc feat(theme): 主题图片原件备份+编译件换WebP q85（R151）
+- 65f23418 feat(theme): 被拦6张改走本地后期光影增强（R150）
+- 35459a98 feat(theme): 20套主题光影复查，6张补CG光影（R149）
+- 3ef87af0 feat(theme): 批次1 5套主题补跑罩杯丰满+质感光泽+薄纱透视+胸搭手臂（R148）
+- 6012f05a feat(theme): 批次2 5套主题补跑罩杯丰满+质感优化+胸搭手臂（R147）
+- 37b2ba1b feat(theme): 批次2 5套主题新姿势重绘+3D CG渲染质感+胸部承托聚拢（R146）
+- 7873535f feat(theme): 批次1 5套主题3D CG渲染质感+胸部承托聚拢（R145，6张保持原图）
 
 ### File MD5
 ```
-e480a638543e0c4fc709346122b9c507  mobile-app-v1.9.4-b46-arm64-v8a.apk
-4dd3caab4b932b99d3d6e3fa812647f5  mobile-app-v1.9.4-b46-armeabi-v7a.apk
-e3aaaf13dcb93cb39563dab823b39f13  mobile-app-v1.9.4-b46-universal.apk
-cefc909e0eb98dadffc72c2fb7f0e2a6  mobile-app-v1.9.4-b46-x86.apk
-71bfecba5cd098c854ec6ce1c228e314  mobile-app-v1.9.4-b46-x86_64.apk
+82a5095964f0dbd811fda131d51bf23c  mobile-app-v1.9.4-b47-arm64-v8a.apk
+f7b2414aae96944d66445db43f36bb49  mobile-app-v1.9.4-b47-armeabi-v7a.apk
+72c8e4ecba476b78bed1a2e90359c117  mobile-app-v1.9.4-b47-universal.apk
+3e28fab9e2898821625762f447182105  mobile-app-v1.9.4-b47-x86.apk
+000f6381b2917c05d67eacd89dae68ce  mobile-app-v1.9.4-b47-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
