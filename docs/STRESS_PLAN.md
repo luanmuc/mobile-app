@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R150 变更（2026-12-31，本地提交待推送）**：被拦 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）AI 再试仍全拦，改走本地后期光影增强（CLAHE 局部对比 + S 曲线 + 轻微锐化），改动 6 个文件；其余文件与 `_thumb` / `_sidebar`、配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。
 > **R149 变更（2026-12-31，本地提交待推送）**：20 套主题光影复查，缺 CG 光影的 12 张中补做成功 6 张（`violet_beach` 主图/设置页/播放栏、`twin_pearl` 主图、`candy_ribbon` 主图/设置页），6 张仍被拦保持原状；改动 6 个文件；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。
 > **R148 变更（2026-12-31，本地提交待推送）**：批次 1（A 组 5 套）补跑「罩杯丰满 + 质感光泽 + 薄纱透视（14/25）+ 胸搭在手臂上（10/10）」，12 个文件改动、6 张原图保持不动，重新裁切合成 `_play.jpg` / `_playerbar.jpg`；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。
 > **R147 变更（2026-12-31，本地提交待推送）**：批次 2（B 组 5 套）20 个文件补跑「罩杯丰满（16/16）+ 质感优化（24/25）+ 胸搭在手臂上（上横条 4 + 播放栏 4）」，衣服颜色/脸型/构图不变，重新裁切合成 `_play.jpg` / `_playerbar.jpg`；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。

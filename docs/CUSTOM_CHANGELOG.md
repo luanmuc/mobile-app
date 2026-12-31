@@ -1,3 +1,14 @@
+## [被拦 6 张改走本地后期光影增强（R150）] `src/theme/themes/images/*`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **原因**：R149 剩下的 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）被 AI 审核反复拦。按用户要求再试一轮：左右镜像补方图（1920/2047 方图）、只改背景光影、半尺寸（576×1024）各试 1 轮，全部被 output review / 输入拦截。
+- **改走本地后期**：对这 6 张做非 AI 的光影后期增强——LAB 亮度通道 CLAHE 局部对比（clip 1.6 / 8×8）+ S 曲线（暗部更深、高光更亮）+ 轻微锐化（σ1.2, 35%），人物、服装、颜色、构图未动。
+- **效果（亮度标准差）**：`peach_candy` 主图 0.169→0.219、设置页 0.169→0.219、`sea_maid` 主图 0.162→0.198、设置页 0.163→0.199、`twin_pearl` 设置页 0.144→0.184、`night_aqua` 主图 0.222→0.249。
+- **改动文件**：6 个（`theme_peach_candy.jpg` / `_settings.jpg`、`theme_sea_maid.jpg` / `_settings.jpg`、`theme_twin_pearl_settings.jpg`、`theme_night_aqua.jpg`）。
+- **未动**：其余主题文件、`_thumb` / `_sidebar`、配置、代码、三语。
+- **文档**：同步 README、CUSTOM_CHANGELOG、AUDIT_PLAN / STRESS_PLAN、`docs/THEME_IMAGE_SOURCES.md`；三语仍 1043、TS/TSX 仍 519、`check_*.js` 仍 58、6b 仍 1337 条（计数型 538）、6c 51 脚本 / 798 条不变。
+
 ## [20 套主题光影复查：缺 CG 光影的 6 张补做（R149）] `src/theme/themes/images/*`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

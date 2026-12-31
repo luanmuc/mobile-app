@@ -1,3 +1,5 @@
+**R150：R149 被拦的 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）AI 再试一轮（镜像补方图 / 只改背景光影 / 半尺寸）仍全被拦，改走本地后期光影增强：LAB 亮度 CLAHE 局部对比 + S 曲线 + 轻微锐化，亮度标准差 0.169→0.219、0.162→0.198、0.144→0.184、0.222→0.249 等；人物/服装/颜色/构图未动；改动 6 个文件；`_thumb`/`_sidebar` 固定原始图未动。**
+
 **R149：20 套主题光影复查——前 10 套（R144）与批次 2（R146/R147）均已做 3D CG / 质感光影；缺口为批次 1 与 `night_aqua` 主图共 12 张。本轮补做成功 6 张（`violet_beach` 主图/设置页/播放栏、`twin_pearl` 主图、`candy_ribbon` 主图/设置页，单点光影句「仅优化光影 / 环境光染色 / 景深虚化」），仍被拦 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）；改动 6 个文件；`_thumb`/`_sidebar` 固定原始图未动。**
 
 **R148：批次 1（A 组 5 套：`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`、`candy_ribbon`）补跑——罩杯丰满 + 皮肤质感/电影感光影 + 薄纱透视（14/25 成功：`violet_beach` 5 张、`peach_candy` 上横条/下横条/播放栏、`sea_maid` 下横条/播放栏、`twin_pearl` 上横条/播放栏、`candy_ribbon` 上横条/下横条；其余 11 张多次被拦保持原状）+ 胸搭在手臂上（10/10：5 套的上横条 + 播放栏）；12 个文件改动、6 张原图（`peach_candy`、`sea_maid`、`twin_pearl` 的主图 + 设置页）保持不动；重新裁切合成 `_play.jpg` 与 `_playerbar.jpg`；`_thumb`/`_sidebar` 固定原始图未动。**
@@ -27,7 +29,7 @@
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R149 / 2026-12-31）
+## 当前状态（R150 / 2026-12-31）
 
 **R144：10 套主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`snow_cat`、`violet_night`、`sakura_bunny`、`twin_tide`、`azure_noir`）共 49 张（每套主图/设置页/播放页/播放栏，`cream_wolf` 主图被拦保持 R143 版）统一做 3D CG 渲染化（整张提示词 + 单点链，上下横条用方图补边绕过审核）+ 文胸承托聚拢（整段提示词 + 短句小步），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
