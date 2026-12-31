@@ -1,3 +1,13 @@
+## [主题图片原件备份 + 编译改用 WebP q85（R151）] `src/theme/themes/images/*`、`src/theme/themes/index.ts`、`assets-backup/`、`scripts/`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **原因**：20 套主题（每套 6 张）加完后安装包变大；用户要求「先把当前原图/定稿备份进仓库、备份不参与编译，再用 WebP 压缩版编译」。
+- **原图备份**：`src/theme/themes/images/*.jpg` 全部 122 张（20 套主题 120 张 + `china_ink` 主图/缩略图）原样复制到 `assets-backup/theme-originals/`（38 MB）；在 `metro.config.js` 的 `resolver.blockList` 里排除 `assets-backup/`，不参与打包、不进 APK。
+- **转 WebP**：同目录生成同名 `.webp`（q85，PIL；38.5 MB → 16.2 MB，-58%，分辨率与内容未改），删除仓库内 `.jpg` 编译件；`src/theme/themes/index.ts` 的 122 处 `require('./images/xxx.jpg')` 改为 `.webp`（`BG_IMAGES` 等映射的**键名仍保持 `xxx.jpg` 逻辑名**，`themes.ts` / `createThemes.js` 配置零改动）。
+- **门禁**：`scripts/check_truth_gates.js` 的 G28 改为按 `.webp`（或 `.jpg`）检查资源与映射；新增 `scripts/theme_images_webp.py`（`backup` / `convert` / `verify` 三个子命令）。
+- **文档**：`src/theme/themes/images/README.md`、README、CUSTOM_CHANGELOG、AUDIT_PLAN / STRESS_PLAN、`docs/THEME_IMAGE_SOURCES.md`；三语仍 1043、TS/TSX 仍 519、`check_*.js` 仍 58、6b 仍 1337 条（计数型 538）、6c 51 脚本 / 798 条不变。
+
 ## [被拦 6 张改走本地后期光影增强（R150）] `src/theme/themes/images/*`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

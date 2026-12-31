@@ -8,6 +8,8 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config')
  */
 const config = {
   resolver: {
+    // 原图备份目录（各主题未压缩 .jpg 原件）不参与打包
+    blockList: [/assets-backup[\\/].*/],
     extraNodeModules: {
       // crypto: require.resolve('react-native-quick-crypto'),
       // stream: require.resolve('stream-browserify'),

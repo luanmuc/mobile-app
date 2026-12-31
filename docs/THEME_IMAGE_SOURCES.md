@@ -1,3 +1,5 @@
+**R151：编译用主题图片改为 WebP q85（122 张，38.5 MB → 16.2 MB），原件（.jpg）备份在 `assets-backup/theme-originals/` 且不参与打包；`src/theme/themes/index.ts` 的 require 指向同名 `.webp`，映射键名仍为 `.jpg` 逻辑名；下文所有 `.jpg` 文件均指逻辑名，仓库内实际编译件为 `.webp`。**
+
 **R150：R149 被拦的 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）AI 再试一轮（镜像补方图 / 只改背景光影 / 半尺寸）仍全被拦，改走本地后期光影增强：LAB 亮度 CLAHE 局部对比 + S 曲线 + 轻微锐化，亮度标准差 0.169→0.219、0.162→0.198、0.144→0.184、0.222→0.249 等；人物/服装/颜色/构图未动；改动 6 个文件；`_thumb`/`_sidebar` 固定原始图未动。**
 
 **R149：20 套主题光影复查——前 10 套（R144）与批次 2（R146/R147）均已做 3D CG / 质感光影；缺口为批次 1 与 `night_aqua` 主图共 12 张。本轮补做成功 6 张（`violet_beach` 主图/设置页/播放栏、`twin_pearl` 主图、`candy_ribbon` 主图/设置页，单点光影句「仅优化光影 / 环境光染色 / 景深虚化」），仍被拦 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）；改动 6 个文件；`_thumb`/`_sidebar` 固定原始图未动。**
@@ -29,7 +31,7 @@
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R150 / 2026-12-31）
+## 当前状态（R151 / 2026-12-31）
 
 **R144：10 套主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`snow_cat`、`violet_night`、`sakura_bunny`、`twin_tide`、`azure_noir`）共 49 张（每套主图/设置页/播放页/播放栏，`cream_wolf` 主图被拦保持 R143 版）统一做 3D CG 渲染化（整张提示词 + 单点链，上下横条用方图补边绕过审核）+ 文胸承托聚拢（整段提示词 + 短句小步），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 

@@ -231,16 +231,18 @@ try {
       const file = `theme_${id}_${surface}.jpg`
       const field = surface === 'playerbar' ? 'playerbar-bg-image' : `${surface}-bg-image`
       if (!create.includes(`'${field}': '${file}'`)) missingConfig.push(file)
-      if (!fs.existsSync(path.join(root, `src/theme/themes/images/${file}`))) missingFile.push(file)
-      if (!index.includes(`'${file}': require('./images/${file}')`)) missingMap.push(file)
+      if (!fs.existsSync(path.join(root, `src/theme/themes/images/${file}`)) && !fs.existsSync(path.join(root, `src/theme/themes/images/${file.replace(/\.jpg$/, '.webp')}`))) missingFile.push(file)
+      if (!index.includes(`'${file}': require('./images/${file.replace(/\.jpg$/, '.webp')}')`) && !index.includes(`'${file}': require('./images/${file}')`)) missingMap.push(file)
     }
   }
   const missingThumbFile = []
   const missingThumbMap = []
   for (const id of ['china_ink', ...ids]) {
     const file = id === 'china_ink' ? 'china_ink_thumb.jpg' : `theme_${id}_thumb.jpg`
-    if (!fs.existsSync(path.join(root, `src/theme/themes/images/${file}`))) missingThumbFile.push(file)
-    if (!new RegExp(`(?:'${id}'|\\b${id}\\b): require\\('./images/${file}'\\)`).test(index)) missingThumbMap.push(file)
+    const webpFile = file.replace(/\.jpg$/, '.webp')
+    if (!fs.existsSync(path.join(root, `src/theme/themes/images/${file}`)) && !fs.existsSync(path.join(root, `src/theme/themes/images/${webpFile}`))) missingThumbFile.push(file)
+    const thumbRe = new RegExp(`(?:'${id}'|\\b${id}\\b): require\\('./images/(?:${file.replace('.', '\\.')}|${webpFile.replace('.', '\\.')})'\\)`)
+    if (!thumbRe.test(index)) missingThumbMap.push(file)
   }
   const hasThemeThumbs = /BG_THUMB_IMAGES/.test(index) && /BG_THUMB_IMAGES\[id\]/.test(themePicker) &&
     /resizeMethod="resize"/.test(themePicker) && !/BG_IMAGES\[/.test(themePicker)
