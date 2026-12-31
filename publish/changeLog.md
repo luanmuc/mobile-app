@@ -2,15 +2,17 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- af23464d fix(theme): 5套播放页下横条由竖构图半身像改回横构图全身（半躺+道具+薄纱，R153）
+- 5d3a8d6c feat(theme): 20套主题设置页各自文字色板（撤掉白底板）
+- e0285edf docs: 同步音源指南至 v10.17.0
+- 0c4d0f16 chore: 清理 b60 更新日志里的占位提交行（发布信息修正）
 
 ### File MD5
 ```
-031f4bb6203b97275bf55a1602315cab  mobile-app-v1.9.4-b60-arm64-v8a.apk
-513bb992ecdccf8e9142ed0e787564cc  mobile-app-v1.9.4-b60-armeabi-v7a.apk
-ec93d314a03a7c8fa6bafe66d4f62298  mobile-app-v1.9.4-b60-universal.apk
-790708585cd798300126674bb99ed554  mobile-app-v1.9.4-b60-x86.apk
-4a72fe6e5019f10a0dab6bffb81c562e  mobile-app-v1.9.4-b60-x86_64.apk
+f3873d23d85dab312595cd6de9840305  mobile-app-v1.9.4-b61-arm64-v8a.apk
+09fabf96343cc3e1dc23ae7acf3b520a  mobile-app-v1.9.4-b61-armeabi-v7a.apk
+76e1489d186ee3b95cdf33cc8ff18080  mobile-app-v1.9.4-b61-universal.apk
+b017d059d782e1346ac4bde6030d7221  mobile-app-v1.9.4-b61-x86.apk
+b3e5417b66fb5c8c0bee7288cb765838  mobile-app-v1.9.4-b61-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
