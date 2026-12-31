@@ -65,10 +65,13 @@ export default memo(({ isHome = false }: { isHome?: boolean }) => {
         <BarProgress isHome={isHome} />
         <View style={{
           ...styles.capsule,
-          backgroundColor: theme['skin-capsule-background'] ?? theme['c-primary-alpha-900'],
-          borderColor: theme['skin-control-border-color'] ?? theme['c-primary-alpha-800'],
+          // 胶囊托盘改极淡的透明玻璃底（0.10）：去掉原来的 0.9 浅色底、描边和阴影，背景图能透出来
+          backgroundColor: 'rgba(255, 255, 255, 0.10)',
+          borderWidth: 0,
+          elevation: 0,
+          shadowOpacity: 0,
         }}>
-          <ControlBtn size={CONTROL_SIZE} playSize={PLAY_SIZE} iconSize={CONTROL_ICON} playIconSize={PLAY_ICON} variant='filled' playVariant='filled' grow={1} playGrow={1.15} />
+          <ControlBtn size={CONTROL_SIZE} playSize={PLAY_SIZE} iconSize={CONTROL_ICON} playIconSize={PLAY_ICON} variant='glass' playVariant='glass' grow={1} playGrow={1.15} />
         </View>
       </ImageBackground>
     )

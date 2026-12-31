@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R152 变更（2026-12-31，本地提交待推送）**：底部播放栏胶囊托盘改 0.10 透明玻璃底（去描边/阴影），三个控制按钮改「水晶透明玻璃」变体（玻璃体 0.14 / 0.20 + 顶部两段高光带 0.41→0.24 / 0.47→0.28 + 左上反光斑 0.50 / 0.55 + elevation 3 投影，无实心底无描边），播放栏背景图可透出；其余组件、配置、图片、三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。
 > **R151 变更（2026-12-31，本地提交待推送）**：主题图片原件备份 `assets-backup/theme-originals/`（不参与编译），编译件换 WebP q85（38.5→16.2 MB），`index.ts` require 改 `.webp`，G28 门禁适配；`_thumb` / `_sidebar`、配置/代码逻辑、三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。
 > **R150 变更（2026-12-31，本地提交待推送）**：被拦 6 张（`peach_candy` 主图/设置页、`sea_maid` 主图/设置页、`twin_pearl` 设置页、`night_aqua` 主图）AI 再试仍全拦，改走本地后期光影增强（CLAHE 局部对比 + S 曲线 + 轻微锐化），改动 6 个文件；其余文件与 `_thumb` / `_sidebar`、配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。
 > **R149 变更（2026-12-31，本地提交待推送）**：20 套主题光影复查，缺 CG 光影的 12 张中补做成功 6 张（`violet_beach` 主图/设置页/播放栏、`twin_pearl` 主图、`candy_ribbon` 主图/设置页），6 张仍被拦保持原状；改动 6 个文件；`_thumb` / `_sidebar` 与配置/代码/三语未动；压测面沿用 `npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates` 与文档一致性；三语仍 1043、TS/TSX 仍 519、脚本仍 58、6b 1337（计数型 538）、6c 51/798。

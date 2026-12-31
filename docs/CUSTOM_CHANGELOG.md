@@ -1,3 +1,13 @@
+## [底部播放栏三按钮改水晶透明玻璃（R152）] `src/components/player/PlayerBar/index.tsx`、`src/components/player/PlayerBar/components/ControlBtn.tsx`、文档 - 2026-12-31
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
+
+- **原因**：播放栏三按钮（上一首 / 播放 / 下一首）原是实心按钮 + 0.9 不透明胶囊底，压在播放栏背景图的人物身上把图挡住了。先试过「透明底 + 描边」，又试过纯白薄玻璃，用户看过 4 个编号方案后选定「方案 4 水晶玻璃」并要求再透明一些。
+- **`ControlBtn` 新增 `glass` 变体**（`variant` / `playVariant` 联合类型加 `'glass'`，原 `plain` / `filled` 路径一行未改，其它调用点不受影响）：`glassButtonStyle` 玻璃体很薄 —— 两侧 `rgba(255,255,255,0.14)`、播放键 `0.20`，`overflow:'hidden'` + `elevation 3` 投影，无实心品牌色、无描边；按钮内叠 `GlassLayers`：顶部高光带（高度 42%，两侧 0.41 / 播放键 0.47）+ 第二段过渡高光（42%–60%，两侧 0.24 / 播放键 0.28）+ 左上角椭圆反光斑（宽 30% / 高 22%，两侧 0.50 / 播放键 0.55），高光带由父级圆角裁切；图标用主题色（两侧 `skin-control-icon-color`、播放键 `skin-play-background`）。
+- **胶囊托盘**：`backgroundColor` 由 `skin-capsule-background`（0.90~0.94 浅色）改为 `rgba(255,255,255,0.10)`，去掉 1dp 描边与阴影（`borderWidth: 0`、`elevation: 0`、`shadowOpacity: 0`）；播放栏调用改传 `variant='glass' playVariant='glass'`。
+- **未动**：播放栏布局/尺寸（胶囊 64% × 44、按钮 36 / 40）、图标尺寸、进度条、背景图与遮罩浓度、`createThemes.js` 20 套皮肤色、其它组件、配置、图片、三语。
+- **验证**：`npx tsc --noEmit` 0 错；`npx eslint` 改动 2 文件 0 告警；`node scripts/check_docs_consistency.js` 通过；`node scripts/check_truth_gates.js` 全部一致。
+
 ## [主题图片原件备份 + 编译改用 WebP q85（R151）] `src/theme/themes/images/*`、`src/theme/themes/index.ts`、`assets-backup/`、`scripts/`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。
