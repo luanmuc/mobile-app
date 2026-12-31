@@ -29,7 +29,7 @@ export default memo(({ disabled, onPress, children, style, textSize = 14 }: Butt
       onPress={onPress}
       disabled={disabled}
     >
-      <Text size={textSize} color={theme['c-button-font']}>{children}</Text>
+      <Text size={textSize} color={theme['settings-button-font']}>{children}</Text>
     </Button>
   )
 })

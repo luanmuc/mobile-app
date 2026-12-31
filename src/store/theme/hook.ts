@@ -1,6 +1,9 @@
-import { useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { ThemeContext } from './state'
 import settingState from '@/store/setting/state'
+
+/** 设置页作用域：true 时未显式指定颜色的 Text 默认使用当前主题的设置页主文字色 */
+export const SettingsTextContext = createContext(false)
 
 // export const useSetting = () => {
 //   const [setting, updateSetting] = useState(state.setting)

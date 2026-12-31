@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
 import { getUserTheme, saveUserTheme } from '@/utils/data'
 import themes from '@/theme/themes/themes'
+import { getSettingsTextPalette } from '@/theme/themes/settingsPalettes'
 import settingState from '@/store/setting/state'
 import themeState from '@/store/theme/state'
 import { isUrl } from '@/utils'
@@ -247,6 +248,8 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     if (!surfaceBgImg || !mainBackground) return extInfo['c-main-background']
     return scaleColorAlpha(mainBackground, opacity / 100)
   }
+  // 设置页不铺底板、不改背景图与遮罩透明度：按当前主题切换对应的设置页专用文字色板
+  const settingsPalette = getSettingsTextPalette(theme.id, theme.isDark)
 
   return {
     id: theme.id,
@@ -276,6 +279,13 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     'sidebar-bg-overlay-opacity': sidebarBgOpacity / 100,
     'play-main-background': scaleSurfaceMainBackground(playBgImg, playBgOpacity),
     'settings-main-background': scaleSurfaceMainBackground(settingsBgImg, settingsBgOpacity),
+    'settings-font-main': settingsPalette.main,
+    'settings-font-label': settingsPalette.label,
+    'settings-accent-font': settingsPalette.accent,
+    'settings-button-font': settingsPalette.button,
+    'settings-success-font': settingsPalette.success,
+    'settings-warning-font': settingsPalette.warning,
+    'settings-danger-font': settingsPalette.danger,
     'bg-image': bgImg,
     'playerbar-bg-image': playerBarBgImg,
     'sidebar-bg-image': sidebarBgImg,

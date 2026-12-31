@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { ScrollView, View } from 'react-native'
 import NavList from './NavList'
 import Main, { type MainType } from '../Main'
+import SettingsTextScope from '../components/SettingsTextScope'
 import { createStyle } from '@/utils/tools'
 import { BorderWidths } from '@/theme'
 import { useTheme } from '@/store/theme/hook'
@@ -32,14 +33,16 @@ export default () => {
 
   return (
     <View style={{ ...styles.container, borderTopColor: theme['c-border-background'] }}>
-      <View style={{ ...styles.nav, borderRightColor: theme['c-border-background'] }}>
+      <SettingsTextScope style={{ ...styles.nav, borderRightColor: theme['c-border-background'] }}>
         <NavList onChangeId={(id) => mainRef.current?.setActiveId(id)} />
-      </View>
-      <ScrollView keyboardShouldPersistTaps={'always'}>
-        <View style={styles.main}>
-          <Main ref={mainRef} />
-        </View>
-      </ScrollView>
+      </SettingsTextScope>
+      <SettingsTextScope style={{ flex: 1 }}>
+        <ScrollView keyboardShouldPersistTaps={'always'}>
+          <View style={styles.main}>
+            <Main ref={mainRef} />
+          </View>
+        </ScrollView>
+      </SettingsTextScope>
     </View>
   )
 }

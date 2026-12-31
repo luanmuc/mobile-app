@@ -32,11 +32,11 @@ const ListItem = memo(({ id, activeId, onPress }: {
     <View style={{ ...styles.listItem, height: ITEM_HEIGHT }}>
       {
         active
-          ? <Icon style={styles.listActiveIcon} name="chevron-right" size={12} color={theme['c-primary-font']} />
+          ? <Icon style={styles.listActiveIcon} name="chevron-right" size={12} color={theme['settings-accent-font']} />
           : null
       }
       <TouchableOpacity style={styles.listName} onPress={handlePress}>
-        <Text numberOfLines={1} size={16} color={active ? theme['c-primary-font'] : theme['c-font']}>{t(`setting_${id}`)}</Text>
+        <Text numberOfLines={1} size={16} color={active ? theme['settings-accent-font'] : theme['settings-font-main']}>{t(`setting_${id}`)}</Text>
       </TouchableOpacity>
     </View>
   )

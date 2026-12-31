@@ -36,7 +36,7 @@ export default memo(() => {
   return (
     <SubTitle title={t('setting_lyric_desktop_maxlineNum')}>
       <View style={styles.content}>
-        <Text style={{ color: theme['c-primary-font'] }}>{isSliding ? sliderSize : maxLineNum}</Text>
+        <Text style={{ color: theme['settings-accent-font'] }}>{isSliding ? sliderSize : maxLineNum}</Text>
         <Slider
           minimumValue={1}
           maximumValue={8}

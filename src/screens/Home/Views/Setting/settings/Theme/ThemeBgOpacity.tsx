@@ -70,7 +70,7 @@ const OpacitySlider = memo(({
   return (
     <SubTitle title={title}>
       <View style={styles.content}>
-        <Text style={{ color: theme['c-primary-font'] }}>{`${isSliding ? sliderValue : opacity}%`}</Text>
+        <Text style={{ color: theme['settings-accent-font'] }}>{`${isSliding ? sliderValue : opacity}%`}</Text>
         <Slider
           minimumValue={0}
           maximumValue={100}

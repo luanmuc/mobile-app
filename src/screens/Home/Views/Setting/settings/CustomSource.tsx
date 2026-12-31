@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { ScrollView } from 'react-native'
 
 import Section from '../components/Section'
+import SettingsTextScope from '../components/SettingsTextScope'
 import Source from './Basic/Source'
 import SourceName from './Basic/SourceName'
 import { useI18n } from '@/lang'
@@ -12,10 +13,12 @@ export default memo(() => {
 
   return (
     <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps={'always'}>
-      <Section title={t('setting_custom_source')}>
-        <Source />
-        <SourceName />
-      </Section>
+      <SettingsTextScope>
+        <Section title={t('setting_custom_source')}>
+          <Source />
+          <SourceName />
+        </Section>
+      </SettingsTextScope>
     </ScrollView>
   )
 })

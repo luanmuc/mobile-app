@@ -283,6 +283,13 @@ declare global {
       'sidebar-bg-overlay-opacity': number
       'play-main-background': string
       'settings-main-background': string
+      'settings-font-main': string
+      'settings-font-label': string
+      'settings-accent-font': string
+      'settings-button-font': string
+      'settings-success-font': string
+      'settings-warning-font': string
+      'settings-danger-font': string
       'bg-image'?: ImageSourcePropType
       'playerbar-bg-image'?: ImageSourcePropType
       'sidebar-bg-image'?: ImageSourcePropType

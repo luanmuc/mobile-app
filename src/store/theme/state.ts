@@ -257,6 +257,13 @@ const state: InitState = {
     'sidebar-bg-overlay-opacity': 0.4,
     'play-main-background': 'rgba(255, 255, 255, 0.9)',
     'settings-main-background': 'rgba(255, 255, 255, 0.9)',
+    'settings-font-main': '#22352c',
+    'settings-font-label': '#344a3f',
+    'settings-accent-font': '#146c45',
+    'settings-button-font': '#146c45',
+    'settings-success-font': '#0b5c2b',
+    'settings-warning-font': '#7a4300',
+    'settings-danger-font': '#a31212',
 
     'c-badge-primary': theme['c-primary'],
     'c-badge-secondary': '#4baed5',

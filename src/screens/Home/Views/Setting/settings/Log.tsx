@@ -9,6 +9,7 @@ import { createStyle, toast } from '@/utils/tools'
 import ConfirmAlert, { type ConfirmAlertType } from '@/components/common/ConfirmAlert'
 import CheckBoxItem from '../components/CheckBoxItem'
 import { useI18n } from '@/lang'
+import { useTheme } from '@/store/theme/hook'
 import Text from '@/components/common/Text'
 
 // 独立「运行日志」页（b66）：
@@ -17,6 +18,7 @@ import Text from '@/components/common/Text'
 // - 无权限：提示条 + 去开启（Android 11+ 跳设置 / Android 10- 弹系统权限框）
 export default memo(() => {
   const t = useI18n()
+  const theme = useTheme()
   const alertRef = useRef<ConfirmAlertType>(null)
   const [logText, setLogText] = useState('')
   const [currentCategory, setCurrentCategory] = useState<LogCategory | null>(null)
@@ -70,12 +72,12 @@ export default memo(() => {
 
       {
         hasPermission === false ? (
-          <Text size={12} style={styles.privateTip}>
+          <Text size={12} style={styles.privateTip} color={theme['settings-font-label']}>
             {t('setting_log_private_tip') + getLogsDir()}
           </Text>
         ) : null
       }
-      <Text size={12} style={styles.dirTip}>
+      <Text size={12} style={styles.dirTip} color={theme['settings-font-label']}>
         {hasPermission === false ? '' : t('setting_log_dir') + getLogsDir()}
       </Text>
       <View style={styles.checkBox}>
@@ -134,11 +136,9 @@ const styles = createStyle({
   },
   dirTip: {
     marginTop: 8,
-    color: '#999',
   },
   privateTip: {
     marginTop: 8,
     lineHeight: 20,
-    color: '#999',
   },
 })

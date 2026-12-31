@@ -8,6 +8,7 @@ import { Icon } from '@/components/common/Icon'
 import { useI18n } from '@/lang'
 import { useBackHandler } from '@/utils/hooks/useBackHandler'
 import type { SettingScreenIds } from '../Main'
+import SettingsTextScope from '../components/SettingsTextScope'
 import GroupTheme from '../settings/Theme'
 import GroupBasic from '../settings/Basic'
 import GroupPlayer from '../settings/Player'
@@ -30,6 +31,7 @@ const formatPlayTime = (seconds: number, t: TFn) => {
 
 const PlayCountBlock = memo(() => {
   const t = useI18n()
+  const theme = useTheme()
   const [playCount, setPlayCount] = useState(getPlayCount())
   useEffect(() => {
     // 组件可见期间定时刷新统计（与 core 结算周期 playCount.ts 的 10 秒对齐）
@@ -41,7 +43,7 @@ const PlayCountBlock = memo(() => {
 
   return (
     <View style={styles.playCountBlock}>
-      <Text size={13} color={'#999'}>
+      <Text size={13} color={theme['settings-font-label']}>
         {t('setting_play_count_summary', {
           count: playCount.playedCount,
           day: playCount.dayCount,
@@ -75,22 +77,24 @@ export default memo(() => {
     // 首页：分组列表 + 自定义音源/软件更新直接展开
     return (
       <ScrollView style={styles.page} keyboardShouldPersistTaps={'always'}>
-        {GROUP_LIST.map((item, index) => (
-          <TouchableOpacity
-            key={item}
-            style={{ ...styles.listItem, borderBottomColor: theme['c-border-background'] }}
-            onPress={() => { setActiveId(item) }}
-            activeOpacity={0.6}
-          >
-            <Text size={15} color={theme['c-font']}>{t(`setting_${item}`)}</Text>
-            <Icon style={styles.listItemIcon} color={theme['c-font-label']} name="chevron-right" size={14} />
-            {index == GROUP_LIST.length - 1 ? null : null}
-          </TouchableOpacity>
-        ))}
-        <View style={styles.expandBlock}>
-          <Version />
-          <PlayCountBlock />
-        </View>
+        <SettingsTextScope>
+          {GROUP_LIST.map((item, index) => (
+            <TouchableOpacity
+              key={item}
+              style={{ ...styles.listItem, borderBottomColor: theme['c-border-background'] }}
+              onPress={() => { setActiveId(item) }}
+              activeOpacity={0.6}
+            >
+              <Text size={15} color={theme['settings-font-main']}>{t(`setting_${item}`)}</Text>
+              <Icon style={styles.listItemIcon} color={theme['settings-font-label']} name="chevron-right" size={14} />
+              {index == GROUP_LIST.length - 1 ? null : null}
+            </TouchableOpacity>
+          ))}
+          <View style={styles.expandBlock}>
+            <Version />
+            <PlayCountBlock />
+          </View>
+        </SettingsTextScope>
       </ScrollView>
     )
   }
@@ -98,15 +102,17 @@ export default memo(() => {
   // 第二层：分组内容 + 返回条（右上角）
   return (
     <ScrollView style={styles.page} keyboardShouldPersistTaps={'always'}>
-      <View style={styles.backBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => { setActiveId(null) }} activeOpacity={0.6}>
-          <Icon style={styles.backIcon} color={theme['c-primary']} name="chevron-left" size={16} />
-          <Text size={14} color={theme['c-primary']}>{t('back')}</Text>
-        </TouchableOpacity>
-      </View>
-      <View style={styles.detailContent}>
-        <SettingGroup id={activeId} />
-      </View>
+      <SettingsTextScope>
+        <View style={styles.backBar}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => { setActiveId(null) }} activeOpacity={0.6}>
+            <Icon style={styles.backIcon} color={theme['settings-accent-font']} name="chevron-left" size={16} />
+            <Text size={14} color={theme['settings-accent-font']}>{t('back')}</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.detailContent}>
+          <SettingGroup id={activeId} />
+        </View>
+      </SettingsTextScope>
     </ScrollView>
   )
 })

@@ -1,3 +1,14 @@
+## [20 套主题设置页专用文字色板，撤掉白底板（R154）] `src/theme/themes/settingsPalettes.ts`、`src/theme/themes/index.ts`、`src/store/theme/state.ts`、`src/types/theme.d.ts`、`src/store/theme/hook.ts`、`src/components/common/Text.tsx`、`src/screens/Home/Views/Setting/`、文档 - 2026-12-31
+
+**本地提交（待推送，已撤回作废的上一提交与 b61 白底板方案）**；未改版本号（仍 1.9.4-b60，推送后由 CI 递增）。
+
+- **起因**：上一提交给设置页加近不透明白底板（`skin-content-background` 0.92–0.95），实测把主题背景图几乎整页盖住，用户明确否决并要求撤回上一提交；改为按主题背景分别设置对应的文字颜色，随主题切换。
+- **做法**：新增 `settingsPalettes.ts`，对 20 套定制主题按设置页背景图真实合成（`skin-bg-tint` + 默认 `settingsBgOpacity=100` 的 `c-main-background`）的中位亮度，逐套计算 7 个设置页专用文字色（`main` / `label` / `accent` / `button` / `success` / `warning` / `danger`），色相跟随各主题主色并按对比度目标选取最接近原主题色的亮度；`buildActiveThemeColors` 输出 `settings-font-main`（新增）及既有 6 个 `settings-*` token，随切换主题自动切换；内置 `green` / `china_ink` 与明/暗自定义主题有兜底色板。
+- **接入**：新增 `SettingsTextContext` 与 `SettingsTextScope`（纯透明 View + Context，不铺任何底色），设置页竖屏/横屏、健康页、自定义源页、主题页、歌词桌面设置等全部接入；设置页未显式设色的 `Text` 默认使用 `settings-font-main`，显式标签/强调/按钮/状态色使用对应 `settings-*` token；主文字色替换设置页 `c-font`；弹窗（`HealthConfigModal`、`UserApiEditModal`）恢复标准主题色。
+- **未动**：20 套主题背景图、`settingsBgOpacity` 遮罩透明度、人物服装、`createThemes.js`、三语、脚本。
+- **对比度**：逐套按实际背景中位亮度计算，20/20 套 7 token 全部 ≥4.5:1（最低 4.80:1，`night_aqua`；多数套 ≥5.0:1）；不再有整页白色遮挡。
+- **验证**：`npm run preflight`、`node scripts/check_assertion_ledger.js --quick`、`node scripts/check_truth_gates.js`、`node scripts/check_docs_consistency.js` 全绿；计数：TS/TSX 519→**521**、三语仍 **1043**、`check_*.js` 仍 **58**、6b 1337→**1339**（计数型 540）、6c 51/798 不变。
+
 ## [5 套播放页下横条由竖构图半身像改回横构图全身（半躺 + 道具 + 薄纱，R153）] `assets-backup/theme-originals/theme_*_play.jpg`、`src/theme/themes/images/theme_*_play.webp`、文档 - 2026-12-31
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4，推送后由 CI 递增）。

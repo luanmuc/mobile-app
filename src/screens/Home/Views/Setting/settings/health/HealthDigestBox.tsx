@@ -8,7 +8,7 @@ export default function HealthDigestBox(props: any) {
   return (
         <View style={[styles.digestBox, { borderColor: theme['c-border-background'] }]}>
           <Text size={12} style={{ fontWeight: 'bold' }}>{t('health_digest_title')}</Text>
-          <Text size={11} color={theme['c-font-label']} style={{ marginTop: 4 }}>{t('health_digest_desc')}</Text>
+          <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 4 }}>{t('health_digest_desc')}</Text>
           <TextInput
             value={digestToken}
             onChangeText={setDigestTokenValue}
@@ -16,7 +16,8 @@ export default function HealthDigestBox(props: any) {
             autoCapitalize={'none'}
             autoCorrect={false}
             secureTextEntry
-            style={[styles.digestInput, { color: theme['c-font'], borderColor: theme['c-border-background'] }]}
+            placeholderTextColor={theme['settings-font-label']}
+            style={[styles.digestInput, { color: theme['settings-font-main'], borderColor: theme['c-border-background'] }]}
           />
           <View style={styles.btnRow}>
             <Button onPress={saveDigestToken} disabled={digestBusy}>{t('health_digest_save')}</Button>
@@ -25,7 +26,7 @@ export default function HealthDigestBox(props: any) {
             <View style={styles.btnGap} />
             <Button onPress={clearDigestToken} disabled={digestBusy}>{t('health_digest_clear')}</Button>
           </View>
-          {digestStatus ? <Text size={11} color={theme['c-font-label']} style={{ marginTop: 6 }}>{digestStatus}</Text> : null}
+          {digestStatus ? <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 6 }}>{digestStatus}</Text> : null}
         </View>
   )
 }

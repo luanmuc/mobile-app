@@ -36,7 +36,7 @@ export default memo(() => {
   return (
     <SubTitle title={t('setting_lyric_desktop_text_opacity')}>
       <View style={styles.content}>
-        <Text style={{ color: theme['c-primary-font'] }}>{isSliding ? sliderSize : opacity}</Text>
+        <Text style={{ color: theme['settings-accent-font'] }}>{isSliding ? sliderSize : opacity}</Text>
         <Slider
           minimumValue={10}
           maximumValue={100}

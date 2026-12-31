@@ -71,7 +71,7 @@ const ThemeItem = ({ id, name, color, image, setTheme }: {
             : <View style={{ ...styles.imageContent, width: scaleSizeH(IMAGE_HEIGHT), backgroundColor: color }}></View>
         }
       </View>
-      <Text style={styles.name} size={12} color={isActive ? color : theme['c-font']} numberOfLines={1}>{name}</Text>
+      <Text style={styles.name} size={12} color={isActive ? theme['settings-accent-font'] : theme['settings-font-main']} numberOfLines={1}>{name}</Text>
     </TouchableOpacity>
   )
 }
@@ -346,9 +346,9 @@ export default memo(() => {
         <TouchableOpacity style={{
           ...styles.customBtn,
           borderRadius: Number(theme['skin-button-radius'] ?? 4),
-          borderColor: theme['c-primary'],
+          borderColor: theme['settings-accent-font'],
         }} activeOpacity={0.5} onPress={() => { setEditorVisible(true) }}>
-          <Text size={12} color={theme['c-primary']} numberOfLines={1}>
+          <Text size={12} color={theme['settings-accent-font']} numberOfLines={1}>
             {t(customTheme ? 'setting_basic_theme_custom_edit' : 'setting_basic_theme_custom')}
           </Text>
         </TouchableOpacity>

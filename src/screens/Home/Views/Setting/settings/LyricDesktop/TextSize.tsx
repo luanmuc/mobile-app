@@ -36,7 +36,7 @@ export default memo(() => {
   return (
     <SubTitle title={t('setting_lyric_desktop_text_size')}>
       <View style={styles.content}>
-        <Text style={{ color: theme['c-primary-font'] }}>{isSliding ? sliderSize : fontSize}</Text>
+        <Text style={{ color: theme['settings-accent-font'] }}>{isSliding ? sliderSize : fontSize}</Text>
         <Slider
           minimumValue={100}
           maximumValue={500}

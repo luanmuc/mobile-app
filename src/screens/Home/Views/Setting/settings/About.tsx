@@ -57,7 +57,7 @@ export default memo(() => {
   const textLinkStyle = {
     ...styles.text,
     textDecorationLine: 'underline',
-    color: theme['c-primary-font'],
+    color: theme['settings-accent-font'],
     // fontSize: 14,
   } as const
 
@@ -121,7 +121,7 @@ export default memo(() => {
       </View>
       <View style={styles.part}>
         <Text style={styles.text}>你已签署本软件的</Text>
-        <TouchableOpacity onPress={openPactModal}><Text style={styles.text} color={theme['c-primary-font']}>许可协议</Text></TouchableOpacity>
+        <TouchableOpacity onPress={openPactModal}><Text style={styles.text} color={theme['settings-accent-font']}>许可协议</Text></TouchableOpacity>
         <Text style={styles.text}>，协议的在线版本在</Text>
         <TouchableOpacity onPress={openPartPage}><Text style={textLinkStyle}>这里</Text></TouchableOpacity>
         <Text style={styles.text}>。</Text>

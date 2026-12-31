@@ -4,6 +4,7 @@ import { View, ScrollView, Pressable } from 'react-native'
 import Section from '../components/Section'
 import SubTitle from '../components/SubTitle'
 import Button from '../components/Button'
+import SettingsTextScope from '../components/SettingsTextScope'
 import HealthConfigModal from './health/HealthConfigModal'
 import HealthDigestBox from './health/HealthDigestBox'
 import HealthSourceTable from './health/HealthSourceTable'
@@ -514,17 +515,17 @@ export default memo(() => {
     return (
       <View key={key} style={{ marginTop: 6 }}>
         <Pressable onPress={() => { setExpandedFinding(expanded ? null : key) }}>
-          <Text size={12} color={f.level === 'warn' ? '#fa541c' : theme['c-font']}>
+          <Text size={12} color={f.level === 'warn' ? theme['settings-warning-font'] : theme['settings-font-main']}>
             {localized.title}{f.samples?.length ? (expanded ? ' ▾' : ' ▸') : ''}
           </Text>
         </Pressable>
-        <Text size={11} color={theme['c-font-label']}>{localized.evidence}</Text>
-        <Text size={11} color={theme['c-font-label']}>{t('health_anomaly_suggestion')}: {localized.suggestion}</Text>
+        <Text size={11} color={theme['settings-font-label']}>{localized.evidence}</Text>
+        <Text size={11} color={theme['settings-font-label']}>{t('health_anomaly_suggestion')}: {localized.suggestion}</Text>
         {
           expanded && f.samples?.length ? (
             <View style={{ marginTop: 4 }}>
               {f.samples.map((sample, i) => (
-                <Text key={i} size={10} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                <Text key={i} size={10} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                   {new Date(sample.ts).toLocaleTimeString()} · {sample.source}{sample.code ? ` · ${sample.code}` : ''}{sample.latencyMs != null ? ` · ${sample.latencyMs}ms` : ''}{sample.traceId ? ` · ${sample.traceId}` : ''}
                 </Text>
               ))}
@@ -570,6 +571,7 @@ export default memo(() => {
 
   return (
     <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps={'always'}>
+    <SettingsTextScope>
     <Section title={t('setting_health')}>
       <SubTitle title={t('health_desc')}>
         <View style={styles.btnRow5}>
@@ -579,19 +581,19 @@ export default memo(() => {
           <Button style={styles.btnFlex} textSize={13} onPress={() => { ignored(exportDiagnosticsPackage()) }}>{t('health_export_diag')}</Button>
         </View>
         <View>
-          <Text size={11} color={theme['c-font-label']}>{t('health_export_hint')}</Text>
+          <Text size={11} color={theme['settings-font-label']}>{t('health_export_hint')}</Text>
         </View>
         {
           probeInfo ? (
             <View style={styles.desc}>
-              <Text size={12} color={theme['c-font-label']}>{probeInfo}</Text>
+              <Text size={12} color={theme['settings-font-label']}>{probeInfo}</Text>
             </View>
           ) : null
         }
         {
           error ? (
             <View style={styles.desc}>
-              <Text size={13} color={theme['c-font-label']}>{error}</Text>
+              <Text size={13} color={theme['settings-font-label']}>{error}</Text>
             </View>
           ) : null
         }
@@ -599,8 +601,8 @@ export default memo(() => {
           // v8.0：平台级降级提示条
           degradedPlatforms.length ? (
             <View style={[styles.summary, { backgroundColor: theme['c-primary-background-active'] }]}>
-              <Text size={12} color="#d48806">{t('health_platform_degraded', { platforms: degradedPlatforms.join(t('health_list_separator')) })}</Text>
-              {fallbackPlatform ? <Text size={11} color={theme['c-font-label']}>{t('health_platform_fallback', { platform: platformLabel(fallbackPlatform) })}</Text> : null}
+              <Text size={12} color={theme['settings-warning-font']}>{t('health_platform_degraded', { platforms: degradedPlatforms.join(t('health_list_separator')) })}</Text>
+              {fallbackPlatform ? <Text size={11} color={theme['settings-font-label']}>{t('health_platform_fallback', { platform: platformLabel(fallbackPlatform) })}</Text> : null}
             </View>
           ) : null
         }
@@ -610,8 +612,8 @@ export default memo(() => {
             <View style={[styles.summary, { backgroundColor: theme['c-primary-background-active'] }]}>
               {platformRisks.map(([platform, risk]) => (
                 <View key={platform}>
-                  <Text size={12} color="#d48806">{t('health_platform_risk', { platform: platformLabel(platform), risk: risk.risk ?? '-' })}</Text>
-                  {risk.reason ? <Text size={10} color={theme['c-font-label']}>{risk.reason}</Text> : null}
+                  <Text size={12} color={theme['settings-warning-font']}>{t('health_platform_risk', { platform: platformLabel(platform), risk: risk.risk ?? '-' })}</Text>
+                  {risk.reason ? <Text size={10} color={theme['settings-font-label']}>{risk.reason}</Text> : null}
                 </View>
               ))}
             </View>
@@ -621,8 +623,8 @@ export default memo(() => {
           // 趋势预警单一来源：直接展示本地诊断报告里的 trend_decline finding
           trendDeclineFindings.length ? (
             <View style={[styles.summary, { backgroundColor: theme['c-primary-background-active'] }]}>
-              <Text size={12} color="#fa541c">{t('health_declining')} {trendDeclineFindings.map(f => f.title).join(t('health_list_separator'))}</Text>
-              <Text size={11} color={theme['c-font-label']}>{t('health_decline_hint')}</Text>
+              <Text size={12} color={theme['settings-warning-font']}>{t('health_declining')} {trendDeclineFindings.map(f => f.title).join(t('health_list_separator'))}</Text>
+              <Text size={11} color={theme['settings-font-label']}>{t('health_decline_hint')}</Text>
             </View>
           ) : null
         }
@@ -632,69 +634,69 @@ export default memo(() => {
               <Pressable onPress={() => { setDiagnosticsExpanded(v => !v) }} style={styles.diagHeader}>
                 <View style={{ flex: 1 }}>
                   <Text size={12} style={{ fontWeight: 'bold' }}>{t('health_recent_anomaly')}</Text>
-                  <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                  <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                     {diagView.stats.total
                       ? `${diagView.collapsed.ok}/${diagView.collapsed.total} · ${diagView.collapsed.rateText} · ${diagView.collapsed.findingCount}${t('health_diag_items')}`
                       : diagView.cacheHits.hasAny
                         ? t('health_diag_cache_collapsed', { n: diagView.cacheHits.h24 })
                         : t('health_diag_none')}
                   </Text>
-                  <Text size={10} color={diagView.coverage.full ? '#52c41a' : '#fa8c16'} style={{ marginTop: 2 }}>
+                  <Text size={10} color={diagView.coverage.full ? theme['settings-success-font'] : theme['settings-warning-font']} style={{ marginTop: 2 }}>
                     {diagView.coverage.full
                       ? t('health_diag_coverage_full')
                       : t('health_diag_coverage_short', { span: diagView.coverage.span })}
                     {diagView.coverage.truncated ? ` · ${t('health_diag_truncated')}` : ''}
                   </Text>
                 </View>
-                <Text size={14} color={theme['c-font-label']}>{diagnosticsExpanded ? '▾' : '▸'}</Text>
+                <Text size={14} color={theme['settings-font-label']}>{diagnosticsExpanded ? '▾' : '▸'}</Text>
               </Pressable>
               {
                 diagnosticsExpanded ? (
                   <View>
                     <View style={[styles.diagStats, { marginTop: 4 }]}>
                       <View style={styles.diagStat}>
-                        <Text size={10} color={theme['c-font-label']}>{t('health_diag_h24')}</Text>
+                        <Text size={10} color={theme['settings-font-label']}>{t('health_diag_h24')}</Text>
                         <Text size={18}>{diagView.stats.total}</Text>
                       </View>
                       <View style={styles.diagStat}>
-                        <Text size={10} color={theme['c-font-label']}>{t('health_diag_ok')}</Text>
-                        <Text size={18} color="#52c41a">{diagView.stats.ok}</Text>
+                        <Text size={10} color={theme['settings-font-label']}>{t('health_diag_ok')}</Text>
+                        <Text size={18} color={theme['settings-success-font']}>{diagView.stats.ok}</Text>
                       </View>
                       <View style={styles.diagStat}>
-                        <Text size={10} color={theme['c-font-label']}>{t('health_diag_failed')}</Text>
-                        <Text size={18} color="#ff4d4f">{diagView.stats.failed}</Text>
+                        <Text size={10} color={theme['settings-font-label']}>{t('health_diag_failed')}</Text>
+                        <Text size={18} color={theme['settings-danger-font']}>{diagView.stats.failed}</Text>
                       </View>
                       <View style={styles.diagStat}>
-                        <Text size={10} color={theme['c-font-label']}>{t('health_diag_rate')}</Text>
-                        <Text size={18} color={diagView.stats.rateWarn ? '#ff4d4f' : theme['c-font']}>
+                        <Text size={10} color={theme['settings-font-label']}>{t('health_diag_rate')}</Text>
+                        <Text size={18} color={diagView.stats.rateWarn ? theme['settings-danger-font'] : theme['settings-font-main']}>
                           {diagView.stats.rateText}
                         </Text>
                       </View>
                     </View>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 6 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 6 }}>
                       {diagView.h1.empty
                         ? t('health_diag_h1_none')
                         : t('health_diag_h1', { n: diagView.h1.total, ok: diagView.h1.ok })}
                     </Text>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                       {t('health_diag_block', { label: t('health_diag_chain'), total: diagView.blocks.chain.h24.total, ok: diagView.blocks.chain.h24.ok, rate: diagView.blocks.chain.h24.rateText })}
                     </Text>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                       {t('health_diag_block', { label: t('health_diag_play'), total: diagView.blocks.play.h24.total, ok: diagView.blocks.play.h24.ok, rate: diagView.blocks.play.h24.rateText })}
                     </Text>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                       {t('health_diag_block', { label: t('health_diag_playback'), total: diagView.blocks.playback.h24.total, ok: diagView.blocks.playback.h24.ok, rate: diagView.blocks.playback.h24.rateText })}
                     </Text>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                       {t('health_diag_block', { label: t('health_diag_probe'), total: diagView.blocks.probe.h24.total, ok: diagView.blocks.probe.h24.ok, rate: diagView.blocks.probe.h24.rateText })}
                     </Text>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                       {t('health_diag_block', { label: t('health_diag_preload'), total: diagView.blocks.preload.h24.total, ok: diagView.blocks.preload.h24.ok, rate: diagView.blocks.preload.h24.rateText })}
                     </Text>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                       {t('health_diag_cache_hits', { n: diagView.cacheHits.h24 })}
                     </Text>
-                    <Text size={11} color={theme['c-font-label']} style={{ marginTop: 2 }}>
+                    <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 2 }}>
                       {diagView.weighting.hasUnweighted
                         ? t('health_diag_unweighted', { n: diagView.weighting.unweightedSuccesses })
                         : t('health_diag_weighted')}
@@ -709,7 +711,7 @@ export default memo(() => {
                     }
                     {
                       !diagView.coverage.full && (diagView.codes.length || diagView.others.length) ? (
-                        <Text size={11} color={theme['c-font-label']} style={{ marginTop: 8 }}>{t('health_diag_conclusions_disabled')}</Text>
+                        <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 8 }}>{t('health_diag_conclusions_disabled')}</Text>
                       ) : null
                     }
                     {
@@ -721,7 +723,7 @@ export default memo(() => {
                       ) : null
                     }
                     {diagView.empty ? (
-                      <Text size={11} color={theme['c-font-label']} style={{ marginTop: 8 }}>{t('health_diag_none')}</Text>
+                      <Text size={11} color={theme['settings-font-label']} style={{ marginTop: 8 }}>{t('health_diag_none')}</Text>
                     ) : null}
                   </View>
                 ) : null
@@ -732,12 +734,12 @@ export default memo(() => {
         {
           items.length ? (
             <View style={[styles.summary, { backgroundColor: theme['c-primary-background-active'] }]}>
-              <Text size={12} color={theme['c-font-label']}>{t('health_summary')}</Text>
+              <Text size={12} color={theme['settings-font-label']}>{t('health_summary')}</Text>
               <View style={styles.summaryItems}>
-                <Text size={12} color="#52c41a">● {summary.available}{t('health_main_available')}</Text>
-                <Text size={12} color="#faad14">● {summary.degraded}{t('health_main_degraded')}</Text>
-                <Text size={12} color="#8c8c8c">○ {summary.paused}{t('health_main_paused')}</Text>
-                <Text size={12} color={theme['c-font-label']}>○ {summary.off}{t('health_main_off')}</Text>
+                <Text size={12} color={theme['settings-success-font']}>● {summary.available}{t('health_main_available')}</Text>
+                <Text size={12} color={theme['settings-warning-font']}>● {summary.degraded}{t('health_main_degraded')}</Text>
+                <Text size={12} color={theme['settings-font-label']}>○ {summary.paused}{t('health_main_paused')}</Text>
+                <Text size={12} color={theme['settings-font-label']}>○ {summary.off}{t('health_main_off')}</Text>
               </View>
             </View>
           ) : null
@@ -762,14 +764,14 @@ export default memo(() => {
         {
           snapshot && items.length ? (
             <View style={styles.desc}>
-              <Text size={12} color={theme['c-font-label']}>{t('health_footnote')}</Text>
+              <Text size={12} color={theme['settings-font-label']}>{t('health_footnote')}</Text>
             </View>
           ) : null
         }
         {
           snapshot && !items.length && !error ? (
             <View style={styles.desc}>
-              <Text size={13} color={theme['c-font-label']}>{t('health_no_source')}</Text>
+              <Text size={13} color={theme['settings-font-label']}>{t('health_no_source')}</Text>
             </View>
           ) : null
         }
@@ -786,6 +788,7 @@ export default memo(() => {
         />
       </SubTitle>
     </Section>
+    </SettingsTextScope>
 
     <HealthConfigModal
       visible={showConfigModal}

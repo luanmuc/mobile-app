@@ -53,30 +53,30 @@ export default function HealthSourceTable(props: HealthSourceTableProps) {
                     ? Object.entries(item.qualityShortCircuit).filter(([, v]) => v).map(([q]) => q.toUpperCase())
                     : []
                   const blockedPlatforms = getBlockedPlatforms(item)
-                  const stateColor = status.tone === 'ok' ? '#52c41a'
-                    : status.tone === 'warn' ? '#faad14'
-                      : status.tone === 'bad' ? '#ff4d4f'
-                        : theme['c-font-label']
+                  const stateColor = status.tone === 'ok' ? theme['settings-success-font']
+                    : status.tone === 'warn' ? theme['settings-warning-font']
+                      : status.tone === 'bad' ? theme['settings-danger-font']
+                        : theme['settings-font-label']
                   // 健康分 10 分制（音源 v7.0 起快照 ×10）：一位小数；阈值 ≥3 绿 / ≥−5 默认 / <−5 红
                   const scoreText = !sampled ? '-' : item.healthScore.toFixed(1)
-                  const scoreColor = !sampled ? theme['c-font-label']
-                    : item.healthScore >= 3 ? '#52c41a' : item.healthScore >= -5 ? theme['c-font'] : '#ff4d4f'
-                  const rateColor = !sampled || item.successRate == null ? theme['c-font-label']
-                    : item.successRate >= 0.6 ? theme['c-font'] : '#ff4d4f'
+                  const scoreColor = !sampled ? theme['settings-font-label']
+                    : item.healthScore >= 3 ? theme['settings-success-font'] : item.healthScore >= -5 ? theme['settings-font-main'] : theme['settings-danger-font']
+                  const rateColor = !sampled || item.successRate == null ? theme['settings-font-label']
+                    : item.successRate >= 0.6 ? theme['settings-font-main'] : theme['settings-danger-font']
                   return (
                     <View key={id}>
                     <View style={[styles.row, { borderBottomColor: theme['c-border-background'] }]}>
                       <View style={styles.colName}>
-                        <Text numberOfLines={1} size={12} color={item.enabled ? theme['c-font'] : theme['c-font-label']}>{sourceLabel(id, item.name)}</Text>
-                        <Text size={9} color={theme['c-font-label']} onPress={() => { void probeOne(id, item.name, item.platforms) }}>{probingId === id ? '…' : t('health_probe_one')}</Text>
+                        <Text numberOfLines={1} size={12} color={item.enabled ? theme['settings-font-main'] : theme['settings-font-label']}>{sourceLabel(id, item.name)}</Text>
+                        <Text size={9} color={theme['settings-font-label']} onPress={() => { void probeOne(id, item.name, item.platforms) }}>{probingId === id ? '…' : t('health_probe_one')}</Text>
                         {item.enabled && Number(item.probeEtaMs) > 0
-                          ? <Text size={8} color={theme['c-font-label']}>{t('health_probe_eta', { m: Math.max(1, Math.ceil(Number(item.probeEtaMs) / 60000)) })}</Text>
+                          ? <Text size={8} color={theme['settings-font-label']}>{t('health_probe_eta', { m: Math.max(1, Math.ceil(Number(item.probeEtaMs) / 60000)) })}</Text>
                           : null}
                         {shortQualities.length
-                          ? <Text size={9} color="#faad14">{t('health_quality_short_circuit', { q: shortQualities.join('/') })}</Text>
+                          ? <Text size={9} color={theme['settings-warning-font']}>{t('health_quality_short_circuit', { q: shortQualities.join('/') })}</Text>
                           : null}
                         {blockedPlatforms.length
-                          ? <Text size={9} color="#faad14">{t('health_platform_limited', {
+                          ? <Text size={9} color={theme['settings-warning-font']}>{t('health_platform_limited', {
                             platforms: blockedPlatforms.map((b) => {
                               const detail = b.code ?? b.reason
                               return `${platformLabel(b.platform)}${detail ? `(${detail})` : ''}`
@@ -88,7 +88,7 @@ export default function HealthSourceTable(props: HealthSourceTableProps) {
                             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                               {shortQualities.map(q => (
                                 <Pressable key={q} disabled={!!probingId} onPress={() => { void retryQuality(item, id, q.toLowerCase()) }}>
-                                  <Text size={9} color={theme['c-primary']}>{t('health_quality_retry_probe_quality', { q })}</Text>
+                                  <Text size={9} color={theme['settings-accent-font']}>{t('health_quality_retry_probe_quality', { q })}</Text>
                                 </Pressable>
                               ))}
                             </View>
@@ -102,7 +102,7 @@ export default function HealthSourceTable(props: HealthSourceTableProps) {
                         <Text size={12}>{item.maxQuality.toUpperCase()}{expandedQuality === id ? ' ▾' : ' ▸'}</Text>
                       </Pressable>
                       <Text size={12} style={styles.colSmall} color={rateColor}>{rateText}</Text>
-                      <Text size={12} style={styles.colSmall} color={sampled ? theme['c-font'] : theme['c-font-label']}>{timeText}</Text>
+                      <Text size={12} style={styles.colSmall} color={sampled ? theme['settings-font-main'] : theme['settings-font-label']}>{timeText}</Text>
                       <View style={styles.colSmall}>
                         <View
                           style={[styles.stateChip, { borderColor: stateColor, opacity: togglingId === id ? 0.5 : 1 }]}
@@ -110,20 +110,20 @@ export default function HealthSourceTable(props: HealthSourceTableProps) {
                         >
                           <Text size={10} color={stateColor}>{togglingId === id ? '…' : stateText}</Text>
                         </View>
-                        <Text size={8} color={theme['c-font-label']} numberOfLines={1} accessibilityLabel={`${reasonText} (${status.reason})`}>{reasonText}</Text>
+                        <Text size={8} color={theme['settings-font-label']} numberOfLines={1} accessibilityLabel={`${reasonText} (${status.reason})`}>{reasonText}</Text>
                       </View>
                       <Text size={12} style={styles.colSmall} color={scoreColor}>{scoreText}</Text>
                     </View>
                     {
                       expandedQuality === id ? (
                         <View style={styles.qualityMatrix}>
-                          <Text size={9} color={theme['c-font-label']}>{t('health_quality_matrix_tip')}{boundSourceId(item) ? ` · ${t('health_source_binding', { id: boundSourceId(item) })}` : ''}</Text>
+                          <Text size={9} color={theme['settings-font-label']}>{t('health_quality_matrix_tip')}{boundSourceId(item) ? ` · ${t('health_source_binding', { id: boundSourceId(item) })}` : ''}</Text>
                           <View style={styles.qualityMatrixRows}>
                             {
                               buildQualityMatrixRows(item).map(q => {
-                                const tone = q.rateLimited || q.state === 'open' ? '#ff4d4f'
-                                  : q.state === 'half-open' ? '#faad14'
-                                    : q.hasSample ? theme['c-font'] : theme['c-font-label']
+                                const tone = q.rateLimited || q.state === 'open' ? theme['settings-danger-font']
+                                  : q.state === 'half-open' ? theme['settings-warning-font']
+                                    : q.hasSample ? theme['settings-font-main'] : theme['settings-font-label']
                                 const avg = q.avgTime == null ? '-' : `${Math.round(q.avgTime)}ms`
                                 return (
                                   <Text key={q.quality} size={10} style={styles.qualityMatrixCell} color={tone}>
