@@ -7,7 +7,7 @@
 - **源侧配合（v10.19.1）**：未验真交付改为 `verified=false/cacheable=true`；源侧 6h 成功缓存继续跳过未验真，10 分钟跨平台缓存拒绝 `verified=false`/`cacheable=false`；片段/过期仍 `cacheable=false` 禁止落盘。
 - **回归**：`scripts/check_playback_flow_repair.js` PF2 在既有 11 项内追加未验真 2 分钟短 TTL、超时失效、`cacheable=false` 清旧条目、`expiresAt` 过期断言（脚本项数仍 11）；`scripts/check_source_contract.js` SF-02 断言同步补充（仍 17 项）。
 - **文档**：`MUSIC_SOURCE_GUIDE.md` 升 v10.19.1，`AUDIT_PLAN.md` / `STRESS_PLAN.md` 追加 R169 基线与实测；`package.json` 底座保持 1.9.5，bN 由 CI 递增。
-- **验证**：`npm run preflight` **57 通过 / 0 失败 · 74.8s**（含 `tsc --noEmit`、全量 `eslint`、`check_docs_consistency`、`check_truth_gates`、`check_assertion_ledger` 等）；`check_playback_flow_repair` **11/0**、`check_source_contract` **17/0**、`check_truth_gates` 一致、`check_assertion_ledger --quick` 50 一致/0 漂移（1344/实测 1261，3 快速跳过）、改动 ESLint 0 error。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 74.8s**（含 `tsc --noEmit`、全量 `eslint`、`check_docs_consistency`、`check_truth_gates`、`check_assertion_ledger` 等）；`check_playback_flow_repair` **11/0**、`check_source_contract` **17/0**、`check_truth_gates` 一致、`check_assertion_ledger --quick` 50 一致/0 漂移（1344/实测 1261，3 快速跳过）、改动 ESLint 0 error。**已推送并发布 v1.9.5-b3（CI 53207463194 success · 5 个 ABI APK 直链均已校验 HTTP 200）**。
 
 ## [R168 音源框架两轮审计 App 侧联动收口] `userApi/index.ts`、`utils/data.ts`、`core/music/{utils,online,playbackBudget,playbackGuard}.ts`、`android/.../user-api-preload.js`、三语 JSON、`scripts/check_source_contract.js`、文档 - 2027-01-01
 
