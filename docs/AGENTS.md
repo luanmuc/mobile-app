@@ -6,7 +6,7 @@
 
 ## 项目一句话
 
-洛雪音乐（mobile-app）**定制版** App：fork 自上游 lyswhut 原版 v1.9.1（fork 点 `fb848072`），已合并至上游 v1.9.4（`c7ea485b`）的共存包（`com.luanmuc.lxmusic`），内置豆包定制聚合音源（云编译时从 `luanmuc/backend-api` 自动拉取）。
+洛雪音乐（mobile-app）**定制版** App：fork 自上游 lyswhut 原版 v1.9.1（fork 点 `fb848072`），已合并至上游 v1.9.5（`ab57ea23`）的共存包（`com.luanmuc.lxmusic`），内置豆包定制聚合音源（云编译时从 `luanmuc/backend-api` 自动拉取）。
 
 ## 目录结构
 
@@ -79,7 +79,7 @@ git add <文件> && git commit -m "<type>(<scope>): <中文描述>" && git push 
 ## 版本推进协议（任一账号说「发布」即按此执行）
 
 1. 确认代码改动已完成 + 语法检查 0 错误 + 文档一致性检查通过；
-2. push master 即触发云编译发版（`v1.9.4-bN`，bN 自动递增）；
+2. push master 即触发云编译发版（`v1.9.5-bN`，bN 自动递增）；
 3. 编译完成后 Release 自动创建 APK 附件；
 4. 一次发布 = 一次 push = 一个 bN；用户说"重新编译"则直接 push 或 workflow_dispatch。
 

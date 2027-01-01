@@ -8,9 +8,9 @@
 | 项 | 值 |
 |---|---|
 | 上游仓库 | `https://github.com/lyswhut/lx-music-mobile` |
-| Tag | `v1.9.4` |
-| Commit | `c7ea485b`（提交信息「发布 v1.9.4」，2026-11-29；tag 为 annotated，`v1.9.4^{commit}` = `c7ea485b`） |
-| 本仓底座升级提交 | `646b73a2 feat: 底座升级至 v1.9.4`（2026-11-30）；上一次 `f326d7bd feat: 底座升级至 v1.9.3`（2026-11-28） |
+| Tag | `v1.9.5` |
+| Commit | `ab57ea23`（提交信息「发布 v1.9.5」，2027-01-01；tag 为 annotated，`v1.9.5^{commit}` = `ab57ea23`） |
+| 本仓底座升级提交 | `R166 feat: 底座升级至 v1.9.5（上游 ab57ea23）`（2027-01-01）；上一次 `646b73a2 feat: 底座升级至 v1.9.4`（2026-11-30） |
 | 本仓最后一条上游作者提交 | `fb848072 发布 v1.9.1`（2026-09-19） |
 
 > ⚠️ 本仓的底座升级是**一次性合并、不保留上游提交历史**，所以 `git log` 里查不到上游演进，
@@ -24,8 +24,8 @@
 
 ```bash
 cd /tmp && rm -rf upstream-lx
-git clone --depth 1 --branch v1.9.4 https://github.com/lyswhut/lx-music-mobile upstream-lx
-git -C /tmp/upstream-lx log -1        # 应为 c7ea485b 发布 v1.9.4
+git clone --depth 1 --branch v1.9.5 https://github.com/lyswhut/lx-music-mobile upstream-lx
+git -C /tmp/upstream-lx log -1        # 应为 ab57ea23 发布 v1.9.5
 export LX_UPSTREAM_ROOT=/tmp/upstream-lx
 ```
 
@@ -56,7 +56,7 @@ node scripts/check_upstream_divergence.js --list
 | A06-008 | `src/screens/Comment/components/CommentImage.tsx` | `getSize(url, cb)` 只有成功回调 | 坏图时 `wh` 保持 `{0,0}` → 组件渲染 `null`（不显示），属可接受的体验取舍。与上游零差异 |
 | A11-017 | `android/.../user-api-preload.js` + `AES.java` | `ECB_128_NoPadding: 'AES'`（常量名与实现不一致） | 第三方可观察行为：改成 `NoPadding` 会让第三方音源拿到的密文从 32 字节变 16 字节，而我方音源根本不调用 → 零收益、有破坏。**已完整还原** |
 | A02-012 | `src/core/sourceUpdate/plan.ts` | 版本正则只取三段数字 | 比较对象是音源 `@version`（统一 `x.y.z`），不带 `-bN` |
-| A08-017 | `src/utils/officialVersion.ts` | `compareOfficialVersion` 不识别 `-bN` | 函数注释明确「官方版本无 b 构建序号」，官方 tag 就是 `v1.9.4` |
+| A08-017 | `src/utils/officialVersion.ts` | `compareOfficialVersion` 不识别 `-bN` | 函数注释明确「官方版本无 b 构建序号」，官方 tag 就是 `v1.9.5` |
 | A09-017 | `src/components/common/Image.tsx` | `clearMemoryCache` 空实现 | 全仓零调用方（死代码） |
 | A08-009 | `src/utils/request.js` | `formData` 分支误遍历 `options.form` | `src` 内零调用方传 `formData`，属潜伏；修它等于开发 multipart 构造 |
 | A10-008 | `src/navigation/components/VersionModal.tsx` | 可空 `newVersion` 用非空断言 | 当前分支组合下不可达（`ignoreBtn.show=false` 或被占位对象填充） |

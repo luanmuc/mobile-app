@@ -1,3 +1,18 @@
+## [R166 底座升级至上游 v1.9.5（修复 wy 歌曲搜索为空）] `src/utils/musicSdk/wy/musicSearch.js`、`package.json`、文档 - 2027-01-01
+
+上游 `lyswhut/lx-music-mobile` 2027-01-01 发布 **v1.9.5**（`ab57ea23`），相对 v1.9.4 仅 1 个代码修复提交 + 版本/发布记录（`ee705e81 修复 wy 歌曲搜索为空的问题`）：
+
+- `src/utils/musicSdk/wy/musicSearch.js`：eapi 搜索接口 `/api/search/song/list/page` → `/api/search/song/page`；`handleResult` 响应条目由 `item.baseInfo.simpleSongData` → `item.baseInfo`（网易云搜索接口结构变更导致 wy 搜索为空）。
+- 版本号 `1.9.4→1.9.5`（`package.json` / `package-lock.json`）；下一次推送构建自动发布 **`v1.9.5-b1`**（bN 底座内重置，`versionCode` 由 CI 递增）。
+
+**本仓适配**：
+- 保留 A08-012 分页修复（`allPage` 与返回 `limit` 使用本次入参而非实例默认值），仅套用上游两处 API 结构改动。
+- `scripts/check_builtin_sdk_contract.js` 的 wy mock 同步为 `baseInfo` 直接携带歌曲字段，避免契约门禁仍用旧结构假绿。
+- 不整树 merge（merge-base 仍 v1.9.1），不移植上游 `versionCode`/`publish/*`/`CHANGELOG.md`。
+- 文档同步 `README`、`UPSTREAM_BASELINE`、`UPSTREAM_LIFECYCLE`、`MERGE_GUIDE`、`RELEASE_SOP`、`DEV_CONVENTIONS`、`AGENTS`、`scripts/check_upstream_divergence.js`、`scripts/docs-audit.js`。
+
+**本地提交（待推送）**；验证结果：`npm run preflight` **57 通过 / 0 失败 · 104.0s**（含 tsc、ESLint、文档一致性、发布状态契约），`check_builtin_sdk_contract` **14/0**，`check_docs_consistency` 19 篇通过，`check_release_state_contract` 6/0，`docs-audit --dry-run` 待处理 0；与上游 v1.9.5 对 diff 仅剩本仓 A08-012 分页修复 3 行改动。
+
 ## [音质全流程修复：严格同档缓存 + 真无损不被抢跑 + 音质置信度展示（R165）] `src/core/music/{online.ts,utils.ts}`、`src/core/player/player.ts`、`src/plugins/player/{utils.ts,playList.ts}`、`src/store/player/{state.ts,action.ts,hook.ts}`、`src/event/stateEvent.ts`、`src/screens/PlayDetail/{Vertical,Horizontal}/Player/.../PlayInfo.tsx`、`src/components/player/PlayerBar/components/Title.tsx`、`src/screens/Home/Views/Setting/settings/Player/PlayHighQuality.tsx`、三语 `src/lang/{zh-cn,zh-tw,en-us}.json`、回归脚本与文档 - 2027-01-01
 
 **已推送并发布 v1.9.4-b71**（R165 提交 `50324103`，CI 版本提交 `2de74afc`）；未改版本号（1.9.4，build 70→71）。
