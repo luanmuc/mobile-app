@@ -6,7 +6,7 @@
 - **修复**：改为两段式预取——① 起播 `PRELOAD_EARLY_SEC=1` 秒后预热下一曲（覆盖“播放几秒即切歌”）；② 末尾 `PRELOAD_TAIL_SEC=10` 秒保底检查：缺失/失败补取一次，已预取结果超过 `PRELOAD_REFRESH_AGE_MS=100s`（未验真 2 分钟 TTL 前留 20 秒余量）则 `isRefresh:true` 强制刷新，未超龄复用不重复请求；③ 同一时间最多一个预取请求，`lastAttemptProgress` 保证失败重试间隔 ≥`3s`，早段最多 2 次重试（共 3 次）后停止、等待末尾补取；④ 继续保留 `cacheable=false` 禁落盘、`verified=false` 仅 2 分钟短 TTL、`verified=true` 按档位 TTL + `expiresAt` 的缓存规则。
 - **边界**：`preloadSeq` 在切歌/重置时递增，旧请求晚到直接丢弃，不写状态也不做 URL 校验；刚起播不足约 1 秒切歌、未验真且已播过 2 分钟但不在末尾 10 秒内手动切歌，仍会走一次正常取链。
 - **回归**：`scripts/check_playback_flow_repair.js` PF10 在既有 11 项内扩充断言：起播 1 秒早预取、早预取后早段/近期末尾不重复请求、超 100 秒末尾 `isRefresh:true` 只刷新一次、失败 3 秒间隔重试与重试上限后末尾补取、切歌后旧请求迟到不污染新状态；脚本项数仍 11。
-- **验证**：`tsc --noEmit` 通过、改动 ESLint 0 error、`check_playback_flow_repair` **11/0**；完整门禁见 `AUDIT_PLAN.md` / `STRESS_PLAN.md`；本地单提交待推送（等待「推送」指令）。`package.json` 底座保持 1.9.5，bN 由 CI 递增。
+- **验证**：`tsc --noEmit` 通过、改动 ESLint 0 error、`check_playback_flow_repair` **11/0**；完整门禁见 `AUDIT_PLAN.md` / `STRESS_PLAN.md`。**已推送并发布 v1.9.5-b4（CI Build run 53215911835 success · 5 个 ABI APK 直链均已校验 HTTP 200）**；`package.json` 底座保持 1.9.5，bN 由 CI 递增。
 
 ## [R169 修复切歌取链延迟：未验真交付短 TTL 预取接力] `src/utils/data.ts`、`scripts/check_playback_flow_repair.js`、`scripts/check_source_contract.js`、文档 - 2027-01-02
 
