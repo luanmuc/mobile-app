@@ -1,3 +1,14 @@
+## [19 套带图主题播放页统一铺满方案 + 播放页文字对比度复核（R163）] `src/theme/themes/images/theme_*_play.webp`（19 套）、`assets-backup/theme-originals/theme_*_play.jpg`（19 套）、`src/theme/themes/textPalettes.ts`、文档 - 2027-01-01
+
+**本地提交（待推送）**；未改版本号（仍 1.9.4-b68，推送后由 CI 递增）。
+
+- **起因**：用户验收 `v1.9.4-b68` 中 `candy_ribbon` 播放页新方案（顶图全宽铺满 + 专辑保持 70% 不放大 + 上下背景延展填满专辑四周 + 下横条完整全身 + 底部控制区同场景延展且不影响按钮）后，要求把同一思路应用到其余 19 套带图主题，并整体检查 20 套播放页字体显示与颜色对比度。
+- **顶图全宽与专辑四周填充**：12 套（`violet_beach`、`peach_candy`、`peach_summer`、`straw_hat`、`silver_lace`、`twin_tide`、`violet_night`、`sakura_bunny`、`azure_noir`、`dusk_pink`、`starlight_cat`、`moon_velvet`）由 AI 按原人物画面向下延展至 900×1128（保留上方人物/姿势/服装），使顶部 0~522 全宽横幅与专辑两侧 522~1128 均为同一场景；其余 7 套（`sea_maid`、`twin_pearl`、`milk_room`、`cream_wolf`、`snow_cat`、`night_aqua`、`pool_silver`）因 AI 延展被内容审核拦截，改用原顶图向下镜像接续并渐强虚化至 900×1128 填满专辑两侧空隙；`night_aqua`、`starlight_cat`、`violet_night` 另在顶部 0~260 加柔和提亮渐变（仅背景、不铺底板、不改遮罩）改善暗调标题可读性。
+- **底部人物横条与底部控制区**：`peach_candy`、`sea_maid` 下横条重绘为 900×379 完整全身横图（与原人物/服装/场景一致，贴 y=1128~1507）；其余 17 套保留原 900×336 人物横条并整体上移到 y=1128~1464 紧贴专辑底边，消除原 43px 空白；20 套播放页底部控制区原有空白/渐变统一以同场景、无人物、无重复身体部位的环境延展图铺满（900×413 或 900×456，贴到 1920），与人物横条 56px 交叉羽化融合并向底部渐亮柔化（不改按钮/进度条/标签布局与点击区，所有 UI 仍绘制在最上层）。
+- **20 套播放页文字对比度复核**：按新图重算 `THEME_SURFACE_RAW_LUMINANCE[theme].play`（`candy_ribbon` 同步由旧值 0.4687 更新为现有成品实测 0.5957）；按既有 `buildActiveThemeColors` / `resolveThemeTextPalette` 逻辑复核 20 套默认遮罩下播放页 `main/label/accent/button` 对当前实际背景（原图亮度 + `skin-bg-tint` + `c-main-background` 遮罩合成）中位对比度均 ≥4.6:1，默认播放页动态色板无需改动；未改 `THEME_TEXT_PALETTES` 种子色、20 套遮罩默认值及其他界面背景。
+- **未动**：`src/screens/PlayDetail` 等页面代码与布局/点击区、`Pic.tsx`（专辑仍固定 70% 屏宽居中）、主界面/设置页/侧边栏/底部播放栏图片、`_thumb`/`_sidebar`、主题配置与映射、三语、版本文件。
+- **验证**：`npx tsc --noEmit` 0 错；改动文件 ESLint 0 error；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败（台账 1340 / 实测 1257）；`node scripts/docs-audit.js --dry-run` 待处理 0（`docs/SYNC_POINTS.md` 黄项沿用）；19 张新 `_play.webp` 均为 900×1920（1920×900 画布为 900×1920），体积 107KB~272KB，备份 `_play.jpg` 同步；计数不变（TS/TSX 522、三语 1046、脚本 58、6b 1340、6c 51/798）。
+
 ## [candy_ribbon 播放页顶图全宽化 + 上下人物图与底部背景铺满（R162）] `src/theme/themes/images/theme_candy_ribbon_play.webp`、`assets-backup/theme-originals/theme_candy_ribbon_play.jpg`、文档 - 2027-01-01
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4-b67，推送后由 CI 递增）。

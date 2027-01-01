@@ -1,3 +1,5 @@
+**R163：其余 19 套带图主题统一应用 R162 `candy_ribbon` 播放页方案——12 套（`violet_beach`、`peach_candy`、`peach_summer`、`straw_hat`、`silver_lace`、`twin_tide`、`violet_night`、`sakura_bunny`、`azure_noir`、`dusk_pink`、`starlight_cat`、`moon_velvet`）顶图由 AI 按原人物画面向下延展至 900×1128（原人物/姿势/服装不变），7 套（`sea_maid`、`twin_pearl`、`milk_room`、`cream_wolf`、`snow_cat`、`night_aqua`、`pool_silver`）原顶图向下镜像接续并渐强虚化至 900×1128；`night_aqua`、`starlight_cat`、`violet_night` 顶部加 0~260 柔和提亮渐变改善暗调标题可读性；`peach_candy`、`sea_maid` 下横条重绘为 900×379 完整全身横图，其余 17 套保留原 900×336 并整体上移至 y=1128 紧贴专辑底边；20 套底部控制区（`candy_ribbon` 沿用 R162，其余 19 套新做）以同场景无人物、无重复人物身体部位的环境延展铺满至 1920（900×413 或 900×456，56px 交叉羽化 + 向底部渐亮柔化），UI 布局/点击区不变；重算 20 套 `THEME_SURFACE_RAW_LUMINANCE.play` 并复核播放页文字对比度；同步 19 套备份 `assets-backup/theme-originals/theme_<id>_play.jpg`。**
+
 **R162：`candy_ribbon`（粉糖缎带）播放页上横条由 570×500 方形内嵌画面扩图为 900×522 全宽横幅，并向下延展白色床单/枕头/晨光至 900×1128（y=0~1128，原人物/姿势/服装不变）；下横条按原角色/原服装/原泳池躺椅姿势重绘为 900×379 完整全身横图（头顶草帽与双脚完整入镜，修复原 R153 居中裁切造成的头顶与腿脚截断），贴到 y=1128~1507 紧贴专辑底边，使专辑四周空隙全部由画面填满；专辑封面保持固定 70% 屏宽居中（不放大专辑）；底部控制区 y=1507~1920 以同一泳池木地板/躺椅脚/薄纱晨光延展铺满并向底部逐渐提亮，UI 仍在上层正常显示；同步备份 `assets-backup/theme-originals/theme_candy_ribbon_play.jpg`。**
 
 **R153：5 套（violet_beach、peach_candy、sea_maid、twin_pearl、candy_ribbon）播放页下横条（900×336）由旧的竖构图半身像重绘为横构图全身（半躺/倚靠 + 道具 + 透明薄纱，每套各不相同），重新合成 `_play.jpg`；其余 15 套与其它界面未动。**
@@ -28,14 +30,14 @@
 | --- | --- | --- |
 | `theme_<id>.jpg` | **原图 / 首页主背景**，1080×1920 | 保留原图，不要覆盖（例外：`peach_summer` 自 R127、`milk_room` 自 R134、`straw_hat` 自 R135、`silver_lace` 自 R136 起为新姿势重绘的主图、`cream_wolf` 自 R137 起为原始图白底补宽+轻度锐化的主图、`twin_tide` 自 R138 起、`snow_cat` 自 R139 起、`violet_night` 自 R140 起、`sakura_bunny` 自 R141 起、`azure_noir` 自 R142 起为新姿势重绘的主图） |
 | `theme_<id>_thumb.jpg` | **原图缩略图**：R128 起 20 套统一由各主题未修改的原始图（同 `_sidebar`）裁切 180×320 | 固定原始图，永久不改 |
-| `theme_<id>_play.jpg` | 修改图：播放页背景，900×1920，上下双人物 | AI 重绘（`peach_summer` R131 起为透明纱新姿势全身：上俯卧托腮、下仰躺正面朝上；R132 下横条再放大罩杯并调胸型） |
+| `theme_<id>_play.jpg` | 修改图：播放页背景，900×1920；R162/R163 起 20 套统一为「顶部横幅 0~522 + 专辑区背景填充 522~1128 + 人物横条 1128 起 + 底部同场景环境延展至 1920」新布局 | AI 重绘 + 本地合成（R162 `candy_ribbon` 首做，R163 其余 19 套统一） |
 | `theme_<id>_settings.jpg` | 修改图：设置页背景，900×1920 | R123 9 套为原图轻改构图；`peach_summer` R127 起为透明纱侧身背手新姿势；其余为 rotate/mirror 版 |
 | `theme_<id>_sidebar.jpg` | **原图**：侧边栏背景，R125 起 20 套统一直接使用各主题未修改的原始图（与用户上传原始图同源，尺寸同原图） | 固定原始图，永久不改（R128 起：以后修改也不再改） |
 | `theme_<id>_playerbar.jpg` | 修改图：底部播放栏背景，1200×510 | AI 重绘（`peach_summer` R127 起为透明纱侧卧横图，头朝右） |
 
 原图不是修改图：`theme_<id>.jpg` 与 `_thumb.jpg` 永远是基准；需要重新生成或回退时，始终以这两张为准。修改图只覆盖四个分界面后缀。
 
-## 当前状态（R151 / 2026-12-31）
+## 当前状态（R163 / 2027-01-01）
 
 **R144：10 套主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`snow_cat`、`violet_night`、`sakura_bunny`、`twin_tide`、`azure_noir`）共 49 张（每套主图/设置页/播放页/播放栏，`cream_wolf` 主图被拦保持 R143 版）统一做 3D CG 渲染化（整张提示词 + 单点链，上下横条用方图补边绕过审核）+ 文胸承托聚拢（整段提示词 + 短句小步），重新裁切合成 `_play.jpg`（上横条 900×522 重贴 + 中部渐变重算）/ `_playerbar.jpg`（1200×510）；`_thumb`/`_sidebar` 固定原始图未动。**
 
@@ -87,6 +89,8 @@
 | `twin_pearl` | 双生珠光 | AI 白薄纱双姿 | 原图轻改 | 原始图（未改） | AI 白薄纱侧卧 |
 | `candy_ribbon` | 粉糖缎带 | AI 白薄纱双景（R162 顶图全宽并延展至 900×1128，下横条完整全身 900×379，专辑固定 70%，底部木地板铺满 1507~1920） | 原图轻改 | 原始图（未改） | AI 白薄纱侧卧 |
 
+**R163：Table 中其余 4 套（`violet_beach`、`peach_candy`、`sea_maid`、`twin_pearl`）及另外 15 套带图主题（`peach_summer`、`milk_room`、`straw_hat`、`silver_lace`、`cream_wolf`、`twin_tide`、`snow_cat`、`violet_night`、`sakura_bunny`、`azure_noir`、`night_aqua`、`dusk_pink`、`pool_silver`、`starlight_cat`、`moon_velvet`）的 `_play` 均按统一新布局更新：顶图 0~522 全宽 + 522~1128 背景填充（AI 延展或虚化镜像）、人物横条 y=1128 起贴专辑底边（`peach_candy`/`sea_maid` 为 900×379 完整全身，其余为原 900×336 上移）、底部控制区同场景无人物环境延展至 1920；`_settings`/`_playerbar`/`_sidebar`/`_thumb` 及主图未动。**
+
 `peach_summer`（粉桃晴夏，R127）为透明纱新姿势：主页 1080×1920 / 缩略图 180×320 / 设置页 900×1920 / 播放页 900×1920（上下横条）/ 侧边栏 1080×2460 原始图 / 底部播放栏 1200×510。
 
 其余 5 套仍为 R121 旋转/镜像/微倾版（设置页/播放页/播放栏尚未做真实动作重绘；侧边栏均已为 R125 原始图不改；其中 `milk_room` 自 R134 起、`straw_hat` 自 R135 起、`silver_lace` 自 R136 起、`cream_wolf` 自 R137 起、`twin_tide` 自 R138 起、`snow_cat` 自 R139 起、`violet_night` 自 R140 起、`sakura_bunny` 自 R141 起、`azure_noir` 自 R142 起已完成新姿势重绘 + 罩杯逐档放大 + 质感优化）：
@@ -96,7 +100,7 @@
 ## 接续修改约定
 
 - 原图：`theme_<id>.jpg`、`_thumb.jpg` 不改；`_sidebar` 与 `_thumb` 自 R125/R128 起永久固定为未修改的原始图（用户要求以后修改也不再改）；只改 `_play` / `_settings` / `_playerbar`。
-- 播放页安全区：上人物底边对齐 27.2% 窗沿，下人物胸像位于 61%–78.5%，中间 28%–60% 留给专辑封面；下人物只保留胸像，不压 79% 标签与 88%–91% 控制区。
+- 播放页安全区（R162/R163 起）：顶部 0~522 为全宽人物横幅，522~1128 为专辑区背景填充（专辑固定 70% 屏宽居中，不再放大专辑），人物横条自 y=1128 起紧贴专辑底边（完整全身 900×379 或原 900×336 上移），底部控制区（约 y=1507~1920 或 1464~1920）由同场景无人物环境延展铺满并渐亮柔化，不改变按钮/进度条/标签布局与点击区；旧版「上人物底边对齐 27.2%、下人物胸像 61%–78.5%」仅作历史参考。
 - 底部播放栏：横图 1200×510（约 2.35:1），人物侧卧、头朝右，身体向左延伸。
 - 设置页 900×1920；沿用原图轻改，保留原服装、体型与发型（侧边栏为原始图不改）。
 - 过审策略：先以头部参考保留人物，优先原服装与透明薄纱；被拦时只在必要位置加最小面积透明薄纱/短纱料，不改人物脸型与身材比例。
