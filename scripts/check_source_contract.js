@@ -214,6 +214,8 @@ run('SF-02 源仓缓存契约字段在 preload 与 App userApi 全链路透传',
   const data = read('src/utils/data.ts')
   assert.ok(data.includes('Math.min(') && data.includes('expiresAt'), 'data.ts 缺少 expiresAt TTL 收敛')
   assert.ok(data.includes('removeData(key)'), 'data.ts 缺少不可缓存结果拒绝落盘')
+  assert.ok(data.includes('MUSIC_URL_UNVERIFIED_TTL_MS') && data.includes('entry.verified === false'), 'data.ts 缺少未验真短 TTL 收敛（R169）')
+  assert.ok(data.includes('meta.cacheable === false') && data.includes('entry.verified = false'), 'data.ts 未区分不可缓存与未验真短缓存（R169）')
 })
 run('SF-09 App 取消链路：canceleFn 通知源侧且候选/主请求/预算超时接入取消', () => {
   const userApi = read('src/core/init/userApi/index.ts')

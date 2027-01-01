@@ -1,3 +1,14 @@
+## [R169 修复切歌取链延迟：未验真交付短 TTL 预取接力] `src/utils/data.ts`、`scripts/check_playback_flow_repair.js`、`scripts/check_source_contract.js`、文档 - 2027-01-02
+
+对应用户反馈「放歌不如之前流畅，下一曲要等 1~3 秒显示歌曲链接获取中」；对应源仓 v10.19.1（未验真交付缓存策略回归修复）。
+
+- **根因**：App `preloadNextMusicUrl` 在本曲最后 10 秒预取下一曲 URL；R168（SF-02/F-11）让 `data.ts` 将 `verified=false` 与 `cacheable=false` 一并拒绝落盘，而源仓 v10.19.0 对验真未定论（`unverified`）同时返回 `verified=false/cacheable=false`。未验真在 CDN 探测未定论时常见，导致预取 URL 被丢弃，切歌后缓存 miss、重新走 1~3 秒取链。
+- **修复**：`src/utils/data.ts` 区分两类结果——`cacheable=false`（片段/已过期）继续拒绝落盘并清旧条目；`verified=false`（验真未定论）允许落盘并标记 `verified:false`，读取时 TTL 收敛为 **2 分钟**（`MUSIC_URL_UNVERIFIED_TTL_MS`），刚好覆盖本曲末预取到下一曲开播的短窗口，过期后按无缓存重新取链，不会长期复用未验真/死链；正常 `verified=true` 仍按 `min(档位 TTL, expiresAt)`。
+- **源侧配合（v10.19.1）**：未验真交付改为 `verified=false/cacheable=true`；源侧 6h 成功缓存继续跳过未验真，10 分钟跨平台缓存拒绝 `verified=false`/`cacheable=false`；片段/过期仍 `cacheable=false` 禁止落盘。
+- **回归**：`scripts/check_playback_flow_repair.js` PF2 在既有 11 项内追加未验真 2 分钟短 TTL、超时失效、`cacheable=false` 清旧条目、`expiresAt` 过期断言（脚本项数仍 11）；`scripts/check_source_contract.js` SF-02 断言同步补充（仍 17 项）。
+- **文档**：`MUSIC_SOURCE_GUIDE.md` 升 v10.19.1，`AUDIT_PLAN.md` / `STRESS_PLAN.md` 追加 R169 基线与实测；`package.json` 底座保持 1.9.5，bN 由 CI 递增。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 74.8s**（含 `tsc --noEmit`、全量 `eslint`、`check_docs_consistency`、`check_truth_gates`、`check_assertion_ledger` 等）；`check_playback_flow_repair` **11/0**、`check_source_contract` **17/0**、`check_truth_gates` 一致、`check_assertion_ledger --quick` 50 一致/0 漂移（1344/实测 1261，3 快速跳过）、改动 ESLint 0 error。
+
 ## [R168 音源框架两轮审计 App 侧联动收口] `userApi/index.ts`、`utils/data.ts`、`core/music/{utils,online,playbackBudget,playbackGuard}.ts`、`android/.../user-api-preload.js`、三语 JSON、`scripts/check_source_contract.js`、文档 - 2027-01-01
 
 对应源仓 v10.19.0（两轮音源框架审计汇总）：App 侧只做跨仓缓存契约、外部取消与文案口径同步，不改 UI 布局与功能入口。

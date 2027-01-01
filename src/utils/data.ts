@@ -364,7 +364,10 @@ const MUSIC_URL_TTL_MS: Record<string, number> = {
 }
 const MUSIC_URL_DEFAULT_TTL_MS = 30 * 60 * 1000
 const MUSIC_URL_FUTURE_TOLERANCE_MS = 5 * 60 * 1000
-interface StoredMusicUrl { url: string, ts: number, expiresAt?: number }
+// v1.9.6（R169）：验真未定论的交付只允许短 TTL 落盘——下一曲预取在最后 10 秒写入、
+// 切歌后立即命中，避免每切一首歌都重新等 1~3 秒取链；过期后仍按无缓存重新取链。
+const MUSIC_URL_UNVERIFIED_TTL_MS = 2 * 60 * 1000
+interface StoredMusicUrl { url: string, ts: number, expiresAt?: number, verified?: boolean }
 
 const parseStoredMusicUrl = (raw: unknown, type: LX.Quality): string => {
   if (!raw || typeof raw !== 'object') return ''
@@ -374,6 +377,8 @@ const parseStoredMusicUrl = (raw: unknown, type: LX.Quality): string => {
   const age = now - entry.ts
   if (age < -MUSIC_URL_FUTURE_TOLERANCE_MS) return ''
   let ttl = MUSIC_URL_TTL_MS[type] ?? MUSIC_URL_DEFAULT_TTL_MS
+  // v1.9.6（R169）：未验真条目仅 2 分钟短 TTL；即便误落盘/旧版残留也不会长期复用死链。
+  if (entry.verified === false) ttl = Math.min(ttl, MUSIC_URL_UNVERIFIED_TTL_MS)
   // v1.9.6（SF-02）：源仓交付的 expiresAt（epoch ms）与档位 TTL 取较小值；旧条目无该字段保持兼容。
   const expiresAt = Number(entry.expiresAt)
   if (Number.isFinite(expiresAt) && expiresAt > 0) {
@@ -414,13 +419,15 @@ export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality
 }
 export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string, meta?: { expiresAt?: number, verified?: boolean, cacheable?: boolean }) => {
   const key = `${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`
-  // v1.9.6（SF-02 / F-11）：未验真或明确不可缓存的交付不落盘；同时清掉该槽旧条目，避免下次命中过期旧链。
-  if (meta && (meta.verified === false || meta.cacheable === false)) {
+  // v1.9.6（R169）：cacheable=false（片段/已过期）才拒绝落盘并清旧条目；
+  // verified=false（验真未定论）保留落盘但标记短 TTL，供预取的下一曲接力，避免切歌重新取链。
+  if (meta && meta.cacheable === false) {
     await removeData(key).catch(() => { /* 清理旧缓存失败不阻断播放 */ })
     return
   }
   const expiresAt = Number(meta?.expiresAt)
   const entry: StoredMusicUrl = { url, ts: Date.now() }
+  if (meta?.verified === false) entry.verified = false
   if (Number.isFinite(expiresAt) && expiresAt > 0) entry.expiresAt = expiresAt
   await saveData(key, entry satisfies StoredMusicUrl)
 }
