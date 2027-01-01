@@ -16,7 +16,7 @@
 - **默认预设**：主界面 10%、底部播放栏 10%、侧边栏 50%、播放页 10%、设置页 50%（原 100 / 60 / 40 / 100 / 100）；`defaultSetting.ts`、`theme/themes/index.ts` 的 `clampOpacity` 兜底、`ThemeBgOpacity.tsx` 滑杆 `defaultValue` 三处保持一致。
 - **老用户迁移**：`defaultSetting.version` 2.4→2.5，`setting.ts` 新增 v2.5 迁移块，老用户升级后五项自动应用该预设（遵循 `compareVer` 迁移链，迁移后再次手动调整仍正常保存）；新装直接使用新默认值。
 - **门禁与文档**：G28 增补默认预设、滑杆兜底与 v2.5 迁移断言；同步 README、AUDIT_PLAN、STRESS_PLAN。不改背景图、人物服装、布局、三语与主题色板；文字色板继续按当前遮罩浓度实时校正。
-- **验证**：`npm run preflight` **57 通过 / 0 失败 · 131.7s**（含 `tsc --noEmit`、ESLint）；`check_truth_gates` 全绿（G28 已含新默认预设与 v2.5 迁移断言）、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致 / 0 漂移。**本地提交（待推送，未收到「推送」指令）**。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 131.7s**（含 `tsc --noEmit`、ESLint）；`check_truth_gates` 全绿（G28 已含新默认预设与 v2.5 迁移断言）、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致 / 0 漂移。**已推送并发布 v1.9.5-b2（CI 53157339579 success · 5 个 ABI APK 直链均已校验 HTTP 200）**。
 
 ## [R166 底座升级至上游 v1.9.5（修复 wy 歌曲搜索为空）] `src/utils/musicSdk/wy/musicSearch.js`、`package.json`、文档 - 2027-01-01
 
