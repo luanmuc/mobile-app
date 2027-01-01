@@ -423,26 +423,28 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
   })
 }
 
-// ---------- 6. preloadNextMusic.ts 异常后释放 loading 锁 ----------
+// ---------- 6. preloadNextMusic.ts 两段预取/失败退避/切歌代际 ----------
 {
   let urlCalls = 0
-  let nextMusic = { musicInfo: { id: 'n1', name: '下一首', singer: 'x', source: 'kw' }, listId: 'list1', isTempPlay: false }
+  let checkUrlCalls = 0
+  const calls = []
+  let urlImpl = async() => { throw new Error('boom') }
+  const nextMusic = { musicInfo: { id: 'n1', name: '下一首', singer: 'x', source: 'kw' }, listId: 'list1', isTempPlay: false }
   const appListeners = {}
   const stateListeners = {}
   global.app_event = { on: (n, f) => { appListeners[n] = f } }
   global.state_event = { on: (n, f) => { stateListeners[n] = f }, off: () => {} }
   global.lx = {}
-  const state = { musicInfo: { id: 'cur' }, progress: { nowPlayTime: 0 }, playMusicInfo: { musicInfo: { id: 'cur' } } }
   const initPreload = loadTs('src/core/init/player/preloadNextMusic.ts', {
-    '@/core/music': { getMusicUrl: async() => { urlCalls++; throw new Error('boom') } },
+    '@/core/music': { getMusicUrl: async(args) => { urlCalls++; calls.push(args); return urlImpl(args) } },
     '@/core/player/player': { getNextPlayMusicInfo: async() => nextMusic, resetRandomNextMusicInfo: () => {} },
-    '@/utils/request': { checkUrl: async() => {} },
-    '@/store/player/state': { __esModule: true, default: state },
+    '@/utils/request': { checkUrl: async() => { checkUrlCalls++ } },
     '@/plugins/player/utils': { isCached: async() => false },
     '@/utils/logger': { logger: { info: () => {}, warn: () => {} } },
   })
   initPreload.default ? initPreload.default() : initPreload()
-  run('PF10 预加载抛错后 try/finally 释放锁，下一轮仍可预加载', async() => {
+  run('PF10 两段预取：起播预热、末尾按需刷新、失败退避与切歌代际', async() => {
+    // A. 末尾触发抛错后释放锁；切歌重置后下一轮仍可预加载
     stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
     await flush(8)
     assert.strictEqual(urlCalls, 1)
@@ -450,6 +452,83 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
     await flush(8)
     assert.strictEqual(urlCalls, 2, '第一次预加载抛错后锁必须释放，否则下一轮永远跳过')
+
+    // B. 起播 1 秒即早预取（旧实现只在剩余 10 秒触发，这里能区分）；早预取未超龄时末尾不重复请求
+    appListeners.musicToggled()
+    urlCalls = 0; calls.length = 0
+    urlImpl = async() => 'https://cdn.test/next.mp3'
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '起播 1 秒应启动早预取')
+    assert.strictEqual(calls[0].recordPlay, false)
+    assert.strictEqual(calls[0].isRefresh, false, '早预取不应强制刷新')
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 4 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '已预取后早段不得重复请求')
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '早预取未超龄时末尾不应重复请求')
+
+    // C. 末尾 10 秒：早预取超过 100 秒则强制刷新一次（覆盖未验真 2 分钟短 TTL）
+    appListeners.musicToggled()
+    urlCalls = 0; calls.length = 0
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1)
+    const realNow = Date.now
+    try {
+      Date.now = () => realNow() + 120 * 1000
+      stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
+      await flush(8)
+    } finally {
+      Date.now = realNow
+    }
+    assert.strictEqual(urlCalls, 2, '末尾超龄应刷新一次')
+    assert.strictEqual(calls[1].isRefresh, true, '末尾保底刷新必须绕过旧缓存')
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 196 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 2, '末尾刷新每首最多一次，不得每个进度 tick 重复')
+
+    // D. 早预取失败退避：3 秒间隔重试，最多 2 次重试（共 3 次），末尾仍允许补取一次
+    appListeners.musicToggled()
+    urlCalls = 0; calls.length = 0
+    urlImpl = async() => { throw new Error('boom') }
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1)
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 2 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '3 秒内不重复重试')
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 4 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 2)
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 7 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 3)
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 10 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 3, '早段重试上限后停止请求')
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 4, '早段失败耗尽后末尾保底仍应补取一次')
+
+    // E. 切歌后旧请求迟到：旧结果不得继续做 URL 检查/写状态
+    appListeners.musicToggled()
+    urlCalls = 0; calls.length = 0; checkUrlCalls = 0
+    let resolveOld
+    urlImpl = () => new Promise(resolve => { resolveOld = resolve })
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(4)
+    assert.strictEqual(urlCalls, 1)
+    appListeners.musicToggled()
+    urlImpl = async() => 'https://cdn.test/new.mp3'
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 2)
+    assert.strictEqual(checkUrlCalls, 1)
+    resolveOld('https://cdn.test/old.mp3')
+    await flush(8)
+    assert.strictEqual(checkUrlCalls, 1, '切歌后旧预取结果必须被代际丢弃')
   })
 }
 
