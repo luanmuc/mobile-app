@@ -1,3 +1,13 @@
+## [冷启动启动图改为飞吻轻动画（R164）] `android/app/src/main/res/raw/splash_background_anim.webp`、`android/app/src/main/res/drawable-nodpi/splash_background_image.webp`、`assets-backup/splash-originals/splash_background_image_original.webp`、`android/app/src/main/java/cn/toside/music/mobile/MainActivity.java`、文档 - 2027-01-01
+
+**本地提交（待推送）**；未改版本号。
+
+- **起因**：用户反馈冷启动约 0.5 秒、但希望启动图从静态图改为动图，观感更好；随后明确否定会扭曲画面的水波式揉动，并要求把原来的单手指脸动作改为飞吻动作。
+- **飞吻底图**：用图像编辑生成同人物/同服装/同背景/同构图的飞吻动作底图（单眼轻眨、嘴唇微嘟、手掌在嘴边向前送吻），保留原始启动图备份到 `assets-backup/splash-originals/splash_background_image_original.webp`；静态兜底图 `drawable-nodpi/splash_background_image.webp` 同步替换为该飞吻底图（1056×2336，约 0.40MB）。
+- **动画资源**：以飞吻底图为背景，按 720×1593 生成 16 帧 × 60ms（约 0.96s 无缝循环）的纯叠加动效；**底图逐帧完全静止，不做任何水波式扭曲、不缩放、不移动人物**，仅叠加 3 颗错相沿弧线向画面右上飞出的发光小爱心、爱心拖尾星光、天空/边缘星光闪烁、沿光环流动的星光拖尾、顶部柔和呼吸光晕、细碎上浮光尘与两侧气泡浮光；产物为动画 WebP（约 0.73MB，q70 method=6，`res/raw/splash_background_anim.webp`）。
+- **接入方式（API 28+）**：`MainActivity.onCreate()` 在 `super.onCreate()` 后通过 `ImageDecoder` 解码 `R.raw.splash_background_anim` 为 `AnimatedImageDrawable`，替换当前窗口背景为动画并 `start()`；动画只播放两轮（`setRepeatCount(1)`，约 1.9s）后停在末帧，内容页绘制出来后自然覆盖，避免启动后持续耗电；`onDestroy()` 停止并释放。解码或资源异常时捕获并记录日志，保留主题 XML 原有静态启动图 `splash_background.xml` 兜底；Android 8.1 及以下继续显示静态图。未改 XML 启动主题、系统启动屏底色、JS 初始化顺序、主题背景图与遮罩。
+- **验证**：动画 WebP 实测 16 帧 × 60ms = 960ms 循环、720×1593、0.73MB；静态兜底图 1056×2336、0.40MB；`MainActivity` 通过 Android 35 API 桩 `javac` 编译（完整 Gradle 构建由 CI 验证）；`npx tsc --noEmit` 0 错；改动 ESLint 0 error；`npm run preflight` 57 通过 / 0 失败；`node scripts/check_assertion_ledger.js --quick` 50 一致 / 0 漂移 / 0 失败（台账 1340 / 实测 1257）；`node scripts/docs-audit.js --dry-run` 待处理 0（`docs/SYNC_POINTS.md` 黄项沿用）；计数不变（TS/TSX 522、三语 1046、脚本 58、6b 1340、6c 51/798）。
+
 ## [19 套带图主题播放页统一铺满方案 + 播放页文字对比度复核（R163）] `src/theme/themes/images/theme_*_play.webp`（19 套）、`assets-backup/theme-originals/theme_*_play.jpg`（19 套）、`src/theme/themes/textPalettes.ts`、文档 - 2027-01-01
 
 **本地提交（待推送）**；未改版本号（仍 1.9.4-b68，推送后由 CI 递增）。
