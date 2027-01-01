@@ -68,15 +68,22 @@ export const createBudgetExhaustedError = (attempts: PlaybackAttempt[]): Error =
 /**
  * 让单个请求也受预算约束。外层 25s 是最后兜底，预算计时器必须先于它触发。
  */
-export const raceWithBudget = async <T>(promise: Promise<T>, budget: PlaybackBudget, attempts: PlaybackAttempt[]): Promise<T> => {
+export const raceWithBudget = async <T>(promise: Promise<T>, budget: PlaybackBudget, attempts: PlaybackAttempt[], cancel?: () => void): Promise<T> => {
   const remaining = remainingBudgetMs(budget)
-  if (remaining <= 0) return Promise.reject(createBudgetExhaustedError(attempts))
+  if (remaining <= 0) {
+    try { cancel?.() } catch {}
+    return Promise.reject(createBudgetExhaustedError(attempts))
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([
       promise,
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => { reject(createBudgetExhaustedError(attempts)) }, remaining)
+        timer = setTimeout(() => {
+          // v1.9.6（SF-09）：预算超时不仅逻辑放弃，还要通知源侧取消在途取链。
+          try { cancel?.() } catch {}
+          reject(createBudgetExhaustedError(attempts))
+        }, remaining)
         // G-A07：RN 的 timer 是 number、Node 的返回带 `unref` 的对象；这里只声明用到的那一个可选方法，
         // 比 `as any` 明确（换成别的属性名会立刻编译失败）
         const t = timer as unknown as { unref?: () => void }

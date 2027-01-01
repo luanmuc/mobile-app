@@ -1,10 +1,9 @@
 /**
  * 播放链路的两道 App 侧判据（v9.1）
  *
- * 背景（实测）：App 的 URL 缓存（`src/utils/data.ts` 的 `getMusicUrl`）只读持久化、**没有 TTL**，
- * 命中处 `online.ts:70` / `utils.ts:419` 都是 `if (cachedUrl && !isRefresh)` 直接用；
- * 源仓侧跨平台缓存 TTL 10 分钟，命中前也不验。结果是死链可能被长期复用，
- * 真机表现是「卡在加载/下载 0% 然后超时」，日志里只看得到笼统失败。
+ * 背景（v9.1 立项时 App 的 URL 缓存无 TTL；v1.9.6 起已按档位 TTL + 源仓 expiresAt 收敛，
+ * 但持久化条目仍可能来自旧版本或上游返回形态异常）：命中处 `online.ts` / `utils.ts`
+ * 仍需在使用前过形态判据；源仓侧跨平台缓存已服从交付 expiresAt（提前 30s 失效）。
  *
  * 这里只做**形态级**判定，不发任何网络请求：
  * - App 侧不该为一次缓存命中再打一次上游（那是源仓 `isAudioPlayable` 的职责，它有 Range 探测）

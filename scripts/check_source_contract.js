@@ -203,6 +203,31 @@ run('P0-A6 App switch 覆盖全部 SOURCE_ACTIONS', () => {
   for (const action of SOURCE_ACTIONS) assert.ok(cases.has(action), `index.ts 缺少 case '${action}'`)
 })
 
+SECTION('sf-closure')
+run('SF-02 源仓缓存契约字段在 preload 与 App userApi 全链路透传', () => {
+  const preload = read('android/app/src/main/assets/script/user-api-preload.js')
+  for (const k of ['expiresAt', 'verified', 'cacheable']) assert.ok(preload.includes(k), `preload 缺少 ${k} 透传`)
+  const userApi = read('src/core/init/userApi/index.ts')
+  assert.ok(userApi.includes('expiresAt: Number.isFinite(expiresAt) && expiresAt > 0 ? expiresAt : 0'), 'userApi 缺少 expiresAt 归一')
+  assert.ok(userApi.includes('verified: data?.verified !== false'), 'userApi 缺少 verified 归一')
+  assert.ok(userApi.includes('cacheable: data?.cacheable !== false'), 'userApi 缺少 cacheable 归一')
+  const data = read('src/utils/data.ts')
+  assert.ok(data.includes('Math.min(') && data.includes('expiresAt'), 'data.ts 缺少 expiresAt TTL 收敛')
+  assert.ok(data.includes('removeData(key)'), 'data.ts 缺少不可缓存结果拒绝落盘')
+})
+run('SF-09 App 取消链路：canceleFn 通知源侧且候选/主请求/预算超时接入取消', () => {
+  const userApi = read('src/core/init/userApi/index.ts')
+  assert.ok(userApi.includes('action: \'cancelMusicUrl\''), 'userApi 未发送 cancelMusicUrl')
+  assert.ok(userApi.includes('abortUserApiRequest(requestKey)'), 'canceleFn 未中止待决 userApi 请求')
+  const utils = read('src/core/music/utils.ts')
+  assert.ok(utils.includes('canceleFn?.()'), 'utils 未调用音源返回的 canceleFn')
+  assert.ok(utils.includes('raceWithBudget(reqPromise, playbackBudget, playbackAttempts, () => { try { cancelRequest?.() } catch {} })'), '候选请求未把 cancel 回调传给 raceWithBudget')
+  assert.ok(utils.includes('(reqPromise, playbackBudget, playbackAttempts, () => { try { cancelPrimaryRequest?.() } catch {} })'), '主请求未把 cancel 回调传给 raceWithBudget')
+  assert.ok(utils.includes('cancel: () =>'), '候选任务缺少 cancel 回调')
+  const preload = read('android/app/src/main/assets/script/user-api-preload.js')
+  assert.ok(preload.includes('case \'cancelMusicUrl\''), 'preload 缺少 cancelMusicUrl 响应分支')
+})
+
 const total = checks + failures
 console.log(`\n===== 音源契约检查汇总：${checks} 通过 / ${failures} 失败 / 共 ${total} =====`)
 if (failures) process.exit(1)

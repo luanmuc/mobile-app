@@ -4,6 +4,8 @@
 >
 > **R165 变更（2027-01-01，已推送并发布 v1.9.4-b71）**：音质全流程修复（App + 源仓 v10.18.0 同步）——严格同档缓存（请求 flac 不得命中 320k/128k 槽，缓存命中无置信度回传 `unknown`）；切换音质重取当前在线歌并保持播放/暂停状态与进度（`setMusicUrl` 第三参 `resumePlay` 全链透传，`setResource` 支持 `autoPlay=false`）；播放页竖/横、底部播放栏与通知栏音质标签对非 `exact` 追加「· 待确认 / · 估算」，三语 1046→1048；`PlayHighQuality` 同档不重复触发。压测面：`npm run preflight`、`tsc --noEmit`、改动 ESLint、`check_playback_flow_repair` 11/0、`check_player_utils_runtime` 10/0、`check_playback_ownership_runtime` 21/0、`check_player_core_runtime` 15/0、`check_quality_request_runtime` 12/0、`check_playback_cache_guard` 8/0、`check_assertion_ledger --quick`、`check_truth_gates`、`docs-audit`，以及源仓 `npm test`（73 脚本，含 `r165-quality-flow.js` 6/0、`playback-cache-repair.js` 6/0）；真机切音质/暂停态刷新/慢速无损竞速由构建后真机验收；计数 TS/TSX 522、脚本 58、6b 1342（计数型 541）、6c 51/801。**实测结果（2027-01-01）**：App `preflight` **57 通过 / 0 失败 · 131.3s**（含 tsc/eslint/跨仓 roundtrip），`check_assertion_ledger --quick` **50 一致 / 0 漂移**，`check_truth_gates`/`check_docs_consistency` 通过；源仓 `npm test` **73 脚本 rc0**（含 `r165-quality-flow` 6/0、`playback-cache-repair` 6/0、stress-round4 138/0）、`verify-bundle` **8/0**、`self-check`/`generate-manifest --check`/`docs-audit` 通过。
 > **R166 变更（2027-01-01，已推送并发布 v1.9.5-b1）**：底座升级至 v1.9.5（wy 搜索接口 `/api/search/song/page` + `baseInfo` 直取，版本号 1.9.4→1.9.5）。压测面不变，新增必测项：wy 单曲搜索关键词返回非空、分页/每页条数按入参 limit 生效（A08-012 保留）；`npm run preflight`、`check_builtin_sdk_contract`、`check_truth_gates`、`check_docs_consistency`、`check_assertion_ledger --quick`；计数不变（TS/TSX 522、三语 1048、脚本 58、6b 1342、6c 51/801）。
+> **R168 变更（2027-01-01，本地提交待推送）**：音源框架两轮审计 App 侧联动（缓存契约过期感知、外部取消、三语验真说明 32KB、契约门禁 17 项）。压测面：`npm run preflight`、`tsc --noEmit`、改动 ESLint、`check_source_contract` 17/0、`check_truth_gates`、`check_docs_consistency`、`check_assertion_ledger --quick`、源仓 `npm test`（74 脚本 rc0）；真机缓存过期/取消后不误用旧链路由构建后验收；计数（TS/TSX 522、三语 1048、脚本 58、6b 1344、6c 51/803）。**实测（2027-01-01）**：`preflight` **57 通过 / 0 失败 · 60.0s**，`check_source_contract` **17/0**，`check_assertion_ledger --quick` **50 一致 / 0 漂移**，`check_truth_gates`/`check_docs_consistency` 通过；源仓 `npm test` **74 脚本 rc0**、`verify-bundle` 8/0、`test:stress` S12/T14/V138、`mutation` 22 killed/0 survived。
+> **R167 变更（2027-01-01，本地提交待推送）**：五项遮罩浓度默认预设调整为 10% / 10% / 50% / 10% / 50%（主界面 / 底部播放栏 / 侧边栏 / 播放页 / 设置页），设置版本 2.4→2.5 迁移老用户，兜底与 G28 断言同步。压测面：`npm run preflight`、`check_truth_gates`、`check_docs_consistency`、`check_assertion_ledger --quick`；真机回归旧数据升级后五项显示 10/10/50/10/50、拖动保存生效、切换主题与重启不丢失，20 套主题在 10% 低遮罩下文字仍可读；计数不变（TS/TSX 522、三语 1048、脚本 58、6b 1342、6c 51/801）。
 > **R164 变更（2027-01-01，本地提交待推送）**：冷启动启动图改为飞吻轻动画——`res/raw/splash_background_anim.webp`（720×1593、16 帧×60ms、0.73MB，底图逐帧静止仅叠加飞吻爱心/星光闪烁/光环流光/呼吸光晕）、静态兜底图同步换为飞吻底图并备份原图，`MainActivity` 在 API 28+ 用 `ImageDecoder`/`AnimatedImageDrawable` 替换窗口背景并有限循环两轮后停在末帧，解码失败与 API<28 保持静态图兜底；不改 JS 初始化、启动 XML/主题色、主题背景图/遮罩/人物服装。压测面：`npm run preflight`、`tsc --noEmit`、改动 ESLint、`check_truth_gates`、`check_docs_consistency`、`check_assertion_ledger --quick`、动画资源帧数/时长/尺寸检查与 Android 归档构建验证；计数仍 TS/TSX 522、三语 1046、脚本 58、6b 1340（计数型 541）、6c 51/798。
 > **R163 变更（2027-01-01，本地提交待推送）**：其余 19 套带图主题应用 `candy_ribbon` 已验收播放页方案——顶图全宽并向下延展/虚化填充至 900×1128 铺满专辑四周（专辑保持固定 70% 屏宽居中），下横条贴到 y=1128（`peach_candy`、`sea_maid` 重绘 900×379 完整全身；其余 17 套原 900×336 上移消除 43px 空隙），底部控制区由同场景无人物环境延展铺满至 1920（56px 交叉羽化 + 底部渐亮，不影响按钮/布局）；重算 20 套 `THEME_SURFACE_RAW_LUMINANCE.play` 并复核默认播放页文字/按钮对比度均 ≥4.6:1；不改遮罩默认值、其他界面图片、代码/配置/三语。压测面：`npm run preflight`、`tsc --noEmit`、改动 ESLint、`check_truth_gates`、`check_docs_consistency`、`check_assertion_ledger --quick`、图片规格（900×1920）与真机视觉验收；计数仍 TS/TSX 522、三语 1046、脚本 58、6b 1340（计数型 541）、6c 51/798。
 > **R162 变更（2027-01-01，本地提交待推送）**：`candy_ribbon` 播放页上横条改 900×522 全宽横幅并向下延展至 900×1128 铺满专辑四周空隙；下横条重绘为 900×379 完整全身横图（头顶草帽与双脚完整入镜，解决人物被裁），贴到 y=1128~1507 紧贴专辑底边；专辑封面保持固定 70% 屏宽居中（回退首版 80% 放大与动态位移的 `Pic.tsx` 改动）；底部控制区 y=1507~1920 原空白以同一泳池木地板/躺椅脚/薄纱晨光延展填满并向底部提亮加轻微暖白渐隐，不改 UI 布局/点击区；不改其余 19 套主题、配置、代码、三语。压测面：`npm run preflight`、`tsc --noEmit`、ESLint、`check_truth_gates`、`check_docs_consistency`、`check_assertion_ledger --quick`、图片规格/边界检查与真机视觉验收；计数仍 TS/TSX 522、三语 1046、脚本 58、6b 1340（计数型 541）、6c 51/798。
@@ -108,7 +110,7 @@
 | S9 | 持久化 v2 | `check_health_persistence_v2.js` | 9 | v1 拒绝、容量/版本边界 | 9/0 |
 | S10 | 异常聚合 | `check_health_anomaly_v2.js` | 8 | 异常分级、错误码分组 | 8/0 |
 | S11 | 配置契约 | `check_source_config_contract.js` | 36 | 41 键、数字/布尔边界、资格裁决、pickChangedUpdates | 36/0 |
-| S12 | 音源契约 | `check_source_contract.js` | 15 | **14 action + au 默认下线**、v2 envelope、fallbackOwner | 15/0 |
+| S12 | 音源契约 | `check_source_contract.js` | 17 | **14 action + au 默认下线 + SF-02/SF-09**、v2 envelope、fallbackOwner | 17/0 |
 | S13 | 源健康持久化 | `check_source_health_persistence.js` | 18 | v2 导出/恢复、拒绝敏感字段、限流三字段 | 18/0 |
 | S16 | 请求档矩阵 | `check_quality_request_runtime.js` | 12 | 自定义源/内置源双裁剪、片段缓存回读 | 12/0 |
 | S17 | 播放预算失败段 | `check_playback_budget.js` | 21 | 24s 预算、attempts 落盘、失败段不丢档 | 21/0 |
@@ -189,7 +191,7 @@ node scripts/docs-audit.js --dry-run
 |---|---|---:|---|
 | 音源健康·诊断 | `check_health_diagnostics_stress` + `check_health_diagnostics_deep` + `check_health_diagnostics_view` | **14+51+25=90** | 1 万事件/5MB 截尾/200 错误码/10 万聚合/1 万构建 |
 | 音源健康·状态/UI/事件/持久化 | `check_health_status_refactor` + `check_health_state_v2` + `check_health_ui_mapping` + `check_health_event_pipeline` + `check_health_persistence_v2` + `check_health_anomaly_v2` + `check_source_health_persistence` | **19+7+16+10+9+8+18=97** | 状态机/去重/v1 拒绝/容量版本边界/业务否定分流 |
-| 音源管理 | `check_source_config_contract` + `check_source_contract` | **36+15=51** | 39 键/数字布尔边界/14 action + au 默认下线/envelope |
+| 音源管理 | `check_source_config_contract` + `check_source_contract` | **36+17=53** | 39 键/数字布尔边界/14 action + au 默认下线/envelope |
 | 下载管理器 | `check_download_persistence` + `check_download_restore_runtime` | 3+3 | 恢复不丢任务/路径/覆盖 |
 | 播放器核心 | `check_player_service_runtime` + `check_media_body` | 10+… | 服务运行时/媒体信封 |
 | 播放失败与预算 | `check_playback_budget` | 21 | 24s 预算/attempts 落盘/失败段不丢档 |
@@ -203,7 +205,7 @@ node scripts/docs-audit.js --dry-run
 
 | 联动点 | 判据 | 守的脚本 |
 |---|---|---|
-| 第 14 action | **已闭合**：App `SOURCE_ACTIONS` 14，`check_source_contract` 15/0 对齐 | `check_source_contract` 15/0 |
+| 第 14 action | **已闭合**：App `SOURCE_ACTIONS` 14，`check_source_contract` 17/0 对齐 | `check_source_contract` 17/0 |
 | 能力备档压制起跑档 | 音源 `getQualityCeiling` 使请求 flac 得 128k；App `onQuality` 回填 128k，UI 无解释 | `check_quality_request_runtime` + 真机观察 |
 | `definitiveFail/linkExpired` 字段 | 音源快照新增，App `Health.tsx` 不消费 | 结构走查 |
 | 片段语义跨仓 | 音源 `fragment:true`+`unknown` → App 标「试听」、不回报成功 | `check_quality_request_runtime` P1-CACHE |
@@ -227,7 +229,7 @@ node scripts/docs-audit.js --dry-run
 | S9 持久化 v2 | 9/0 |
 | S10 异常聚合 | 8/0 |
 | S11 配置契约 | 29/0 |
-| S12 音源契约 | 15/0 |
+| S12 音源契约 | 17/0 |
 | S13 源健康持久化 | 17/0 |
 | E14 状态全枚举 | 22/0 |
 | E15 错误码文案映射 | 10/0 |

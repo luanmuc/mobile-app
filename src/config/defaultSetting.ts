@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.4',
+  version: '2.5',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -93,11 +93,11 @@ const defaultSetting: LX.AppSetting = {
   'theme.hideBgDark': false,
   'theme.dynamicBg': false,
   'theme.fontShadow': false,
-  'theme.bgOpacity': 100,
-  'theme.playerbarBgOpacity': 60,
-  'theme.sidebarBgOpacity': 40,
-  'theme.playBgOpacity': 100,
-  'theme.settingsBgOpacity': 100,
+  'theme.bgOpacity': 10,
+  'theme.playerbarBgOpacity': 10,
+  'theme.sidebarBgOpacity': 50,
+  'theme.playBgOpacity': 10,
+  'theme.settingsBgOpacity': 50,
 }
 
 

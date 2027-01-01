@@ -120,9 +120,8 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
       }
     }
   }
-  /* v9.1：App 的 URL 缓存（data.ts getMusicUrl）只读持久化、没有 TTL，命中即用会把死链
-   * 一直复用（注释里那句「缓存命中不证明音源当前可出链」正是这个问题的自述）。
-   * 命中后先过形态判据；判据不过就清掉这条缓存，落下去走正常取链。 */
+  /* v1.9.6：App 的 URL 缓存（data.ts getMusicUrl）已按档位 TTL + 源仓 expiresAt 收敛，
+   * 命中后仍先过形态判据；判据不过就清掉这条缓存，落下去走正常取链。 */
   if (cachedUrl && !isRefresh && isPlayableCandidate(cachedUrl)) {
     const cachedFragment = cachedSource?.fragment === true
     const cachedLowBitrate = cachedSource?.lowBitrate === true
@@ -189,7 +188,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   // 2.4：一次播放一个 traceId；换源候选复用同一个，串起源侧多次取链事件
   log.diagnose(`[播放诊断] 获取链接开始: 歌=${musicInfo.name} 源=${musicInfo.source} 音质=${targetQuality} 刷新=${isRefresh} trace=${traceId}`)
   // b70 诊断：兜底超时——防止任何链路异常导致 promise 永不 settle（无限 00:00），25s 强制失败并打点
-  const urlPromise = handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache, subSource, subSourceName, sourcePlatform, fragment, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false, requestedQuality = targetQuality, attempts }) => {
+  const urlPromise = handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache, subSource, subSourceName, sourcePlatform, fragment, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false, requestedQuality = targetQuality, attempts, expiresAt = 0, verified = true, cacheable = true }) => {
     if (requestSettled) {
       log.diagnose(`[播放诊断] 链接获取晚到成功已丢弃: 歌=${musicInfo.name} 耗时=${Date.now() - startTs}ms trace=${traceId}`)
       return url
@@ -199,11 +198,12 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
     const source = (subSource || sourcePlatform || fragment === true)
       ? { id: subSource || '', name: subSourceName || subSource || '', platform: sourcePlatform || '', fragment, lowBitrate, qualityConfidence }
       : null
+    const cacheMeta = { expiresAt, verified, cacheable }
     if (targetMusicInfo.id != musicInfo.id && !isFromCache) {
-      void saveMusicUrl(targetMusicInfo, targetQuality, url)
+      void saveMusicUrl(targetMusicInfo, targetQuality, url, cacheMeta)
       if (source) void saveMusicSource(targetMusicInfo, targetQuality, source)
     }
-    void saveMusicUrl(musicInfo, targetQuality, url)
+    void saveMusicUrl(musicInfo, targetQuality, url, cacheMeta)
     if (source) void saveMusicSource(musicInfo, targetQuality, source)
     onQuality(targetQuality, { lowBitrate, qualityConfidence })
     onSource(source)

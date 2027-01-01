@@ -132,6 +132,14 @@ export const initSetting = async() => {
     if (compareVer(setting.version, '2.4') < 0) {
       if (setting['common.sourceUpdateLastCheckAt'] == null) setting['common.sourceUpdateLastCheckAt'] = 0
     }
+    // v2.5 迁移：五项遮罩浓度预设调整为 10 / 10 / 50 / 10 / 50（主界面 / 底部播放栏 / 侧边栏 / 播放页 / 设置页）
+    if (compareVer(setting.version, '2.5') < 0) {
+      setting['theme.bgOpacity'] = 10
+      setting['theme.playerbarBgOpacity'] = 10
+      setting['theme.sidebarBgOpacity'] = 50
+      setting['theme.playBgOpacity'] = 10
+      setting['theme.settingsBgOpacity'] = 50
+    }
   }
 
   const updatedSetting = updateSetting(setting, true)

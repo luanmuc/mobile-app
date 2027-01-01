@@ -364,16 +364,23 @@ const MUSIC_URL_TTL_MS: Record<string, number> = {
 }
 const MUSIC_URL_DEFAULT_TTL_MS = 30 * 60 * 1000
 const MUSIC_URL_FUTURE_TOLERANCE_MS = 5 * 60 * 1000
-interface StoredMusicUrl { url: string, ts: number }
+interface StoredMusicUrl { url: string, ts: number, expiresAt?: number }
 
 const parseStoredMusicUrl = (raw: unknown, type: LX.Quality): string => {
   if (!raw || typeof raw !== 'object') return ''
   const entry = raw as Partial<StoredMusicUrl>
   if (typeof entry.url !== 'string' || !entry.url || typeof entry.ts !== 'number' || !Number.isFinite(entry.ts)) return ''
-  const age = Date.now() - entry.ts
+  const now = Date.now()
+  const age = now - entry.ts
   if (age < -MUSIC_URL_FUTURE_TOLERANCE_MS) return ''
-  const ttl = MUSIC_URL_TTL_MS[type] ?? MUSIC_URL_DEFAULT_TTL_MS
-  return age > ttl ? '' : entry.url
+  let ttl = MUSIC_URL_TTL_MS[type] ?? MUSIC_URL_DEFAULT_TTL_MS
+  // v1.9.6（SF-02）：源仓交付的 expiresAt（epoch ms）与档位 TTL 取较小值；旧条目无该字段保持兼容。
+  const expiresAt = Number(entry.expiresAt)
+  if (Number.isFinite(expiresAt) && expiresAt > 0) {
+    if (now >= expiresAt) return ''
+    ttl = Math.min(ttl, expiresAt - entry.ts)
+  }
+  return ttl <= 0 || age >= ttl ? '' : entry.url
 }
 
 /** 子源是否被「音源健康」控制持久化停用；停用后的旧 URL 缓存不得再命中。 */
@@ -405,7 +412,18 @@ export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality
   if (!url && raw != null) await removeData(key).catch(() => { /* 过期缓存清理失败不阻断取链 */ })
   return url
 }
-export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string) => saveData(`${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`, { url, ts: Date.now() } satisfies StoredMusicUrl)
+export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string, meta?: { expiresAt?: number, verified?: boolean, cacheable?: boolean }) => {
+  const key = `${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`
+  // v1.9.6（SF-02 / F-11）：未验真或明确不可缓存的交付不落盘；同时清掉该槽旧条目，避免下次命中过期旧链。
+  if (meta && (meta.verified === false || meta.cacheable === false)) {
+    await removeData(key).catch(() => { /* 清理旧缓存失败不阻断播放 */ })
+    return
+  }
+  const expiresAt = Number(meta?.expiresAt)
+  const entry: StoredMusicUrl = { url, ts: Date.now() }
+  if (Number.isFinite(expiresAt) && expiresAt > 0) entry.expiresAt = expiresAt
+  await saveData(key, entry satisfies StoredMusicUrl)
+}
 export const saveMusicSource = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, source: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' }) => saveData(`${storageDataPrefix.musicSource}${musicInfo.id}_${type}`, source)
 export const getStoreMusicSource = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality) => getData<{ id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' }>(`${storageDataPrefix.musicSource}${musicInfo.id}_${type}`)
 export const clearMusicUrl = async(keys?: string[]) => {

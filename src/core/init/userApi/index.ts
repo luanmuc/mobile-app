@@ -90,6 +90,16 @@ export default async(setting: LX.AppSetting) => {
     global.state_event.on('apiSourceUpdated', handleApiUpdate)
     return requestPromise
   }
+  // v1.9.6（SF-09）：取消 userApi 待决请求并通知源侧 cancelMusicUrl（fire-and-forget，响应被忽略）。
+  const abortUserApiRequest = (requestKey: string) => {
+    const target = userApiRequestMap.get(requestKey)
+    if (!target) return false
+    userApiRequestMap.delete(requestKey)
+    BackgroundTimer.clearTimeout(target.timeout)
+    target.reject(createUserApiError('CANCELED', 'request canceled'))
+    return true
+  }
+  let userApiCancelSeq = 0
   const handleUserApiResponse = ({ status, result, requestKey, errorMessage }: ResponseParams) => {
     const target = userApiRequestMap.get(requestKey)
     if (!target) return
@@ -123,22 +133,48 @@ export default async(setting: LX.AppSetting) => {
               case 'musicUrl':
                 apis[source].getMusicUrl = (songInfo: LX.Music.MusicInfo, type: LX.Quality, traceId?: string) => {
                   const requestKey = `request__${Math.random().toString().substring(2)}`
+                  const cancelId = `cancel__${Date.now().toString(36)}_${++userApiCancelSeq}`
+                  let canceled = false
+                  let requestSent = false
+                  let finished = false
+                  const sendCancelToSource = () => {
+                    if (!requestSent) return
+                    try {
+                      // 用独立 requestKey 发送控制 action；源侧响应没有等待者，handleUserApiResponse 会直接忽略。
+                      sendAction('request', {
+                        requestKey: `cancel_req__${cancelId}`,
+                        data: {
+                          source,
+                          action: 'cancelMusicUrl',
+                          info: { cancelId },
+                        },
+                      })
+                    } catch {}
+                  }
                   return {
                     canceleFn() {
-                      // userApiRequestCancel(requestKey)
+                      if (finished || canceled) return
+                      canceled = true
+                      abortUserApiRequest(requestKey)
+                      sendCancelToSource()
                     },
-                    promise: (healthRestoreMap.get(source) ?? Promise.resolve()).then(async() => sendUserApiRequest({
-                      requestKey,
-                      data: {
-                        source,
-                        action: 'musicUrl',
-                        info: {
-                          type,
-                          musicInfo: songInfo,
-                          traceId,
+                    promise: (healthRestoreMap.get(source) ?? Promise.resolve()).then(async() => {
+                      if (canceled) throw createUserApiError('CANCELED', 'request canceled')
+                      requestSent = true
+                      return sendUserApiRequest({
+                        requestKey,
+                        data: {
+                          source,
+                          action: 'musicUrl',
+                          info: {
+                            type,
+                            musicInfo: songInfo,
+                            traceId,
+                            cancelId,
+                          },
                         },
-                      },
-                      // eslint-disable-next-line @typescript-eslint/promise-function-async
+                        // eslint-disable-next-line @typescript-eslint/promise-function-async
+                      })
                     }).then(res => {
                       // 音源返回实际交付音质（res.data.type，v1.0+）；旧音源无该字段时回退请求音质
                       // v6.0：透传实际子源（subSource id + subSourceName 中文名），旧音源无字段时为空字符串
@@ -154,7 +190,11 @@ export default async(setting: LX.AppSetting) => {
                         lowBitrate?: boolean
                         qualityConfidence?: 'exact' | 'estimated' | 'unknown'
                         qualityCeilingApplied?: boolean
+                        expiresAt?: number
+                        verified?: boolean
+                        cacheable?: boolean
                       }>(res.data)
+                      const expiresAt = Number(data?.expiresAt)
                       return {
                         type: data?.type ?? type,
                         url: data.url,
@@ -165,11 +205,21 @@ export default async(setting: LX.AppSetting) => {
                         lowBitrate: data?.lowBitrate === true,
                         qualityConfidence: data?.qualityConfidence,
                         qualityCeilingApplied: data?.qualityCeilingApplied === true,
+                        // v1.9.6（SF-02：与源仓交付契约对齐）：旧音源缺字段时按历史可缓存语义放行，
+                        // 新音源显式 verified=false/cacheable=false 时由 data.ts 拒绝落盘。
+                        expiresAt: Number.isFinite(expiresAt) && expiresAt > 0 ? expiresAt : 0,
+                        verified: data?.verified !== false,
+                        cacheable: data?.cacheable !== false,
                       }
+                    }).then(result => {
+                      finished = true
+                      return result
                     }).catch(err => {
+                      finished = true
+                      if (canceled) throw createUserApiError('CANCELED', 'request canceled')
                       logger.warn('userApi', `musicUrl 失败: ${String(err?.message ?? err)}`)
                       throw err
-                    })),
+                    }),
                   }
                 }
                 break

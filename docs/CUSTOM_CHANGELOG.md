@@ -1,3 +1,23 @@
+## [R168 音源框架两轮审计 App 侧联动收口] `userApi/index.ts`、`utils/data.ts`、`core/music/{utils,online,playbackBudget,playbackGuard}.ts`、`android/.../user-api-preload.js`、三语 JSON、`scripts/check_source_contract.js`、文档 - 2027-01-01
+
+对应源仓 v10.19.0（两轮音源框架审计汇总）：App 侧只做跨仓缓存契约、外部取消与文案口径同步，不改 UI 布局与功能入口。
+
+- **SF-02 缓存契约透传**：`userApi/index.ts` 将源侧 `expiresAt/verified/cacheable` 归一透传；`android/app/src/main/assets/script/user-api-preload.js` 的 musicUrl 分支补三字段透传（否则 QuickJS 预加载层会丢字段）；`utils/data.ts` 的 URL 缓存记录扩为 `{url,ts,expiresAt?}`，TTL 取 `min(档位 TTL, expiresAt-entry.ts)`，`verified=false`/`cacheable=false` 不落盘并删除旧键；`online.ts` 成功回调传入 `cacheMeta`。
+- **SF-09 外部取消闭环**：`userApi/index.ts` 新增 `cancelId`/`sendCancelToSource`/`abortUserApiRequest`/`canceleFn`；`core/music/utils.ts` 候选与主请求捕获 `getMusicUrl` 返回的 `canceleFn`，`raceWithBudget` 预算耗尽/超时或候选被取消时先调用取消并抛 `CANDIDATE_CANCELLED`；preload 新增 `cancelMusicUrl` 响应分支；`playbackGuard.ts` 同步取消语义。
+- **文案口径**：三语 `health_cfg_desc_verifyDelivery`/`health_cfg_desc_verifyTimeoutMs` 的「1KB」更正为「约 32KB（32,767 字节）」，仅修说明未改键数（1048 键）。
+- **契约门禁**：`scripts/check_source_contract.js` 新增 `[sf-closure]` 两项（SF-02 全链路透传、SF-09 取消链路与 preload 分支），15→17 项。
+- **文档**：`docs/MUSIC_SOURCE_GUIDE.md` 升级到 v10.19.0，`AUDIT_PLAN.md` / `STRESS_PLAN.md` 追加 R168 基线；`package.json` 底座版本保持 1.9.5（按发布口径由 CI 递增 bN，不手改）。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 60.0s**（含 tsc、全仓 ESLint、跨仓契约）；`check_source_contract` **17/0**（15→17）；`check_assertion_ledger --quick` **50 一致 / 0 漂移**（6b 1342→1344，6c 51/801→51/803）；`check_docs_consistency` 19 篇通过、`check_truth_gates` 全一致；TS/TSX 522、三语 1048、脚本 58 不变。
+
+## [R167 五项主题遮罩浓度默认预设调整] `src/config/defaultSetting.ts`、`src/config/setting.ts`、`src/theme/themes/index.ts`、`ThemeBgOpacity.tsx`、`scripts/check_truth_gates.js`、文档 - 2027-01-01
+
+按用户实机设置预设五项遮罩浓度（界面文案仍为「遮罩浓度」）：
+
+- **默认预设**：主界面 10%、底部播放栏 10%、侧边栏 50%、播放页 10%、设置页 50%（原 100 / 60 / 40 / 100 / 100）；`defaultSetting.ts`、`theme/themes/index.ts` 的 `clampOpacity` 兜底、`ThemeBgOpacity.tsx` 滑杆 `defaultValue` 三处保持一致。
+- **老用户迁移**：`defaultSetting.version` 2.4→2.5，`setting.ts` 新增 v2.5 迁移块，老用户升级后五项自动应用该预设（遵循 `compareVer` 迁移链，迁移后再次手动调整仍正常保存）；新装直接使用新默认值。
+- **门禁与文档**：G28 增补默认预设、滑杆兜底与 v2.5 迁移断言；同步 README、AUDIT_PLAN、STRESS_PLAN。不改背景图、人物服装、布局、三语与主题色板；文字色板继续按当前遮罩浓度实时校正。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 131.7s**（含 `tsc --noEmit`、ESLint）；`check_truth_gates` 全绿（G28 已含新默认预设与 v2.5 迁移断言）、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致 / 0 漂移。**本地提交（待推送，未收到「推送」指令）**。
+
 ## [R166 底座升级至上游 v1.9.5（修复 wy 歌曲搜索为空）] `src/utils/musicSdk/wy/musicSearch.js`、`package.json`、文档 - 2027-01-01
 
 上游 `lyswhut/lx-music-mobile` 2027-01-01 发布 **v1.9.5**（`ab57ea23`），相对 v1.9.4 仅 1 个代码修复提交 + 版本/发布记录（`ee705e81 修复 wy 歌曲搜索为空的问题`）：

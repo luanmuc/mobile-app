@@ -93,27 +93,27 @@ export default memo(() => {
     <>
       {
         theme['bg-image']
-          ? <OpacitySlider settingKey="theme.bgOpacity" title={t('setting_basic_theme_bg_opacity')} defaultValue={100} />
+          ? <OpacitySlider settingKey="theme.bgOpacity" title={t('setting_basic_theme_bg_opacity')} defaultValue={10} />
           : null
       }
       {
         theme['playerbar-bg-image']
-          ? <OpacitySlider settingKey="theme.playerbarBgOpacity" title={t('setting_basic_theme_playerbar_bg_opacity')} defaultValue={60} />
+          ? <OpacitySlider settingKey="theme.playerbarBgOpacity" title={t('setting_basic_theme_playerbar_bg_opacity')} defaultValue={10} />
           : null
       }
       {
         theme['sidebar-bg-image']
-          ? <OpacitySlider settingKey="theme.sidebarBgOpacity" title={t('setting_basic_theme_sidebar_bg_opacity')} defaultValue={40} />
+          ? <OpacitySlider settingKey="theme.sidebarBgOpacity" title={t('setting_basic_theme_sidebar_bg_opacity')} defaultValue={50} />
           : null
       }
       {
         theme['play-bg-image']
-          ? <OpacitySlider settingKey="theme.playBgOpacity" title={t('setting_basic_theme_play_bg_opacity')} defaultValue={100} />
+          ? <OpacitySlider settingKey="theme.playBgOpacity" title={t('setting_basic_theme_play_bg_opacity')} defaultValue={10} />
           : null
       }
       {
         theme['settings-bg-image']
-          ? <OpacitySlider settingKey="theme.settingsBgOpacity" title={t('setting_basic_theme_settings_bg_opacity')} defaultValue={100} />
+          ? <OpacitySlider settingKey="theme.settingsBgOpacity" title={t('setting_basic_theme_settings_bg_opacity')} defaultValue={50} />
           : null
       }
     </>

@@ -263,6 +263,10 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
             let fragment = false
             let lowBitrate = false
             let qualityConfidence = ''
+            // v1.9.6（SF-02）：缓存契约透传——源仓的 expiresAt/verified/cacheable 不能再被 preload 丢掉
+            let expiresAt = 0
+            let verified = true
+            let cacheable = true
             if (typeof response === 'object' && response !== null && typeof response.url === 'string') {
               musicUrl = response.url
               if (typeof response.type === 'string') actualType = response.type
@@ -276,6 +280,10 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
               if (typeof response.fragment === 'boolean') fragment = response.fragment
               if (typeof response.lowBitrate === 'boolean') lowBitrate = response.lowBitrate
               if (response.qualityConfidence === 'exact' || response.qualityConfidence === 'estimated' || response.qualityConfidence === 'unknown') qualityConfidence = response.qualityConfidence
+              const exp = Number(response.expiresAt)
+              if (Number.isFinite(exp) && exp > 0) expiresAt = exp
+              if (typeof response.verified === 'boolean') verified = response.verified
+              if (typeof response.cacheable === 'boolean') cacheable = response.cacheable
             }
             if (typeof musicUrl != 'string' || musicUrl.length > 2048 || !/^https?:/.test(musicUrl)) throw new Error('failed')
             result = {
@@ -291,10 +299,20 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
                 fragment,
                 lowBitrate,
                 qualityConfidence,
+                expiresAt,
+                verified,
+                cacheable,
               },
             }
             break
           }
+          case 'cancelMusicUrl':
+            result = {
+              source: data.source,
+              action: data.action,
+              data: response || {},
+            }
+            break
           case 'lyric':
             result = {
               source: data.source,

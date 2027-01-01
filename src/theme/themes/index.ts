@@ -244,14 +244,14 @@ export const buildActiveThemeColors = (theme: LX.Theme): LX.ActiveTheme => {
     return Number.isFinite(num) ? Math.max(0, Math.min(100, num)) : fallback
   }
   const baseMainBackground = typeof extInfo['c-main-background'] === 'string' ? extInfo['c-main-background'] : ''
-  const bgOpacity = clampOpacity(settingState.setting['theme.bgOpacity'], 100)
+  const bgOpacity = clampOpacity(settingState.setting['theme.bgOpacity'], 10)
   if (bgImg && bgOpacity < 100 && baseMainBackground) {
     extInfo['c-main-background'] = scaleColorAlpha(baseMainBackground, bgOpacity / 100)
   }
-  const playerbarBgOpacity = clampOpacity(settingState.setting['theme.playerbarBgOpacity'], 60)
-  const sidebarBgOpacity = clampOpacity(settingState.setting['theme.sidebarBgOpacity'], 40)
-  const playBgOpacity = clampOpacity(settingState.setting['theme.playBgOpacity'], 100)
-  const settingsBgOpacity = clampOpacity(settingState.setting['theme.settingsBgOpacity'], 100)
+  const playerbarBgOpacity = clampOpacity(settingState.setting['theme.playerbarBgOpacity'], 10)
+  const sidebarBgOpacity = clampOpacity(settingState.setting['theme.sidebarBgOpacity'], 50)
+  const playBgOpacity = clampOpacity(settingState.setting['theme.playBgOpacity'], 10)
+  const settingsBgOpacity = clampOpacity(settingState.setting['theme.settingsBgOpacity'], 50)
   const scaleSurfaceMainBackground = (surfaceBgImg: ImageSourcePropType | undefined, opacity: number) => {
     if (!surfaceBgImg || !baseMainBackground) return extInfo['c-main-background']
     return scaleColorAlpha(baseMainBackground, opacity / 100)

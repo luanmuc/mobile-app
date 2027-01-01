@@ -224,6 +224,8 @@ try {
   const hideBgDarkFile = rd('src/screens/Home/Views/Setting/settings/Theme/IsHideBgDark.tsx')
   const home = rd('src/screens/Home/index.tsx')
   const themeSettings = rd('src/screens/Home/Views/Setting/settings/Theme/ThemeBgOpacity.tsx')
+  const defaultSetting = rd('src/config/defaultSetting.ts')
+  const settingConfig = rd('src/config/setting.ts')
   const settingMain = rd('src/screens/Home/Views/Setting/Main.tsx')
   const settingVerticalMain = rd('src/screens/Home/Views/Setting/Vertical/Main.tsx')
   const settingBasic = rd('src/screens/Home/Views/Setting/settings/Basic/index.tsx')
@@ -279,7 +281,25 @@ try {
     /'theme\.sidebarBgOpacity'/.test(themeSettings) && /'theme\.playBgOpacity'/.test(themeSettings) &&
     /'theme\.settingsBgOpacity'/.test(themeSettings) && /setting_basic_theme_playerbar_bg_opacity/.test(themeSettings) &&
     /setting_basic_theme_sidebar_bg_opacity/.test(themeSettings) && /setting_basic_theme_play_bg_opacity/.test(themeSettings) &&
-    /setting_basic_theme_settings_bg_opacity/.test(themeSettings)
+    /setting_basic_theme_settings_bg_opacity/.test(themeSettings) &&
+    /version: '2\.5'/.test(defaultSetting) &&
+    /'theme\.bgOpacity': 10/.test(defaultSetting) && /'theme\.playerbarBgOpacity': 10/.test(defaultSetting) &&
+    /'theme\.sidebarBgOpacity': 50/.test(defaultSetting) && /'theme\.playBgOpacity': 10/.test(defaultSetting) &&
+    /'theme\.settingsBgOpacity': 50/.test(defaultSetting) &&
+    /settingKey="theme\.bgOpacity"[^>]*defaultValue=\{10\}/.test(themeSettings) &&
+    /settingKey="theme\.playerbarBgOpacity"[^>]*defaultValue=\{10\}/.test(themeSettings) &&
+    /settingKey="theme\.sidebarBgOpacity"[^>]*defaultValue=\{50\}/.test(themeSettings) &&
+    /settingKey="theme\.playBgOpacity"[^>]*defaultValue=\{10\}/.test(themeSettings) &&
+    /settingKey="theme\.settingsBgOpacity"[^>]*defaultValue=\{50\}/.test(themeSettings) &&
+    /clampOpacity\(settingState\.setting\['theme\.bgOpacity'\], 10\)/.test(index) &&
+    /clampOpacity\(settingState\.setting\['theme\.playerbarBgOpacity'\], 10\)/.test(index) &&
+    /clampOpacity\(settingState\.setting\['theme\.sidebarBgOpacity'\], 50\)/.test(index) &&
+    /clampOpacity\(settingState\.setting\['theme\.playBgOpacity'\], 10\)/.test(index) &&
+    /clampOpacity\(settingState\.setting\['theme\.settingsBgOpacity'\], 50\)/.test(index) &&
+    /compareVer\(setting\.version, '2\.5'\) < 0/.test(settingConfig) &&
+    /setting\['theme\.bgOpacity'\] = 10/.test(settingConfig) && /setting\['theme\.playerbarBgOpacity'\] = 10/.test(settingConfig) &&
+    /setting\['theme\.sidebarBgOpacity'\] = 50/.test(settingConfig) && /setting\['theme\.playBgOpacity'\] = 10/.test(settingConfig) &&
+    /setting\['theme\.settingsBgOpacity'\] = 50/.test(settingConfig)
   const hasThemeSection = /SETTING_SCREENS = \[\s*'theme'/.test(settingMain) && /case 'theme': return <Theme \/>/.test(settingMain) &&
     /GROUP_LIST: SettingScreenIds\[\] = \['theme', 'basic'/.test(settingVerticalMain) && /case 'theme': return <GroupTheme \/>/.test(settingVerticalMain) &&
     !/from '\.\.\/Theme'/.test(settingBasic) && !/<Theme \/>/.test(settingBasic) &&

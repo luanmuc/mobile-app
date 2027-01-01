@@ -118,10 +118,10 @@ git push origin master
 **正确流程**（每次改默认值都要做）：
 
 1. 改 `src/config/defaultSetting.ts` 里的默认值
-2. 把 `defaultSetting.version` 往上加一位（**当前是 `2.4`**，下次改默认值 → `2.5`）
+2. 把 `defaultSetting.version` 往上加一位（**当前是 `2.5`**，下次改默认值 → `2.6`）
 3. 在 `src/config/setting.ts` 的 `initSetting` 里加版本迁移块（`src/config/migrateSetting.ts` 只做 v1→v2 大版本结构迁移，2.x 的迁移统一放 setting.ts）：
    ```ts
-   if (compareVer(setting.version as string, '2.4') < 0) {
+   if (compareVer(setting.version as string, '2.5') < 0) {
      setting['xxx.newSetting'] = true  // 强制覆盖老用户的旧值
    }
    ```
@@ -131,6 +131,8 @@ git push origin master
 - `2.1`：按截图预设默认设置（音质 flac24bit、歌词翻译/罗马音默认开启、进度条不可拖、歌词居中、桌面歌词定位等）
 - `2.2`：桌面歌词默认关闭；默认优先音质 flac24bit（用户指定）
 - `2.3`：音频卸载默认关闭（`isEnableAudioOffload true→false`，同步上游 v1.9.2；老用户升级自动关闭，可在设置中手动重开）。**v1.9.3 上游把同一迁移重做进 `2.0→2.1`（`migrateSetting` 拆分），本仓不采纳**——我们的 2.3 已覆盖且版本号更高，重复实现只会互相覆盖
+- `2.4`：补齐「音源在线更新状态」键 `common.sourceUpdateLastCheckAt`（只补缺失键，不覆盖已有值）
+- `2.5`：五项主题遮罩浓度默认预设改为主界面 10% / 底部播放栏 10% / 侧边栏 50% / 播放页 10% / 设置页 50%（强制覆盖老用户旧预设）
 
 **注意**：
 - 新增的设置项（之前不存在的）不需要迁移，`mergeSetting` 会自动用默认值填充
