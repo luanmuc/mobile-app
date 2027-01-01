@@ -11,7 +11,7 @@
 - 不整树 merge（merge-base 仍 v1.9.1），不移植上游 `versionCode`/`publish/*`/`CHANGELOG.md`。
 - 文档同步 `README`、`UPSTREAM_BASELINE`、`UPSTREAM_LIFECYCLE`、`MERGE_GUIDE`、`RELEASE_SOP`、`DEV_CONVENTIONS`、`AGENTS`、`scripts/check_upstream_divergence.js`、`scripts/docs-audit.js`。
 
-**本地提交（待推送）**；验证结果：`npm run preflight` **57 通过 / 0 失败 · 104.0s**（含 tsc、ESLint、文档一致性、发布状态契约），`check_builtin_sdk_contract` **14/0**，`check_docs_consistency` 19 篇通过，`check_release_state_contract` 6/0，`docs-audit --dry-run` 待处理 0；与上游 v1.9.5 对 diff 仅剩本仓 A08-012 分页修复 3 行改动。
+**已推送并发布 `v1.9.5-b1`**（CI run `53123080616` success · 4m41s，versionCode 433；R166 提交 `6e758c4d`）；验证结果：`npm run preflight` **57 通过 / 0 失败 · 104.0s**（含 tsc、ESLint、文档一致性、发布状态契约），`check_builtin_sdk_contract` **14/0**，`check_docs_consistency` 19 篇通过，`check_release_state_contract` 6/0，`docs-audit --dry-run` 待处理 0；与上游 v1.9.5 对 diff 仅剩本仓 A08-012 分页修复 3 行改动。
 
 ## [音质全流程修复：严格同档缓存 + 真无损不被抢跑 + 音质置信度展示（R165）] `src/core/music/{online.ts,utils.ts}`、`src/core/player/player.ts`、`src/plugins/player/{utils.ts,playList.ts}`、`src/store/player/{state.ts,action.ts,hook.ts}`、`src/event/stateEvent.ts`、`src/screens/PlayDetail/{Vertical,Horizontal}/Player/.../PlayInfo.tsx`、`src/components/player/PlayerBar/components/Title.tsx`、`src/screens/Home/Views/Setting/settings/Player/PlayHighQuality.tsx`、三语 `src/lang/{zh-cn,zh-tw,en-us}.json`、回归脚本与文档 - 2027-01-01
 
