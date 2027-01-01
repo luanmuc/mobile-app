@@ -1,6 +1,6 @@
 ## [音质全流程修复：严格同档缓存 + 真无损不被抢跑 + 音质置信度展示（R165）] `src/core/music/{online.ts,utils.ts}`、`src/core/player/player.ts`、`src/plugins/player/{utils.ts,playList.ts}`、`src/store/player/{state.ts,action.ts,hook.ts}`、`src/event/stateEvent.ts`、`src/screens/PlayDetail/{Vertical,Horizontal}/Player/.../PlayInfo.tsx`、`src/components/player/PlayerBar/components/Title.tsx`、`src/screens/Home/Views/Setting/settings/Player/PlayHighQuality.tsx`、三语 `src/lang/{zh-cn,zh-tw,en-us}.json`、回归脚本与文档 - 2027-01-01
 
-**本地提交（待推送）**；未改版本号。
+**已推送并发布 v1.9.4-b71**（R165 提交 `50324103`，CI 版本提交 `2de74afc`）；未改版本号（1.9.4，build 70→71）。
 
 - **起因**：用户反馈「设置无损，有时实际请求/交付成 128K，听感却与无损差不多」，要求核查音源取链与 App 播放全流程的相互配合。只读审计（源仓 `work/quality-audit/verify_quality_paths.js`、`verify_race_window.js`、`live_kw_probe.js`）定位到四类根因：①源仓成功缓存支持跨档回退、App URL 缓存/候选缓存也跨档命中；②降档候选在竞速中直接首胜，10ms 抢跑慢速真无损；③未验真/无码率证据时 `qualityConfidence` 仍回落 `exact`；④App 丢弃 `qualityConfidence`，且切换音质不重取当前歌。
 - **App 严格同档缓存**：`online.ts` 主缓存、`utils.ts` 候选缓存只查当前请求档位 `targetQuality`/`candidateQuality` 的同档 key；源失效/停用即删缓存；缓存命中缺省 `qualityConfidence='unknown'` 并透传给 `onQuality`/`onSource` sidecar；新取链路径保留旧源 `qualityConfidence='exact'` 兼容默认。
