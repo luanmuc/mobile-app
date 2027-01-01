@@ -358,6 +358,8 @@
   "quality_lossless": "SQ",
   "quality_lossless_24bit": "24bit",
   "quality_low_bitrate": "Low bitrate",
+  "quality_confidence_estimated": "Estimated",
+  "quality_confidence_unknown": "Unverified",
   "quality_tag": "Quality",
   "search__welcome": "Search what I want~~😉",
   "search_history_search": "Search History",

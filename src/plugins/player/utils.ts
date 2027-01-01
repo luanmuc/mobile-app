@@ -109,17 +109,19 @@ export const isTempId = (trackId = global.lx.playerTrackId) => !trackId || tempI
 //   },
 // }
 
-const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: number) => void, delay = 800) => {
+const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: number, autoPlay: boolean) => void, delay = 800) => {
   let delayTimer: number | null = null
   let isDelayRun = false
   let timer: number | null = null
   let _musicInfo: LX.Player.PlayMusic | null = null
   let _url = ''
   let _time = 0
-  return (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+  let _autoPlay = true
+  return (musicInfo: LX.Player.PlayMusic, url: string, time: number, autoPlay = true) => {
     _musicInfo = musicInfo
     _url = url
     _time = time
+    _autoPlay = autoPlay
     if (timer) {
       BackgroundTimer.clearTimeout(timer)
       timer = null
@@ -134,27 +136,29 @@ const playMusic = ((fn: (musicInfo: LX.Player.PlayMusic, url: string, time: numb
         let musicInfo = _musicInfo
         let url = _url
         let time = _time
+        let autoPlay = _autoPlay
         _musicInfo = null
         _url = ''
         _time = 0
+        _autoPlay = true
         isDelayRun = false
-        fn(musicInfo!, url, time)
+        fn(musicInfo!, url, time, autoPlay)
       }, delay)
     } else {
       isDelayRun = true
-      fn(musicInfo, url, time)
+      fn(musicInfo, url, time, autoPlay)
       delayTimer = BackgroundTimer.setTimeout(() => {
         delayTimer = null
         isDelayRun = false
       }, 500)
     }
   }
-})((musicInfo, url, time) => {
-  handlePlayMusic(musicInfo, url, time)
+})((musicInfo, url, time, autoPlay) => {
+  handlePlayMusic(musicInfo, url, time, autoPlay)
 })
 
-export const setResource = (musicInfo: LX.Player.PlayMusic, url: string, duration?: number) => {
-  playMusic(musicInfo, url, duration ?? 0)
+export const setResource = (musicInfo: LX.Player.PlayMusic, url: string, duration?: number, autoPlay = true) => {
+  playMusic(musicInfo, url, duration ?? 0, autoPlay)
 }
 
 // 播放器未初始化时（进程冷启动、setupPlayer 尚未完成、或 destroy 之后），

@@ -156,7 +156,7 @@ const setup = (over = {}) => {
     initial: () => { calls.initTrackInfo++ },
     initTrackInfo: () => { calls.initTrackInfo++ },
   }
-  const playerActions = { setPlayQuality: () => {}, setPlaySource: () => {}, setStatusText: () => {} }
+  const playerActions = { setPlayQuality: () => {}, setPlayQualityConfidence: () => {}, setPlayLowBitrate: () => {}, setPlaySource: () => {}, setStatusText: () => {} }
   scoped.lx = {
     isPlayedStop: false,
     gettingUrlId: 'm1',

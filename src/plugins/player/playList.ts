@@ -63,6 +63,14 @@ const getNotificationQualityTag = () => {
     const suffix = typeof global.i18n?.t === 'function' ? global.i18n.t('quality_low_bitrate') : '低码率'
     label = `${label} · ${suffix || '低码率'}`
   }
+  // R165：未验真/估算交付通知栏同样带置信度后缀，不能只显示精确档位
+  const confidence = playerState.playQualityConfidence
+  if (confidence === 'unknown' || confidence === 'estimated') {
+    const fallback = confidence === 'unknown' ? '待确认' : '估算'
+    const key = confidence === 'unknown' ? 'quality_confidence_unknown' : 'quality_confidence_estimated'
+    const suffix = typeof global.i18n?.t === 'function' ? global.i18n.t(key) : fallback
+    label = `${label} · ${suffix || fallback}`
+  }
   return label
 }
 // 通知栏艺术家行不再显示音乐平台：原先是「歌手 · 平台 · 音源 · 音质」四段，
@@ -197,7 +205,7 @@ export const initTrackInfo = async(musicInfo: LX.Player.PlayMusic, mInfo: LX.Pla
 }
 
 
-const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time: number, autoPlay = true) => {
 // console.log(tracks, time)
   const tracks = buildTracks(musicInfo, url)
   const track = tracks[0]
@@ -219,15 +227,18 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
 
       // TODO startupAutoPlay
       // if (startupAutoPlay) store.dispatch(playerAction.playMusic())
-      } else {
+      } else if (autoPlay) {
         await TrackPlayer.play()
+      } else {
+        await TrackPlayer.pause()
       }
     }
   } else {
     await TrackPlayer.pause()
     if (!isTempTrack(track.id as string)) {
       await TrackPlayer.seekTo(time)
-      await TrackPlayer.play()
+      if (autoPlay) await TrackPlayer.play()
+      else await TrackPlayer.pause()
     }
   }
 
@@ -244,11 +255,11 @@ const handlePlayMusic = async(musicInfo: LX.Player.PlayMusic, url: string, time:
 }
 let playPromise: Promise<void> = Promise.resolve()
 let actionId = Math.random()
-export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number) => {
+export const playMusic = (musicInfo: LX.Player.PlayMusic, url: string, time: number, autoPlay = true) => {
   const id = actionId = Math.random()
   void playPromise.then(() => {
     if (id != actionId) return
-    playPromise = handlePlayMusic(musicInfo, url, time).catch((err: unknown) => {
+    playPromise = handlePlayMusic(musicInfo, url, time, autoPlay).catch((err: unknown) => {
       logger.warn('Player', 'playMusic 执行失败: ' + (err instanceof Error ? err.message : String(err)))
     })
   })

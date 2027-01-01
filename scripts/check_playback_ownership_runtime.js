@@ -229,6 +229,9 @@ const run = async(name, fn) => {
     assert.strictEqual(h.utils.getPlayQualityLabel('128k', true, '低码率'), '128K · 低码率')
     assert.strictEqual(h.utils.getPlayQualityLabel('128k', true), '128K · 低码率')
     assert.strictEqual(h.utils.getPlayQualityLabel('128k', false, '低码率'), '128K')
+    assert.strictEqual(h.utils.getPlayQualityLabel('flac', false, '低码率', 'exact', '待确认', '估算'), 'FLAC')
+    assert.strictEqual(h.utils.getPlayQualityLabel('flac', false, '低码率', 'unknown', '待确认', '估算'), 'FLAC · 待确认')
+    assert.strictEqual(h.utils.getPlayQualityLabel('128k', true, '低码率', 'estimated', '待确认', '估算'), '128K · 低码率 · 估算')
     assert.strictEqual(h.utils.getPlayQualityLabel(''), '')
   })
 

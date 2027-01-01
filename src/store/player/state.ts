@@ -26,6 +26,11 @@ export interface InitState {
   playQuality: string
   /** v9.8：低码率交付（实际码率明显低于标称档位，用于音质标签警示） */
   playLowBitrate: boolean
+  /**
+   * R165：当前音质声明的置信度（exact=有可验证码率/容器证据；estimated=只能估算；
+   * unknown=未验真或无证据，界面不能只显示精确档位，必须追加「待确认/估算」）
+   */
+  playQualityConfidence: 'exact' | 'estimated' | 'unknown'
   playSource: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' } | null
 
   playedList: LX.Player.PlayMusicInfo[]
@@ -76,6 +81,7 @@ const state: InitState = {
   statusText: '',
   playQuality: '',
   playLowBitrate: false,
+  playQualityConfidence: 'unknown',
   playSource: null,
   loadErrorPicUrl: '',
 

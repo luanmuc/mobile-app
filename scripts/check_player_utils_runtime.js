@@ -141,6 +141,16 @@ run('N2-PU7 setResource 透传 musicInfo/url/duration', async() => {
   assert.deepStrictEqual(call[1], info)
   assert.strictEqual(call[2], 'https://example.com/a.mp3')
   assert.strictEqual(call[3], 30)
+  assert.strictEqual(call[4], true, '默认 autoPlay=true 兼容原有起播行为')
+})
+run('N2-PU7b setResource 透传 autoPlay=false（切换音质时暂停态保持暂停）', async() => {
+  const { mod, calls } = makeSetup()
+  const info = { id: 'song-2', name: '晴天', singer: '周杰伦' }
+  mod.setResource(info, 'https://example.com/b.mp3', 45, false)
+  const call = calls.find(c => Array.isArray(c) && c[0] === 'playMusic')
+  assert.ok(call, '未调用 playMusic')
+  assert.strictEqual(call[3], 45)
+  assert.strictEqual(call[4], false, 'autoPlay=false 必须透传到播放队列层')
 })
 run('N2-PU8 初始化后 setUserVolume 走用户桥、setVolume 仍走程序桥、updateFocusOptions 走独立焦点桥', async() => {
   const { mod, calls } = makeSetup()

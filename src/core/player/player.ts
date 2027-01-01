@@ -140,11 +140,13 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   // 取消切换音源功能后：一律使用当前歌曲本身请求播放链接，不再优先使用切换残留的 toggleMusicInfo
   // （历史切换过的歌曲 meta 里残留的 toggleMusicInfo 会导致请求错误平台的坏 URL，反复刷新失败）
   // 用请求代际 + gettingUrlId 守卫：首次播放时 isPlay 常已为 true，不能再用 isPlay 拦回调。
-  const onQuality = (quality: LX.Quality, meta?: { lowBitrate?: boolean }) => {
+  const onQuality = (quality: LX.Quality, meta?: { lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' }) => {
     if (global.lx.isPlayedStop) return
     if (!isCurrentRequest()) return
     playerActions.setPlayQuality(quality)
     playerActions.setPlayLowBitrate(meta?.lowBitrate === true)
+    // R165：置信度随音质一起写入状态，未知/估算交付在播放页/播放栏/通知栏显示后缀
+    playerActions.setPlayQualityConfidence(meta?.qualityConfidence ?? 'unknown')
   }
 
   return getMusicUrl({
@@ -200,11 +202,12 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
   })
 }
 
-export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh?: boolean) => {
+export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh?: boolean, resumePlay?: boolean) => {
   // 非刷新时：仅防重复发起同一首歌的取链；是否仍属于当前播放由 handlePlay/invalidate 保证。
   if (!isRefresh && createGettingUrlId(musicInfo) == global.lx.gettingUrlId) return
   playerActions.setPlayQuality('')
   playerActions.setPlayLowBitrate(false)
+  playerActions.setPlayQualityConfidence('unknown')
   playerActions.setPlaySource(null)
   if (cancelDelayRetry) cancelDelayRetry()
   const requestId = ++urlRequestSeq
@@ -214,7 +217,8 @@ export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
     if (requestId !== urlRequestSeq) return
     if (!url) return
     clearDelayNextTimeout()
-    setResource(musicInfo, url, playerState.progress.nowPlayTime)
+    // R165：切换音质重取当前歌曲时保留原进度，并按刷新前是否正在播放决定起播/保持暂停
+    setResource(musicInfo, url, playerState.progress.nowPlayTime, resumePlay !== false)
   }).catch((err: any) => {
     if (requestId !== urlRequestSeq) return
     // v4.0：音源失败原因友好化（原为 err.message 大段英文技术细节；诊断链走 log.diagnose）

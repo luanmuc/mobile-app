@@ -26,6 +26,12 @@ export default {
 
     global.state_event.playQualityChanged(playQuality)
   },
+  setPlayQualityConfidence(playQualityConfidence: 'exact' | 'estimated' | 'unknown') {
+    if (state.playQualityConfidence === playQualityConfidence) return
+    state.playQualityConfidence = playQualityConfidence
+
+    global.state_event.playQualityConfidenceChanged(playQualityConfidence)
+  },
   setPlayLowBitrate(playLowBitrate: boolean) {
     if (state.playLowBitrate === playLowBitrate) return
     state.playLowBitrate = playLowBitrate

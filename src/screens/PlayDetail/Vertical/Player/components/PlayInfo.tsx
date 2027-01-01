@@ -3,7 +3,7 @@ import { View } from 'react-native'
 
 import Progress from '@/components/player/ProgressBar'
 import Status from './Status'
-import { useProgress, usePlayQuality, usePlaySource, usePlayLowBitrate, usePlayMusicInfo } from '@/store/player/hook'
+import { useProgress, usePlayQuality, usePlayQualityConfidence, usePlaySource, usePlayLowBitrate, usePlayMusicInfo } from '@/store/player/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
 import { createStyle } from '@/utils/tools'
@@ -32,8 +32,9 @@ export default () => {
   const { maxPlayTimeStr, nowPlayTimeStr, progress, maxPlayTime } = useProgress()
   const buffered = useBufferProgress()
   const playQuality = usePlayQuality()
+  const playQualityConfidence = usePlayQualityConfidence()
   const playLowBitrate = usePlayLowBitrate()
-  const qualityLabel = getPlayQualityLabel(playQuality, playLowBitrate, t('quality_low_bitrate'))
+  const qualityLabel = getPlayQualityLabel(playQuality, playLowBitrate, t('quality_low_bitrate'), playQualityConfidence, t('quality_confidence_unknown'), t('quality_confidence_estimated'))
   // v6.0：实际交付链接的子源（平台名 + 子源名；子源未知时仅平台名）
   const playSource = usePlaySource()
   const playMusicInfo = usePlayMusicInfo()

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 播放全流程修复回归：定时器可取消 / 取链可取消 / 重试分类 / 预加载锁 /
- * URL 缓存 TTL 与子源停用 / 跨档缓存命中。
+ * URL 缓存 TTL 与子源停用 / 严格同档缓存命中（R165 起取消双向跨档）。
  * 直接转译生产模块，只 mock 原生与存储边界。
  */
 'use strict'
@@ -129,7 +129,7 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
   })
 }
 
-// ---------- 3. online.ts 跨档缓存命中与停用子源跳过 ----------
+// ---------- 3. online.ts 严格同档缓存与停用子源跳过 ----------
 {
   const cache = new Map()
   const deleted = []
@@ -183,7 +183,7 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     '@/core/license': { isUnlocked: async() => true },
   })
   const musicInfo = { id: 's1', name: '歌', singer: 'x', source: 'kw' }
-  run('PF4 降档缓存跨档命中（请求 flac 命中 320k）并回传实际档位', async() => {
+  run('PF4 URL 缓存严格同档：请求 flac 不得命中 320k 槽，重新取链', async() => {
     cache.clear(); disabled.clear(); networkCalls = 0; qualities.length = 0
     cache.set('s1_320k', 'https://cache.test/320.mp3')
     cache.set('src_s1_320k', { id: 'suyin', name: '溯音', platform: 'kw' })
@@ -195,10 +195,29 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
       onQuality: q => qualities.push(q),
       onSource: s => { seenSource = s },
     })
+    assert.strictEqual(url, 'https://net.test/song.mp3')
+    assert.strictEqual(networkCalls, 1)
+    assert.deepStrictEqual(qualities, ['flac'])
+    assert.strictEqual(seenSource.id, 'suyin')
+  })
+  run('PF4b 同档命中缓存且旧缓存无置信度旁路时回传 unknown', async() => {
+    cache.clear(); disabled.clear(); networkCalls = 0; qualities.length = 0
+    cache.set('s1_320k', 'https://cache.test/320.mp3')
+    cache.set('src_s1_320k', { id: 'suyin', name: '溯音', platform: 'kw' })
+    let seenSource = null
+    let seenConfidence = null
+    const url = await online.getMusicUrl({
+      musicInfo,
+      quality: '320k',
+      isRefresh: false,
+      onQuality: (q, meta) => { qualities.push(q); seenConfidence = meta?.qualityConfidence },
+      onSource: s => { seenSource = s },
+    })
     assert.strictEqual(url, 'https://cache.test/320.mp3')
     assert.strictEqual(networkCalls, 0)
     assert.deepStrictEqual(qualities, ['320k'])
-    assert.strictEqual(seenSource.id, 'suyin')
+    assert.strictEqual(seenConfidence, 'unknown')
+    assert.strictEqual(seenSource.qualityConfidence, 'unknown')
   })
   run('PF5 已停用健康子源的缓存跳过并清理后重新取链', async() => {
     cache.clear(); disabled.clear(); networkCalls = 0; deleted.length = 0
@@ -259,7 +278,7 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     },
     '@/store/player/state': { __esModule: true, default: playerState },
     '@/store/setting/state': { __esModule: true, default: settingState },
-    '@/store/player/action': { __esModule: true, default: { setPlayQuality: () => {}, setPlayLowBitrate: () => {}, setPlaySource: () => {}, setStatusText: () => {} } },
+    '@/store/player/action': { __esModule: true, default: { setPlayQuality: () => {}, setPlayQualityConfidence: () => {}, setPlayLowBitrate: () => {}, setPlaySource: () => {}, setStatusText: () => {} } },
     '@/core/player/playInfo': { getList: () => [], setPlayMusicInfo: () => {}, setMusicInfo: () => {}, setPlayListId: () => {} },
     '@/core/player/playedList': { clearPlayedList: () => {}, addPlayedList: () => {}, removePlayedList: () => {} },
     '@/core/player/tempPlayList': { clearTempPlayeList: () => {}, removeTempPlayList: () => {} },

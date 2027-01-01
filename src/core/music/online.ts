@@ -93,35 +93,31 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   const targetQuality = quality ?? getPlayQuality(settingState.setting['player.playQuality'], musicInfo)
   // 一次播放请求一个 traceId；缓存命中也要用它关联后续 playerPlaying。
   const traceId = createHealthTraceId()
-  // 降档交付：请求 flac 实给 320k/128k 时，App 只能按实际交付档保存缓存；
-  // 命中时从请求档起按高→低遍历，避免「请求档查不到 → 每次重播都重跑全链」。
-  // 坏形态或来自已停用健康子源的条目直接清掉并继续往下一档找。
+  // v1.9.4-b70/R165：URL 缓存严格同档命中——只查当前请求档槽，删除高→低/低→高跨档遍历。
+  // 之前请求 flac 被降档写入 128k 槽后，再次选无损会直接命中 128k 缓存，再也不尝试真无损；
+  // 反向请求 128k 也可能命中旧 FLAC 槽越档返回。降档结果仍按实际交付档单独存槽，
+  // 供用户之后确实选择该档时复用；坏形态或来自已停用健康子源的条目直接清掉并重新取链。
   let cachedUrl = ''
   let cachedQuality = targetQuality
   let cachedSource: Awaited<ReturnType<typeof getStoreMusicSource>> = null
   if (!isRefresh) {
-    const qualityOrder: LX.Quality[] = ['flac24bit', 'flac', '320k', '128k']
-    const startIndex = qualityOrder.indexOf(targetQuality)
-    const cacheQualities = startIndex < 0 ? [targetQuality, ...qualityOrder] : qualityOrder.slice(startIndex)
-    for (const cacheQuality of cacheQualities) {
-      const url = await getStoreMusicUrl(musicInfo, cacheQuality)
-      if (!url) continue
+    const url = await getStoreMusicUrl(musicInfo, targetQuality)
+    if (url) {
       if (!isPlayableCandidate(url)) {
-        await deleteMusicUrl(musicInfo, cacheQuality)
-        continue
+        await deleteMusicUrl(musicInfo, targetQuality)
+      } else {
+        const source = await getStoreMusicSource(musicInfo, targetQuality)
+        const sourceDisabled = source?.id && typeof isMusicSourceDisabled === 'function'
+          ? await isMusicSourceDisabled(source.id)
+          : false
+        if (sourceDisabled) {
+          await deleteMusicUrl(musicInfo, targetQuality)
+        } else {
+          cachedUrl = url
+          cachedQuality = targetQuality
+          cachedSource = source
+        }
       }
-      const source = await getStoreMusicSource(musicInfo, cacheQuality)
-      const sourceDisabled = source?.id && typeof isMusicSourceDisabled === 'function'
-        ? await isMusicSourceDisabled(source.id)
-        : false
-      if (sourceDisabled) {
-        await deleteMusicUrl(musicInfo, cacheQuality)
-        continue
-      }
-      cachedUrl = url
-      cachedQuality = cacheQuality
-      cachedSource = source
-      break
     }
   }
   /* v9.1：App 的 URL 缓存（data.ts getMusicUrl）只读持久化、没有 TTL，命中即用会把死链
@@ -130,13 +126,15 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   if (cachedUrl && !isRefresh && isPlayableCandidate(cachedUrl)) {
     const cachedFragment = cachedSource?.fragment === true
     const cachedLowBitrate = cachedSource?.lowBitrate === true
-    onQuality(cachedQuality, { lowBitrate: cachedLowBitrate, qualityConfidence: cachedSource?.qualityConfidence ?? 'exact' })
+    // 旧版缓存无置信度旁路：不能凭缓存 URL 就声称精确档，缺省按 unknown 展示「待确认」
+    const cachedQualityConfidence = cachedSource?.qualityConfidence ?? 'unknown'
+    onQuality(cachedQuality, { lowBitrate: cachedLowBitrate, qualityConfidence: cachedQualityConfidence })
     // v6.0：缓存命中读子源键（在线请求成功后双写，缓存播放也能显示「平台 · 子源名」）
     // v6.0：必须 await 读子源后再回调——若用 void 异步回调，player.ts 的 finally 会在播放成功
     // 后清空 gettingUrlId，异步回调晚到即被 onSource 防串歌校验拦截 → setPlaySource 永不执行 →
     // 播放页只显示平台名（已用时序模拟 100% 复现）。await 后 onSource 在 getMusicUrl resolve 前
     // 同步执行（gettingUrlId 仍为当前歌），校验放行。
-    onSource(cachedSource ? { ...cachedSource, fragment: cachedFragment, lowBitrate: cachedLowBitrate } : null)
+    onSource(cachedSource ? { ...cachedSource, fragment: cachedFragment, lowBitrate: cachedLowBitrate, qualityConfidence: cachedQualityConfidence } : null)
     onFragment(cachedFragment)
     // 缓存命中不证明音源当前可出链：单独记 cache_hit，不进成功率；用来解释“听歌了但本地诊断 0 次”。
     // 预加载（recordPlay:false）命中缓存只是提前拿到了 URL，既不是真实播放，也不该算一次缓存播放。

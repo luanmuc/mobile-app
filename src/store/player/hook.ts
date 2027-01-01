@@ -67,6 +67,19 @@ export const usePlayQuality = () => {
   return value
 }
 
+export const usePlayQualityConfidence = () => {
+  const [value, update] = useState(state.playQualityConfidence)
+
+  useEffect(() => {
+    global.state_event.on('playQualityConfidenceChanged', update)
+    return () => {
+      global.state_event.off('playQualityConfidenceChanged', update)
+    }
+  }, [])
+
+  return value
+}
+
 export const usePlayLowBitrate = () => {
   const [value, update] = useState(state.playLowBitrate)
 

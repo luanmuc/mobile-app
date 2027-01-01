@@ -6,6 +6,9 @@ import SubTitle from '../../components/SubTitle'
 import CheckBox from '@/components/common/CheckBox'
 import { useSettingValue } from '@/store/setting/hook'
 import { updateSetting } from '@/core/common'
+import playerState from '@/store/player/state'
+import settingState from '@/store/setting/state'
+import { setMusicUrl } from '@/core/player/player'
 import { useI18n } from '@/lang'
 import { TRY_QUALITYS_LIST } from '@/core/music/utils'
 
@@ -20,8 +23,17 @@ const Item = ({ id, name }: {
   name: string
 }) => {
   const isActive = useActive(id)
-  // const [toggleCheckBox, setToggleCheckBox] = useState(false)
-  return <CheckBox marginRight={8} check={isActive} label={name} onChange={() => { updateSetting({ 'player.playQuality': id }) }} need />
+  // R165：切换音质后立即按新档位重取当前在线歌曲（保留播放进度；
+  // 刷新前在播放则继续播，暂停态保持暂停），本地/下载歌曲不受影响。
+  const handleChange = () => {
+    if (settingState.setting['player.playQuality'] === id) return
+    const wasPlaying = playerState.isPlay
+    const current = playerState.playMusicInfo.musicInfo
+    updateSetting({ 'player.playQuality': id })
+    if (!current || !('source' in current) || current.source === 'local') return
+    setMusicUrl(current, true, wasPlaying)
+  }
+  return <CheckBox marginRight={8} check={isActive} label={name} onChange={handleChange} need />
 }
 
 export default memo(() => {

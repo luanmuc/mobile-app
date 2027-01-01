@@ -358,6 +358,8 @@
   "quality_lossless": "SQ",
   "quality_lossless_24bit": "24bit",
   "quality_low_bitrate": "低码率",
+  "quality_confidence_estimated": "估算",
+  "quality_confidence_unknown": "待确认",
   "quality_tag": "音质",
   "search__welcome": "搜我所想~~😉",
   "search_history_search": "历史搜索",
