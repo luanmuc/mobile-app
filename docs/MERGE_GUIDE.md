@@ -87,7 +87,7 @@ git push origin master
 
 ## 合并后必查清单
 
-1. 全量语法检查 0 错误（522 个 TS/TSX）
+1. 全量语法检查 0 错误（523 个 TS/TSX）
 2. `APP_PROVIDER_NAME`（constant.ts）与 AndroidManifest 的 `${applicationId}.provider`、原生 shareFile/openFile 传参一致
 3. 内置音源兜底逻辑仍在（`has_imported_builtin_source` / `imported_builtin_source_version` / `builtin_source_id` / `pending_builtin_source_id` 四键 + `decideBuiltinSourceImport` 只升不降 + `decidePendingBuiltinSwitch` 切源失败对账）
 4. 权限三分支（<30 / 30-32 / >=33）未被上游覆盖
@@ -118,10 +118,10 @@ git push origin master
 **正确流程**（每次改默认值都要做）：
 
 1. 改 `src/config/defaultSetting.ts` 里的默认值
-2. 把 `defaultSetting.version` 往上加一位（**当前是 `2.5`**，下次改默认值 → `2.6`）
+2. 把 `defaultSetting.version` 往上加一位（**当前是 `2.6`**，下次改默认值 → `2.7`）
 3. 在 `src/config/setting.ts` 的 `initSetting` 里加版本迁移块（`src/config/migrateSetting.ts` 只做 v1→v2 大版本结构迁移，2.x 的迁移统一放 setting.ts）：
    ```ts
-   if (compareVer(setting.version as string, '2.5') < 0) {
+   if (compareVer(setting.version as string, '2.6') < 0) {
      setting['xxx.newSetting'] = true  // 强制覆盖老用户的旧值
    }
    ```
@@ -133,6 +133,7 @@ git push origin master
 - `2.3`：音频卸载默认关闭（`isEnableAudioOffload true→false`，同步上游 v1.9.2；老用户升级自动关闭，可在设置中手动重开）。**v1.9.3 上游把同一迁移重做进 `2.0→2.1`（`migrateSetting` 拆分），本仓不采纳**——我们的 2.3 已覆盖且版本号更高，重复实现只会互相覆盖
 - `2.4`：补齐「音源在线更新状态」键 `common.sourceUpdateLastCheckAt`（只补缺失键，不覆盖已有值）
 - `2.5`：五项主题遮罩浓度默认预设改为主界面 10% / 底部播放栏 10% / 侧边栏 50% / 播放页 10% / 设置页 50%（强制覆盖老用户旧预设）
+- `2.6`：搜索设置/播放设置两页按用户截图预设（热门搜索开、历史搜索关；进度记忆/焦点控制/被打断续播/压低音量/蓝牙歌词完整/通知栏歌词封面/歌词翻译罗马音开，自动清空/音频卸载/繁转关，缓存 1024、优先音质 flac24bit）
 
 **注意**：
 - 新增的设置项（之前不存在的）不需要迁移，`mergeSetting` 会自动用默认值填充

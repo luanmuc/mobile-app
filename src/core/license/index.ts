@@ -26,6 +26,8 @@ import {
   utf8ToBytes,
 } from './codec'
 import {
+  buildFallbackDeviceMaterial,
+  buildStableDeviceMaterial,
   isRevokedBy,
   nowSec,
   parseLicenseText,
@@ -47,6 +49,8 @@ export interface LicenseRecord {
 export interface LicenseStatus {
   activated: boolean
   deviceCode: string
+  /** 本机系统设备名（厂商 + 型号，如 Xiaomi 23127PN0CC），用于发布者登记/按设备名吊销 */
+  deviceName: string
   payload: LicensePayload | null
   /** 是否被吊销 */
   revoked: boolean
@@ -68,10 +72,12 @@ const cache: {
   record: LicenseRecord | null | undefined
   revoke: { list: RevokeList | null, checkedAt: number } | undefined
 } = { deviceCode: null, record: undefined, revoke: undefined }
-// 设备码/安装号的单飞 Promise：冷启动时启动门禁、授权弹窗 reload/refreshRevocation 可能同时调用，
+// 设备标识/设备码/安装号的单飞 Promise：冷启动时启动门禁、授权弹窗 reload/refreshRevocation 可能同时调用，
 // 若各跑一遍 getInstallId 会各自生成随机安装号并互相覆盖，拿到两个不同设备码。
+let identityPromise: Promise<{ androidId: string, sigSha: string }> | null = null
 let deviceCodePromise: Promise<string> | null = null
 let installIdPromise: Promise<string> | null = null
+let deviceNamePromise: Promise<string> | null = null
 
 const randomInstallId = (): string => {
   const bytes = new Uint8Array(16)
@@ -87,11 +93,21 @@ const randomInstallId = (): string => {
   return bytesToHex(bytes)
 }
 
+const readInstallId = async(): Promise<string | null> => {
+  try {
+    const id = await getData<string>(INSTALL_ID_KEY)
+    return typeof id === 'string' && id.length >= 16 ? id : null
+  } catch {
+    return null
+  }
+}
+
+/** 仅原生稳定标识缺失时兜底：沿用旧版首次安装随机号并持久化 */
 const getInstallId = async(): Promise<string> => {
   if (installIdPromise) return installIdPromise
   const promise = (async(): Promise<string> => {
-    let id = await getData<string>(INSTALL_ID_KEY)
-    if (typeof id !== 'string' || id.length < 16) {
+    let id = await readInstallId()
+    if (!id) {
       id = randomInstallId()
       await saveData(INSTALL_ID_KEY, id)
     }
@@ -106,11 +122,9 @@ const getInstallId = async(): Promise<string> => {
   }
 }
 
-/** 设备码：ANDROID_ID + APK 签名证书 SHA-256 + 本机首次安装随机号 → sha256 → Base32(16) */
-export const getDeviceCode = async(): Promise<string> => {
-  if (cache.deviceCode) return cache.deviceCode
-  if (deviceCodePromise) return deviceCodePromise
-  const promise = (async(): Promise<string> => {
+const getDeviceIdentity = async(): Promise<{ androidId: string, sigSha: string }> => {
+  if (identityPromise) return identityPromise
+  const promise = (async(): Promise<{ androidId: string, sigSha: string }> => {
     let androidId = ''
     let sigSha = ''
     try {
@@ -120,8 +134,34 @@ export const getDeviceCode = async(): Promise<string> => {
     } catch (e) {
       logger.warn('license', `读取设备标识失败: ${(e as Error)?.message ?? e}`)
     }
-    const installId = await getInstallId()
-    const code = deriveDeviceCode(sha256(utf8ToBytes(`lx-license-v1|${androidId}|${sigSha}|${installId}`)))
+    return { androidId, sigSha }
+  })()
+  identityPromise = promise
+  try {
+    return await promise
+  } catch (e) {
+    if (identityPromise === promise) identityPromise = null
+    throw e
+  }
+}
+
+/** 设备码（R173 稳定版）：ANDROID_ID + APK 签名证书 SHA-256 → sha256 → Base32(16)。
+ *  不再掺首次安装随机号：清除软件数据/同签名重装后设备码不变，重新粘贴同一激活码即可，无需重签。
+ *  原生标识缺失时回退旧版随机安装号方案，避免把不同设备算成同一设备码。 */
+export const getDeviceCode = async(): Promise<string> => {
+  if (cache.deviceCode) return cache.deviceCode
+  if (deviceCodePromise) return deviceCodePromise
+  const promise = (async(): Promise<string> => {
+    const { androidId, sigSha } = await getDeviceIdentity()
+    let material: string
+    if (androidId && sigSha) {
+      material = buildStableDeviceMaterial(androidId, sigSha)
+    } else {
+      const installId = await getInstallId()
+      material = buildFallbackDeviceMaterial(androidId, sigSha, installId)
+      logger.warn('license', '设备稳定标识不完整，回退首次安装随机号派生设备码')
+    }
+    const code = deriveDeviceCode(sha256(utf8ToBytes(material)))
     cache.deviceCode = code
     return code
   })()
@@ -224,14 +264,37 @@ const isLicenseExpired = (payload: LicensePayload | null | undefined): boolean =
   return !!payload?.exp && payload.exp > 0 && payload.exp < nowSec()
 }
 
+const getLocalDeviceName = async(): Promise<string> => {
+  if (deviceNamePromise) return deviceNamePromise
+  const promise = (async(): Promise<string> => {
+    try {
+      const utils = await import('@/utils/nativeModules/utils')
+      const name = await utils.getDeviceName()
+      return typeof name === 'string' && name.trim() ? name.trim() : 'Unknown'
+    } catch (e) {
+      logger.warn('license', `读取设备名失败: ${(e as Error)?.message ?? e}`)
+      return 'Unknown'
+    }
+  })()
+  deviceNamePromise = promise
+  try {
+    return await promise
+  } catch (e) {
+    if (deviceNamePromise === promise) deviceNamePromise = null
+    throw e
+  }
+}
+
 export const getLicenseStatus = async(): Promise<LicenseStatus> => {
   const deviceCode = await getDeviceCode()
+  const deviceName = await getLocalDeviceName()
   const record = await loadRecord()
   const revokeCache = await readRevokeCache()
   const revoked = isRevokedBy(revokeCache.list, record?.payload ?? null)
   return {
     activated: !!record && !revoked && !isLicenseExpired(record.payload),
     deviceCode,
+    deviceName,
     payload: record?.payload ?? null,
     revoked,
     revokeSeq: revokeCache.list?.seq ?? -1,

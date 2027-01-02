@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.5',
+  version: '2.6',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -20,7 +20,7 @@ const defaultSetting: LX.AppSetting = {
   'player.startupAutoPlay': false,
   'player.startupPushPlayDetailScreen': false,
   'player.togglePlayMethod': 'listLoop',
-  'player.playQuality': 'flac', // 默认由 flac24bit 改为 flac——实测 20 个源无任何 flac24bit 能力，请求该档会得到空链，且降档链最多 3 档会把 128k 兜底挤掉
+  'player.playQuality': 'flac24bit', // R172：按用户截图预设恢复 flac24bit 默认优先（实际可用档由音源能力与降级链收敛）
   'player.isSavePlayTime': true, // 默认记住播放进度
   'player.volume': 1,
   // 新增键（不是改旧键默认值），老用户本地缺这两个键时直接用默认值，不需要走设置迁移
@@ -39,12 +39,12 @@ const defaultSetting: LX.AppSetting = {
   'player.autoResumeAfterInterrupt': true,
   'player.duckOnTransientDuck': true,
   'player.isEnableAudioOffload': false,
-  'player.isShowLyricTranslation': false,
-  'player.isShowLyricRoma': false,
+  'player.isShowLyricTranslation': true,
+  'player.isShowLyricRoma': true,
   'player.isShowNotificationImage': true,
   'player.isS2t': false,
-  'player.isShowBluetoothLyric': false,
-  'player.isShowBluetoothFullLyric': false,
+  'player.isShowBluetoothLyric': true,
+  'player.isShowBluetoothFullLyric': true,
   'player.isShowNotificationLyric': true, // 通知栏标题显示当前歌词（与原版默认一致；需要时可手动关闭）
 
   // 'playDetail.isShowLyricProgressSetting': false,
@@ -69,7 +69,7 @@ const defaultSetting: LX.AppSetting = {
   'desktopLyric.style.lyricPlayedColor': 'rgba(7, 197, 86, 1)',
   'desktopLyric.style.lyricShadowColor': 'rgba(0, 0, 0, 0.6)',
 
-  'search.isShowHotSearch': false,
+  'search.isShowHotSearch': true,
   'search.isShowHistorySearch': false,
 
   'list.isClickPlayList': true, // 点击歌曲时默认播放整个列表（原版默认 false=单曲；定制开启以获得整列表连续播放）

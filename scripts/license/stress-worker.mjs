@@ -250,4 +250,43 @@ await runCase('LS16', async() => {
   return 'seq=2^31 可解析 / 他人签名被拒'
 })
 
+// ---------- LS19：升级策略大规模列表 + 强制默认拒绝 ----------
+await runCase('LS19', async() => {
+  const N = 5000
+  const allowLicenses = Array.from({ length: N }, (_, i) => `LX-BULK-${i}`)
+  const allowDevices = Array.from({ length: N }, (_, i) => verify.deriveDeviceCodeFromMaterial(`bulk-dev-${i}`))
+  const releases = Array.from({ length: 100 }, (_, i) => ({
+    version: `1.9.${i}-b${i}`,
+    allowLicenses: [`LX-REL-${i}`],
+    allowDevices: [],
+    denyLicenses: i % 2 ? [`LX-BULK-${i}`] : [],
+    denyDevices: [],
+  }))
+  const policy = {
+    v: 1,
+    seq: 100,
+    updatedAt: new Date().toISOString(),
+    defaultAllow: false,
+    allowLicenses,
+    allowDevices,
+    denyLicenses: [],
+    denyDevices: [],
+    releases,
+  }
+  const t0 = Date.now()
+  const signed = await verify.buildUpgradePolicyText(policy, priv)
+  const parsed = await verify.parseUpgradePolicy(signed, pub)
+  const parseMs = Date.now() - t0
+  if (!parsed.list) throw new Error(`大策略验签解析失败：${parsed.error}`)
+  if (parseMs > 3000) throw new Error(`大策略解析 ${parseMs}ms 超 3s`)
+  const hit = verify.evaluateUpgradePolicy(parsed.list, '1.9.50-b50', { licenseId: 'LX-REL-50', deviceCode: devA })
+  if (!hit.allowed || hit.policy !== 'explicit_allow') throw new Error('大策略单版本白名单判定失败')
+  const miss = verify.evaluateUpgradePolicy(parsed.list, '1.9.50-b50', { licenseId: 'LX-NOT-IN-LIST', deviceCode: devA })
+  if (miss.allowed || miss.policy !== 'default_deny') throw new Error('大策略未命中默认列表时未拒绝')
+  const forged = await verify.buildUpgradePolicyText({ ...policy, seq: 101, defaultAllow: true }, priv)
+  const bad = await verify.parseUpgradePolicy(forged, pub)
+  if (bad.list) throw new Error('defaultAllow=true 的签名策略被接受')
+  return `${N} 授权 + ${N} 设备 + 100 版本覆盖解析 ${parseMs}ms / 默认拒绝不可绕过`
+})
+
 process.exitCode = 0

@@ -12,7 +12,6 @@
  */
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -46,6 +45,18 @@ ok('设备码校验位自洽', codec.isValidDeviceCode(devA))
 ok('设备码校验位能抓错字', !codec.isValidDeviceCode(devA.slice(0, -1) + (devA.endsWith('Z') ? 'Y' : 'Z')))
 ok('抄写容错：小写/空格/无横线', codec.normalizeDeviceCode(` ${devA.toLowerCase().replace(/-/g, ' ')} `) === codec.normalizeDeviceCode(devA))
 ok('抄写容错：O→0 L→1', codec.normalizeDeviceCode('OOOO-LLLL') === codec.normalizeDeviceCode('0000-1111'))
+
+// R173 稳定设备码：仅 ANDROID_ID + 签名证书，不掺首次安装随机号；清除数据/同签名重装不变
+const stableA = verify.deriveDeviceCodeFromMaterial(verify.buildStableDeviceMaterial('android-id-A', 'sig-sha-A'))
+const stableA2 = verify.deriveDeviceCodeFromMaterial(verify.buildStableDeviceMaterial('android-id-A', 'sig-sha-A'))
+const stableOtherSig = verify.deriveDeviceCodeFromMaterial(verify.buildStableDeviceMaterial('android-id-A', 'sig-sha-B'))
+const stableOtherDevice = verify.deriveDeviceCodeFromMaterial(verify.buildStableDeviceMaterial('android-id-B', 'sig-sha-A'))
+ok('稳定设备码：同机同签名恒定（清数据/重装不变）', stableA === stableA2 && codec.isValidDeviceCode(stableA))
+ok('稳定设备码：换签名或换设备会变', stableA !== stableOtherSig && stableA !== stableOtherDevice)
+ok('稳定设备码：原料不含首次安装随机号（v2 前缀）', verify.buildStableDeviceMaterial('android-id-A', 'sig-sha-A') === 'lx-license-v2|android-id-A|sig-sha-A')
+const fallback1 = verify.deriveDeviceCodeFromMaterial(verify.buildFallbackDeviceMaterial('', '', 'install-1'))
+const fallback2 = verify.deriveDeviceCodeFromMaterial(verify.buildFallbackDeviceMaterial('', '', 'install-2'))
+ok('兜底设备码：原生标识缺失时按安装号区分，且不同于稳定码', fallback1 !== fallback2 && fallback1 !== stableA)
 
 // ---------- 授权码 ----------
 const basePayload = { v: 1, dev: devA, exp: 0, seq: 1, id: 'LX-TEST-1', iat: Math.floor(Date.now() / 1000), note: '自测' }
@@ -105,6 +116,59 @@ const forgedList = `${listText.split('.')[0]}.${codec.base64UrlEncode(codec.utf8
 const forgedRes = await verify.parseRevokeList(forgedList, pub)
 ok('伪造吊销清单（改 seq）验签失败', forgedRes.list === null)
 
+// ---------- 升级授权策略（R175：默认全拒绝 + 默认列表 + 单版本覆盖） ----------
+const upgradePolicy = {
+  v: 1,
+  seq: 1,
+  updatedAt: new Date().toISOString(),
+  defaultAllow: false,
+  allowLicenses: ['LX-TEST-1'],
+  allowDevices: [codec.normalizeDeviceCode(devB)],
+  denyLicenses: [],
+  denyDevices: [],
+  releases: [
+    {
+      version: '1.9.5-b6',
+      allowLicenses: ['LX-TEST-3'],
+      allowDevices: [],
+      denyLicenses: ['LX-TEST-1'],
+      denyDevices: [],
+    },
+  ],
+}
+const upgradeText = await verify.buildUpgradePolicyText(upgradePolicy, priv)
+const parsedUpgrade = await verify.parseUpgradePolicy(upgradeText, pub)
+ok('升级策略清单签发→验签通过（defaultAllow=false）', parsedUpgrade.list?.seq === 1 && parsedUpgrade.list.defaultAllow === false)
+
+const evalDenyDefault = verify.evaluateUpgradePolicy(parsedUpgrade.list, '1.9.5-b5', { licenseId: 'LX-OTHER', deviceCode: devA })
+ok('升级策略：不在任何列表的已激活设备默认拒绝', !evalDenyDefault.allowed && evalDenyDefault.policy === 'default_deny')
+
+const evalAllowId = verify.evaluateUpgradePolicy(parsedUpgrade.list, '1.9.5-b5', { licenseId: 'LX-TEST-1', deviceCode: devA })
+ok('升级策略：默认列表授权 ID 允许升级', evalAllowId.allowed && evalAllowId.policy === 'explicit_allow')
+
+const evalAllowDev = verify.evaluateUpgradePolicy(parsedUpgrade.list, '1.9.5-b5', { licenseId: 'LX-OTHER', deviceCode: devB })
+ok('升级策略：默认列表设备码允许升级', evalAllowDev.allowed && evalAllowDev.policy === 'explicit_allow')
+
+const evalReleaseAllow = verify.evaluateUpgradePolicy(parsedUpgrade.list, '1.9.5-b6', { licenseId: 'LX-TEST-3', deviceCode: devA })
+ok('升级策略：单版本白名单只对该版本放行', evalReleaseAllow.allowed && evalReleaseAllow.policy === 'explicit_allow')
+const evalReleaseNoLeak = verify.evaluateUpgradePolicy(parsedUpgrade.list, '1.9.5-b7', { licenseId: 'LX-TEST-3', deviceCode: devA })
+ok('升级策略：单版本白名单不泄漏到其它版本', !evalReleaseNoLeak.allowed && evalReleaseNoLeak.policy === 'default_deny')
+
+const evalReleaseDeny = verify.evaluateUpgradePolicy(parsedUpgrade.list, '1.9.5-b6', { licenseId: 'LX-TEST-1', deviceCode: devA })
+ok('升级策略：单版本拒绝优先于默认列表允许', !evalReleaseDeny.allowed && evalReleaseDeny.policy === 'explicit_deny')
+const evalOtherVersion = verify.evaluateUpgradePolicy(parsedUpgrade.list, '1.9.5-b7', { licenseId: 'LX-TEST-1', deviceCode: devA })
+ok('升级策略：单版本拒绝不影响其它版本', evalOtherVersion.allowed)
+
+ok('升级策略：无清单/无策略一律拒绝', !verify.evaluateUpgradePolicy(null, '1.9.5-b6', { licenseId: 'LX-TEST-1', deviceCode: devA }).allowed)
+
+const forgedDefaultAllow = await verify.buildUpgradePolicyText({ ...upgradePolicy, seq: 9, defaultAllow: true }, priv)
+const forgedDefaultAllowRes = await verify.parseUpgradePolicy(forgedDefaultAllow, pub)
+ok('升级策略：即使私钥签过，defaultAllow=true 也被强制拒绝', forgedDefaultAllowRes.list === null)
+
+const forgedUpgrade = `${upgradeText.split('.')[0]}.${codec.base64UrlEncode(codec.utf8ToBytes(JSON.stringify({ ...upgradePolicy, allowLicenses: ['LX-EVIL'] })))}.${upgradeText.split('.')[2]}`
+const forgedUpgradeRes = await verify.parseUpgradePolicy(forgedUpgrade, pub)
+ok('升级策略：篡改允许列表验签失败', forgedUpgradeRes.list === null)
+
 // ---------- codec 往返 ----------
 const sample = '授权码-中文-ASCII-123'
 ok('utf8 往返', codec.bytesToUtf8(codec.utf8ToBytes(sample)) === sample)
@@ -126,6 +190,15 @@ if (fs.existsSync(revokedPath)) {
   ok('仓库内 licensing/revoked.json 用内置公钥验签通过', !!real.list)
 } else {
   ok('licensing/revoked.json 存在', false)
+}
+
+const upgradesPath = path.join(REPO_ROOT, 'licensing/upgrades.json')
+if (fs.existsSync(upgradesPath)) {
+  const raw = fs.readFileSync(upgradesPath, 'utf8')
+  const real = await verify.parseUpgradePolicy(raw, realPub)
+  ok('仓库内 licensing/upgrades.json 用内置公钥验签通过且默认拒绝', !!real.list && real.list.defaultAllow === false)
+} else {
+  ok('licensing/upgrades.json 存在', false)
 }
 
 console.log(`\n自测通过：${passed} 项`)

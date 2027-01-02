@@ -26,13 +26,14 @@ const handlePushedHomeScreen = async() => {
   if (settingState.setting['common.isAgreePact']) {
     if (isFirstPush) {
       isFirstPush = false
-      // 启动自动检查更新：有新版本时弹窗提示（与原版一致）
-      void checkUpdate()
       // 定制版：检查官方上游是否有新版本（官方有新版本时弹窗提醒一次）
       void checkOfficialUpdate()
       void initDeeplink()
-      // 离线授权：先拉一次吊销清单（失败不影响本地已激活判定），再按授权状态决定是否弹激活页
-      void refreshRevocation()
+      // 离线授权：先拉一次吊销清单（失败不影响本地已激活判定），再按授权状态决定是否弹激活页；
+      // 自动检查更新也等吊销清单刷新完成，避免刚被吊销的设备仍提示升级
+      const revokeReady = refreshRevocation()
+      void revokeReady.then(async() => { await checkUpdate() }).catch(() => {})
+      void revokeReady
         .then(isUnlocked)
         .then(unlocked => {
           if (!unlocked) {

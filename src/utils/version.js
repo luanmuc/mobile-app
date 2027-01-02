@@ -132,6 +132,10 @@ const cleanupOldApk = async(dir, keepFileName) => {
 }
 
 export const downloadNewVersion = async(version, onDownload = noop) => {
+  // 兜底门禁：任何入口直接下载 APK 前都重新核验升级授权（默认全部拒绝）
+  const { isUpgradeAllowed } = await import('@/core/license/upgrade')
+  const gate = await isUpgradeAllowed(version)
+  if (!gate.allowed) throw new Error(`upgrade_not_authorized:${gate.policy}`)
   const abi = await getTargetAbi()
   const urlList = getApkUrlList(version, abi)
   const apkFileName = `mobile-app-v${version}.apk`

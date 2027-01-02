@@ -10,6 +10,8 @@ on:
     paths-ignore:
       - 'publish/**'
       - 'npm-version-info/**'
+      # licensing/** 是 App 运行时拉取的签名策略/吊销清单，变更不需要重编 APK
+      - 'licensing/**'
       - 'README.md'
       - 'docs/**'
   workflow_dispatch:

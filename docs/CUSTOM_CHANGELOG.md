@@ -1,3 +1,33 @@
+## [R175 升级推送与激活码绑定：默认全部拒绝 + 默认列表/单版本白名单管理] `src/core/license/{upgrade.ts,verify.ts,pubkey.ts}`、`src/core/version.ts`、`src/utils/version.js`、`src/core/init/index.ts`、`src/navigation/components/VersionModal.tsx`、`scripts/license/{lx-license.mjs,selftest.mjs,stress-worker.mjs}`、`scripts/check_license_{system,stress}.js`、`licensing/{upgrades.json,README.md}`、`.github/workflows/release.yml`、测试与文档 - 2027-01-02
+
+- **需求与机制定稿**：用户要求「把升级和激活码绑定」「每次升级推送时可以自定义哪些设备可以推送升级」「默认所有的设备都不能自动收到升级，需要我添加到默认列表里才行」，进一步要求把机制完善。规则：强制默认拒绝（`defaultAllow` 只能为 `false`，即使私钥签名了 `true` 也拒收）；默认列表 `allowLicenses/allowDevices` 全局生效、初始为空；单版本 `releases[]` 支持 `allow/denyLicenses/Devices` 精确版本覆盖，不泄漏到其它版本；优先级：未激活/已吊销/已过期拒绝 > 全局 deny > 单版本 deny > 默认列表/单版本 allow > 默认拒绝；策略缺失/验签失败/无缓存一律拒绝。
+- **App 实现**：新增 `src/core/license/upgrade.ts`——`refreshUpgradePolicy()` 从 GitHub raw 拉取 `licensing/upgrades.json`（`LXUPG1.<payload>.<sig>`）用内置公钥验签、`seq` 回滚保护、AsyncStorage `@license_upgrade_policy_v1` 缓存，失败沿用缓存、无缓存拒绝；`isUpgradeAllowed(version)` 先校验激活状态再评估策略并返回 `allowed` 与 `policy`（`explicit_allow|explicit_deny|default_deny|no_policy|not_activated`）；`verify.ts` 增加 `parseUpgradePolicy/evaluateUpgradePolicy/buildUpgradePolicyText`；`version.ts` `checkUpdate()` 并行刷新策略并按最新版本判定，未授权按已是最新处理（替换 `newVersion`，不弹窗不泄露远程版本），并显式重置 `isLatest=false`；`downloadUpdate()` 下载前二次判定；`utils/version.js::downloadNewVersion` 兜底判定并抛 `upgrade_not_authorized:<policy>`；`init/index.ts` 启动自动检查更新等待 `refreshRevocation()` 完成后执行，避免刚吊销设备仍弹升级；`VersionModal.tsx` 调用改 `void downloadUpdate()`。
+- **发布者 CLI**：`lx-license.mjs` 新增 `upgrade list|show|publish|allow|deny|remove [--version 版本] [--id 授权ID | --device 设备码 | --name 设备名]`；不填 `--version` 或 `*` 操作为默认列表，带版本为精确版本覆盖；`--name` 从 `issued.json` 唯一匹配授权 ID；`allow/deny` 拒绝已吊销/过期授权，`remove` 允许清理；无变化不递增 `seq`；`issue` 输出追加提示命令（首行仍是激活码）；本地台账 `license-keys/upgrade-state.json`（不进 Git）；已用本地私钥签发初始 `licensing/upgrades.json`（seq 0，默认拒绝空列表）；`.github/workflows/release.yml` 的 `paths-ignore` 增加 `licensing/**`，只改签名策略/吊销清单不触发 APK 重编。
+- **测试与门禁**：`selftest` 33→**45/45**（+12 条升级策略断言：验签/默认拒绝/默认列表 ID/设备码/单版本白名单不泄漏/单版本拒绝优先且不影响其它版本/无策略拒绝/签名 `defaultAllow:true` 拒绝/篡改拒收/仓库清单用内置公钥验签且默认拒绝）；`check_license_system` 10→**12/0**（L11 升级 CLI 全流程：默认拒绝/默认列表/单版本 allow+deny/全局 deny 优先/移除/按名解析/已吊销不可加白；L12 App 更新链双门禁+启动顺序+默认拒绝清单静态防回归；L2 阈值 45）；`check_license_stress` 18→**19/0**（LS19：5000 授权 + 5000 设备 + 100 版本覆盖签名/解析/判定性能与 defaultAllow=true 拒收）；L10/L11/L12 相关静态断言同步。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 124.5s**（含 `tsc --noEmit`、ESLint、`check_license_system` 12/0、`check_license_stress` 19/0）；`check_truth_gates` 全部一致；`check_docs_consistency` 19 篇通过；`check_assertion_ledger --quick` **50 一致 / 0 漂移**（1348/1264，3 跳过）；文档同步 `docs/LICENSE_SYSTEM.md`（新增 §5b 升级授权）、`README.md`、`docs/KNOWN_ISSUES.md`（K61）、`docs/AGENTS.md`、`docs/AUDIT_PLAN.md`、`docs/STRESS_PLAN.md`、`licensing/README.md`。未推送，待用户说「推送」后把 `licensing/upgrades.json` 与代码一起推送生效；真机验收项见 `docs/STRESS_PLAN.md` R175 条目。
+
+## [R174 历史授权全部吊销 + 每次授权支持自定义设备名/按设备名或激活码吊销] `scripts/license/lx-license.mjs`、`src/core/license/{index.ts,verify.ts}`、`src/navigation/components/LicenseModal.tsx`、`licensing/revoked.json`、测试与文档 - 2027-01-02
+
+- **历史授权全部吊销**：用本地私钥签发新 `licensing/revoked.json`（seq=5）——设备黑名单 `0QGG-HXTZ-ME28-FV9X`、`GFZ6-TG4T-VC9D-0DYM`，授权黑名单 `LX-0QGGHXTZ-1`、`LX-GFZ6TG4T-2`、`LX-GFZ6TG4T-3`；`license-keys/revoked-state.json` 同步记录。按用户要求「不用管老用户」，App 端移除旧版随机号设备码兼容验签（`getLegacyDeviceCode`/`legacyBinding` 删除），旧授权升级后不再放行，统一按稳定设备码重新授权。
+- **每次授权自定义设备名**：`lx-license.mjs issue --name "设备名"`（兼容 `--device-name`，≤60 字）把 `deviceName` 写入签名载荷并记入 `issued.json` 台账；`list` 表头显示 授权ID / 设备名 / 设备码 / 有效期 / 状态（有效/已吊销） / 备注 / 签发时间；`revoke --name "设备名"` 仅在唯一命中时按对应授权 ID 吊销，重名时提示改用 `--id`；`revoke --id` 仍可直接按激活码 ID 吊销。
+- **App 读取并展示本机设备名**：`LicenseStatus.deviceName` 通过现有原生 `getDeviceName()` 读取（厂商 + 型号，如 Xiaomi 23127PN0CC）；激活页显示「本机设备名」并把「复制」内容改为两行 `设备码：...` / `设备名：...`；已激活状态卡显示授权载荷中的自定义设备名（`deviceName`）与授权 ID，方便发布者登记与后续按名称/ID 吊销。
+- **测试**：`selftest` 仍 **33/33**；`check_license_system` 仍 **10/0**（L1 追加 `issue --name` 台账断言 + 第二次签发后 `revoke --name` 按名吊销并验签 seq 递增；L5/L10 更新设备名读取/展示断言）；`check_license_stress` **18/0**；`revoked.json` 解析验证 seq=5 且 2 设备 + 3 授权全部命中。
+- **验证**：`selftest` **33/33**、`check_license_system` **10/0**、`check_license_stress` **18/0**、`tsc --noEmit` 通过、改动 ESLint 0 error、`npm run preflight` **57 通过 / 0 失败 · 120.2s**、`check_truth_gates` 全部一致、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致/0 漂移；未推送，需用户说「推送」后构建新包，并把 `licensing/revoked.json`（seq=5）推送生效。
+
+## [R173 设备码改为稳定派生：清除软件数据/同签名重装免重签] `src/core/license/{index.ts,verify.ts}`、`src/navigation/components/LicenseModal.tsx`、`scripts/license/selftest.mjs`、`scripts/check_license_system.js`、文档 - 2027-01-02
+
+- **根因**：设备码原料为 `lx-license-v1|ANDROID_ID|APK签名证书SHA256|首次安装随机号`；首次安装随机号存在 App 本地 `@license_install_id`，用户一清除软件数据就被清掉并重新生成 → 同一台设备设备码变化 → 原激活码绑定旧码失效，必须重新签发。清除数据同时会清掉本地授权记录 `@license_v1`，所以仍需重新输入激活码，但不应要求换新码。
+- **设备码稳定化**：`verify.ts` 新增 `buildStableDeviceMaterial(androidId, sigSha)` → `lx-license-v2|ANDROID_ID|签名证书SHA256`，不再掺首次安装随机号；`index.ts` `getDeviceCode()` 优先按稳定原料派生，清除数据/同签名重装设备码不变，重新粘贴同一激活码即可；原生 `getAndroidId` 或签名证书 SHA 读取失败时才回退 `lx-license-v2-fallback|...` 随机方案并告警（避免不同设备撞码）。按用户要求「不用管老用户」，R174 移除旧版 `lx-license-v1|...` 兼容验签并全部吊销历史授权。
+- **激活页提示**：「清除软件数据后设备码不变（重新粘贴同一激活码即可，无需重签）；刷机、恢复出厂或换签名安装才会变」。
+- **测试**：`scripts/license/selftest.mjs` 新增 4 条真密码学断言（稳定码同机同签名恒定/换签名换设备会变/原料为 v2 无随机号/兜底码按安装号区分）→ **33/33**；`check_license_system.js` L2 阈值 29→33、L5 静态守住稳定原料+兜底+无旧码兼容+本机设备名读取、L10 守住清数据提示与设备名展示，仍 **10/0**；`check_license_stress` 18/0。
+
+## [R172 搜索设置 / 播放设置默认值按截图预设（v2.6 迁移）] `src/config/defaultSetting.ts`、`src/config/setting.ts`、`scripts/check_truth_gates.js`、文档 - 2027-01-02
+
+- **按用户截图预设两页默认值**：搜索设置——显示热门搜索开、显示历史搜索记录关；播放设置——记住播放进度开、自动清空已播放列表关、音频焦点控制开、被打断结束后自动继续播放开、导航播报等压低音量时自动降低本应用音量开、启用音频卸载关、显示蓝牙歌词开、显示完整蓝牙歌词开、通知栏显示歌词开、通知栏显示专辑封面开、歌词翻译开、歌词罗马音开、中文歌词转繁体验关、最大缓存 1024MiB、优先播放音质 `flac24bit`。
+- **默认值与老用户迁移**：`defaultSetting.ts` 同步上述默认值并把设置版本 `2.5→2.6`；`setting.ts` 新增 `compareVer(version,'2.6') < 0` 迁移块，老用户升级后一次性自动应用同一组预设（后续手动调整仍正常保存，不会重复覆盖）。
+- **回归**：`scripts/check_truth_gates.js` G28 扩展校验两页默认值全部字段与 v2.6 迁移块（检查项总数不变，仍 15 项 / 0 不一致）。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 117.8s**（含 `tsc --noEmit`、ESLint、`check_license_system`、`check_license_stress`）；`check_truth_gates` 15/0、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致/0 漂移；未推送，`package.json` 底座保持 1.9.5。
+
 ## [R171 起播即预热 + 滚动保鲜 + 内存交接（b4 切歌仍卡/片段过期修复）] `preloadNextMusic.ts`、`online.ts`、`core/music/index.ts`、`check_playback_flow_repair.js`、文档 - 2027-01-02
 
 对应用户安装 v1.9.5-b4 后反馈「还是卡 1~2 秒，甚至有些直接过期，缓冲几次都播不了」并附播放页截图（《只为见你一面（合唱律动版）》00:02/00:06，「音质 FLAC · 待确认」「音源 酷我音乐 · 溯音酷我 · 试听版」）；对应源仓 v10.19.2。

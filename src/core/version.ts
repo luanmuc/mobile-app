@@ -7,6 +7,7 @@ import { Navigation } from 'react-native-navigation'
 import { toast } from '@/utils/tools'
 import { raceWithTimeout } from '@/core/music/timeout'
 import { logger, toLogText } from '@/utils/logger'
+import { isUpgradeAllowed, refreshUpgradePolicy } from '@/core/license/upgrade'
 
 // 检查更新的总超时：30 秒内未完成视为失败，避免网络异常时无限卡在「检查更新中」
 const VERSION_CHECK_TIMEOUT_MS = 30_000
@@ -51,7 +52,11 @@ export const checkUpdate = async() => {
   let versionInfo: InitState['versionInfo'] = { ...versionState.versionInfo }
   try {
     // 总超时兜底：30 秒内未完成视为失败，避免网络异常时无限卡在"检查更新中"
-    const { version, desc, history } = await raceWithTimeout(getVersionInfo(), VERSION_CHECK_TIMEOUT_MS, { message: 'timeout' })
+    // 同时刷新签名升级策略（失败沿用本地已验签缓存；无缓存按默认拒绝）
+    const [{ version, desc, history }] = await Promise.all([
+      raceWithTimeout(getVersionInfo(), VERSION_CHECK_TIMEOUT_MS, { message: 'timeout' }),
+      refreshUpgradePolicy(),
+    ])
     versionInfo.newVersion = {
       version,
       desc,
@@ -69,6 +74,7 @@ export const checkUpdate = async() => {
   //   desc: '- 更新xxx\n- 修复xxx123的萨达修复xxx123的萨达修复xxx123的萨达修复xxx123的萨达修复xxx123的萨达',
   //   history: [{ version: '1.8.0', desc: '- 更新xxx22\n- 修复xxx22' }, { version: '1.7.0', desc: '- 更新xxx22\n- 修复xxx22' }],
   // }
+  versionInfo.isLatest = false
   if (versionInfo.newVersion.version == '0.0.0') {
     versionInfo.isUnknown = true
     versionInfo.status = 'error'
@@ -78,6 +84,18 @@ export const checkUpdate = async() => {
     // 用真实构建版本（process.versions.app，含 b 序号）比较，避免 1.9.1 恒小于 1.9.1-bN 导致永远提示更新
     if (compareVerWithBuild(process.versions.app, versionInfo.newVersion.version) != -1) {
       versionInfo.isLatest = true
+    } else {
+      // 升级与激活码绑定：未激活/已吊销/不在默认列表或该版本白名单的设备不提示、不下载
+      const gate = await isUpgradeAllowed(versionInfo.newVersion.version)
+      if (!gate.allowed) {
+        logger.info('license', `新版本 ${versionInfo.newVersion.version} 未授权给当前设备（${gate.policy}），按已是最新处理`)
+        versionInfo.isLatest = true
+        versionInfo.newVersion = {
+          version: process.versions.app,
+          desc: '',
+          history: [],
+        }
+      }
     }
   }
 
@@ -97,17 +115,38 @@ export const checkUpdate = async() => {
   // console.log(process.versions.app, versionInfo.version)
 }
 
-export const downloadUpdate = () => {
+export const downloadUpdate = async() => {
+  const version = versionState.versionInfo.newVersion?.version
+  if (!version) return
+  // 下载前按最新授权与策略再判定一次，防止检查后授权被吊销/移出默认列表
+  const gate = await isUpgradeAllowed(version)
+  if (!gate.allowed) {
+    logger.warn('license', `拒绝下载版本 ${version}：当前设备未获升级授权（${gate.policy}）`)
+    versionActions.setVersionInfo({
+      status: 'idle',
+      isLatest: true,
+      newVersion: { version: process.versions.app, desc: '', history: [] },
+    })
+    return
+  }
   versionActions.setVersionInfo({ status: 'downloading' })
   versionActions.setProgress({ total: 0, current: 0 })
 
-  downloadNewVersion(versionState.versionInfo.newVersion!.version, (total: number, current: number) => {
+  downloadNewVersion(version, (total: number, current: number) => {
     // console.log(total, current)
     versionActions.setProgress({ total, current })
   }).then(() => {
     versionActions.setVersionInfo({ status: 'downloaded' })
   }).catch((err) => {
-    versionActions.setVersionInfo({ status: 'error' })
+    if (String((err as Error)?.message ?? err).includes('upgrade_not_authorized')) {
+      versionActions.setVersionInfo({
+        status: 'idle',
+        isLatest: true,
+        newVersion: { version: process.versions.app, desc: '', history: [] },
+      })
+    } else {
+      versionActions.setVersionInfo({ status: 'error' })
+    }
     logger.warn('Update', 'downloadUpdate failed: ' + toLogText(err))
   })
 }

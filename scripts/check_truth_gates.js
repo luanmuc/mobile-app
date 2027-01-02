@@ -282,7 +282,7 @@ try {
     /'theme\.settingsBgOpacity'/.test(themeSettings) && /setting_basic_theme_playerbar_bg_opacity/.test(themeSettings) &&
     /setting_basic_theme_sidebar_bg_opacity/.test(themeSettings) && /setting_basic_theme_play_bg_opacity/.test(themeSettings) &&
     /setting_basic_theme_settings_bg_opacity/.test(themeSettings) &&
-    /version: '2\.5'/.test(defaultSetting) &&
+    /version: '2\.6'/.test(defaultSetting) &&
     /'theme\.bgOpacity': 10/.test(defaultSetting) && /'theme\.playerbarBgOpacity': 10/.test(defaultSetting) &&
     /'theme\.sidebarBgOpacity': 50/.test(defaultSetting) && /'theme\.playBgOpacity': 10/.test(defaultSetting) &&
     /'theme\.settingsBgOpacity': 50/.test(defaultSetting) &&
@@ -300,6 +300,25 @@ try {
     /setting\['theme\.bgOpacity'\] = 10/.test(settingConfig) && /setting\['theme\.playerbarBgOpacity'\] = 10/.test(settingConfig) &&
     /setting\['theme\.sidebarBgOpacity'\] = 50/.test(settingConfig) && /setting\['theme\.playBgOpacity'\] = 10/.test(settingConfig) &&
     /setting\['theme\.settingsBgOpacity'\] = 50/.test(settingConfig)
+  const hasSettingPresets = /'player\.playQuality': 'flac24bit'/.test(defaultSetting) &&
+    /'player\.isShowBluetoothLyric': true/.test(defaultSetting) && /'player\.isShowBluetoothFullLyric': true/.test(defaultSetting) &&
+    /'player\.isShowLyricTranslation': true/.test(defaultSetting) && /'player\.isShowLyricRoma': true/.test(defaultSetting) &&
+    /'player\.isShowNotificationLyric': true/.test(defaultSetting) && /'player\.isShowNotificationImage': true/.test(defaultSetting) &&
+    /'player\.isSavePlayTime': true/.test(defaultSetting) && /'player\.isAutoCleanPlayedList': false/.test(defaultSetting) &&
+    /'player\.isHandleAudioFocus': true/.test(defaultSetting) && /'player\.autoResumeAfterInterrupt': true/.test(defaultSetting) &&
+    /'player\.duckOnTransientDuck': true/.test(defaultSetting) && /'player\.isEnableAudioOffload': false/.test(defaultSetting) &&
+    /'player\.isS2t': false/.test(defaultSetting) && /'player\.cacheSize': '1024'/.test(defaultSetting) &&
+    /'search\.isShowHotSearch': true/.test(defaultSetting) && /'search\.isShowHistorySearch': false/.test(defaultSetting) &&
+    /compareVer\(setting\.version, '2\.6'\) < 0/.test(settingConfig) &&
+    /setting\['search\.isShowHotSearch'\] = true/.test(settingConfig) &&
+    /setting\['search\.isShowHistorySearch'\] = false/.test(settingConfig) &&
+    /setting\['player\.playQuality'\] = 'flac24bit'/.test(settingConfig) &&
+    /setting\['player\.isShowBluetoothLyric'\] = true/.test(settingConfig) &&
+    /setting\['player\.isShowBluetoothFullLyric'\] = true/.test(settingConfig) &&
+    /setting\['player\.isShowLyricTranslation'\] = true/.test(settingConfig) &&
+    /setting\['player\.isShowLyricRoma'\] = true/.test(settingConfig) &&
+    /setting\['player\.isEnableAudioOffload'\] = false/.test(settingConfig) &&
+    /setting\['player\.cacheSize'\] = '1024'/.test(settingConfig)
   const hasThemeSection = /SETTING_SCREENS = \[\s*'theme'/.test(settingMain) && /case 'theme': return <Theme \/>/.test(settingMain) &&
     /GROUP_LIST: SettingScreenIds\[\] = \['theme', 'basic'/.test(settingVerticalMain) && /case 'theme': return <GroupTheme \/>/.test(settingVerticalMain) &&
     !/from '\.\.\/Theme'/.test(settingBasic) && !/<Theme \/>/.test(settingBasic) &&
@@ -337,6 +356,7 @@ try {
     hasPlay ? '' : '播放页未接入 play-bg-image / play-main-background（PageContent 覆盖或横竖屏入口缺失）',
     hasSettings ? '' : '设置页未监听 navActiveId 并切换到 settings-bg-image / settings-main-background',
     hasPerSurfaceOpacity ? '' : '主题透明度设置未覆盖主界面/底部播放栏/侧边栏/播放页/设置页五套滑块',
+    hasSettingPresets ? '' : '默认设置未按截图预设（搜索/播放两页）或 v2.6 迁移块缺失',
     hasThemeSection ? '' : '主题设置未独立为设置首页第一项或基础设置仍有残留',
     hasSurfaceText ? '' : '界面级文字色板作用域未覆盖播放页/侧边栏/播放栏/弹窗或未按遮罩实时重算',
     hasDynamicBg ? '' : '动态背景覆盖专属背景/旧封面残留防护缺失',

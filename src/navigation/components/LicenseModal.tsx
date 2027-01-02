@@ -47,8 +47,8 @@ const Content = ({ componentId }: { componentId: string }) => {
 
   const handleCopyDevice = () => {
     if (!status) return
-    clipboardWriteText(status.deviceCode)
-    setMessage('设备码已复制，发给发布者换激活码')
+    clipboardWriteText(`设备码：${status.deviceCode}\n设备名：${status.deviceName}`)
+    setMessage('设备码和设备名已复制，发给发布者换激活码')
   }
 
   const submitCode = async(raw: string) => {
@@ -163,10 +163,11 @@ const Content = ({ componentId }: { componentId: string }) => {
                     : '未激活（音源不可用）'}
             </Text>
           </View>
-          {status?.payload ? <Text size={12} style={styles.statusHint}>授权 ID：{status.payload.id}{status.payload.note ? ` · ${status.payload.note}` : ''}</Text> : null}
+          {status?.payload ? <Text size={12} style={styles.statusHint}>授权 ID：{status.payload.id}{status.payload.deviceName ? ` · 设备名：${status.payload.deviceName}` : ''}{status.payload.note ? ` · ${status.payload.note}` : ''}</Text> : null}
         </View>
 
         <Text style={styles.sectionLabel} size={13}>本机设备码</Text>
+        <Text size={12} style={styles.hint}>本机设备名：{status?.deviceName ?? '读取中…'}</Text>
         <View style={{ ...styles.codeBox, borderColor: theme['c-border-background'] }}>
           <Text selectable style={styles.deviceCode} color={theme['c-font']}>
             {status?.deviceCode ?? '…'}
@@ -175,7 +176,7 @@ const Content = ({ componentId }: { componentId: string }) => {
             <Text size={12} color={theme['c-primary-font']}>复制</Text>
           </TouchableOpacity>
         </View>
-        <Text size={12} style={styles.hint}>把这行发给发布者，换回一段只在这台设备有效的激活码。刷机、恢复出厂或换签名安装都会变。</Text>
+        <Text size={12} style={styles.hint}>把这行发给发布者，换回一段只在这台设备有效的激活码。清除软件数据后设备码不变（重新粘贴同一激活码即可，无需重签）；刷机、恢复出厂或换签名安装才会变。</Text>
 
         <Text style={styles.sectionLabel} size={13}>激活码</Text>
         <TouchableOpacity

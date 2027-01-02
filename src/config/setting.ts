@@ -140,6 +140,26 @@ export const initSetting = async() => {
       setting['theme.playBgOpacity'] = 10
       setting['theme.settingsBgOpacity'] = 50
     }
+    // v2.6 迁移：R172 按用户截图预设「搜索设置 / 播放设置」两页默认值（老用户升级自动应用，后续手动调整仍可保存）
+    if (compareVer(setting.version, '2.6') < 0) {
+      setting['search.isShowHotSearch'] = true
+      setting['search.isShowHistorySearch'] = false
+      setting['player.isSavePlayTime'] = true
+      setting['player.isAutoCleanPlayedList'] = false
+      setting['player.isHandleAudioFocus'] = true
+      setting['player.autoResumeAfterInterrupt'] = true
+      setting['player.duckOnTransientDuck'] = true
+      setting['player.isEnableAudioOffload'] = false
+      setting['player.isShowBluetoothLyric'] = true
+      setting['player.isShowBluetoothFullLyric'] = true
+      setting['player.isShowNotificationLyric'] = true
+      setting['player.isShowNotificationImage'] = true
+      setting['player.isShowLyricTranslation'] = true
+      setting['player.isShowLyricRoma'] = true
+      setting['player.isS2t'] = false
+      setting['player.cacheSize'] = '1024'
+      setting['player.playQuality'] = 'flac24bit'
+    }
   }
 
   const updatedSetting = updateSetting(setting, true)

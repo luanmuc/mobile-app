@@ -22,6 +22,7 @@ const ROOT = path.resolve(__dirname, '..')
 const EXPECTED = [
   'LS1', 'LS2', 'LS3', 'LS4', 'LS5', 'LS6', 'LS7', 'LS8',
   'LS9', 'LS10', 'LS11', 'LS12', 'LS13', 'LS14', 'LS15', 'LS16',
+  'LS19',
 ]
 
 let checks = 0
@@ -40,7 +41,7 @@ const run = (id, name, fn) => {
 
 console.log('离线授权：压力与边界')
 
-// 一次性把 16 项跑完（每项内部自己计时并设阈值）
+// 一次性把全部用例跑完（每项内部自己计时并设阈值）
 const child = spawnSync(process.execPath, [
   '--experimental-strip-types',
   '--no-warnings',

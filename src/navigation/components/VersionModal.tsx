@@ -172,7 +172,7 @@ const VersionModal = ({ componentId }: { componentId: string }) => {
     } else if (versionInfo.status == 'downloaded') {
       void updateApp()
     } else if (versionInfo.status == 'idle' || versionInfo.status == 'error') {
-      downloadUpdate()
+      void downloadUpdate()
     }
   }
 
