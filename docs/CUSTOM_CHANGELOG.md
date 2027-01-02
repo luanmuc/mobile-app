@@ -1,6 +1,6 @@
 ## [R180 随机点歌秒播再优化：后台升级可取消/让路下一首预热、300ms 启动、源仓 v10.20.0 联动] `src/core/music/{playbackGuard.ts,index.ts,online.ts,utils.ts}`、`src/core/player/{player.ts,preloadPriority.ts}`、`src/core/init/player/preloadNextMusic.ts`、`scripts/{check_truth_gates.js,check_playback_flow_repair.js,check_quality_request_runtime.js}`、文档 - 2027-01-02
 
-对应音源仓 **v10.20.0**（本地待推送，与 R179 合并为同一本地提交）。按用户“按你的建议去做”落地 R180 六条优化中的 App 侧部分：让首播更稳、后台升级不打扰首播与下一首预热、取消在途请求。
+对应音源仓 **v10.20.0**（已推送，随本版 v1.9.5-b10 发布）。按用户“按你的建议去做”落地 R180 六条优化中的 App 侧部分：让首播更稳、后台升级不打扰首播与下一首预热、取消在途请求。
 
 - **后台升级取消链路**：`playbackGuard.ts` 新增 `PlaybackCancelSignal`、`createPlaybackCancelSource()`（支持 `once`、幂等 `cancel`）、`createPlaybackCanceledError()`/`isPlaybackCanceledError()`/`throwIfPlaybackCanceled()`；`core/music/{index.ts,online.ts,utils.ts}` 全链透传可选 `signal`，`utils.ts` 发起主源请求后监听 abort 调用 `handle.canceleFn?.()`（底层 `userApi` 会通知源仓 `cancelMusicUrl`）并立即以 `CANCELED` 拒绝，不落入换源兜底；入口与音源初始化后均检查取消。`player.ts` 新增 `activeUpgradeCancel`，暂停/切歌/停止/新取链时 `cancelPendingUpgrade()` 同时中止在飞升级请求（暂停仍保留 `pendingUpgrade`，恢复后重新发起）。
 - **下一首预热优先**：新增 `src/core/player/preloadPriority.ts`（进行中计数 + 周期代际 + idle waiters：`beginNextTrackPreload`/`finishNextTrackPreload`/`isNextTrackPreloadBusy`/`getNextTrackPreloadCycle`/`waitForNextTrackPreloadIdle`）；`preloadNextMusic.ts` 在预取 `isLoading=true` 后 `begin...`，`finally` 始终 `finish...` 配对释放；`player.ts` 后台升级发现预热仍在飞时先等待 idle，再校验代际/requestId/仍在播放才发请求，避免与下一首预热争抢源仓并发/限流额度。
