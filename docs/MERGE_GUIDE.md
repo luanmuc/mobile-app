@@ -72,7 +72,7 @@ git push origin master
 |---|---|---|
 | `src/lang/zh-cn.json` / `zh-tw.json` / `en-us.json` | 上游经常加新翻译键，我们也加了定制键（nav_download 等） | 两边都保留：上游新增的键全合入，定制的键保留，最后检查键数一致（三语言当前 1033 键；其中 `dl_*` 前缀 102 键是定制下载页专用（含状态与失败原因键），上游不会有） |
 | `src/core/player/volumeFade.ts` | 上游若有「交叉淡化/睡眠渐弱」会自己改写 `player.volume`（SimpMusic 注释原话：共用这条线要么被覆盖、要么折进每次写入） | 我们的渐变换音量必须先 `cancelVolumeFade()`；上游引入独立 AudioProcessor 音量线时才可并行 |
-| `src/config/defaultSetting.ts` | 上游改默认值，我们也改默认值（音质 flac24bit、歌词默认开等） | 以我们的定制默认值为准，上游新默认值人工评估是否合入（注意走设置迁移规则） |
+| `src/config/defaultSetting.ts` | 上游改默认值，我们也改默认值（音质 flac、歌词默认开等） | 以我们的定制默认值为准，上游新默认值人工评估是否合入（注意走设置迁移规则） |
 | `src/screens/Home/Views/Setting/settings/Health.tsx` | 我们新建的健康面板（v4.0），上游可能动了设置页结构 | 以我们为准；上游改了设置页布局的话，手动把健康面板挪到对应位置 |
 | `src/core/player/player.ts` | 上游改播放器核心逻辑，我们加了下载列表播放适配、`playerInitial` 后的通知栏模式 / 「词」按钮状态补同步 | 以原版逻辑为准，我们的适配与两处补同步手动补回去 |
 | `package.json` | 上游升版本号、加依赖，我们改了 author/homepage | 版本号跟着上游升，author/homepage 保留我们的 `luanmuc`，依赖看情况合入 |
@@ -118,10 +118,10 @@ git push origin master
 **正确流程**（每次改默认值都要做）：
 
 1. 改 `src/config/defaultSetting.ts` 里的默认值
-2. 把 `defaultSetting.version` 往上加一位（**当前是 `2.6`**，下次改默认值 → `2.7`）
+2. 把 `defaultSetting.version` 往上加一位（**当前是 `2.7`**，下次改默认值 → `2.8`）
 3. 在 `src/config/setting.ts` 的 `initSetting` 里加版本迁移块（`src/config/migrateSetting.ts` 只做 v1→v2 大版本结构迁移，2.x 的迁移统一放 setting.ts）：
    ```ts
-   if (compareVer(setting.version as string, '2.6') < 0) {
+   if (compareVer(setting.version as string, '2.7') < 0) {
      setting['xxx.newSetting'] = true  // 强制覆盖老用户的旧值
    }
    ```
@@ -134,6 +134,7 @@ git push origin master
 - `2.4`：补齐「音源在线更新状态」键 `common.sourceUpdateLastCheckAt`（只补缺失键，不覆盖已有值）
 - `2.5`：五项主题遮罩浓度默认预设改为主界面 10% / 底部播放栏 10% / 侧边栏 50% / 播放页 10% / 设置页 50%（强制覆盖老用户旧预设）
 - `2.6`：搜索设置/播放设置两页按用户截图预设（热门搜索开、历史搜索关；进度记忆/焦点控制/被打断续播/压低音量/蓝牙歌词完整/通知栏歌词封面/歌词翻译罗马音开，自动清空/音频卸载/繁转关，缓存 1024、优先音质 flac24bit）
+- `2.7`：默认优先音质恢复 `flac`；老用户仍为 R172 强制写入的 `flac24bit` 时恢复为 `flac`，其余显式音质选择不覆盖（R178，修复首曲卡顿）
 
 **注意**：
 - 新增的设置项（之前不存在的）不需要迁移，`mergeSetting` 会自动用默认值填充

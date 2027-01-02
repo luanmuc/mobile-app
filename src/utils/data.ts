@@ -367,26 +367,34 @@ const MUSIC_URL_FUTURE_TOLERANCE_MS = 5 * 60 * 1000
 // v1.9.6（R169）：验真未定论的交付只允许短 TTL 落盘——下一曲预取在最后 10 秒写入、
 // 切歌后立即命中，避免每切一首歌都重新等 1~3 秒取链；过期后仍按无缓存重新取链。
 const MUSIC_URL_UNVERIFIED_TTL_MS = 2 * 60 * 1000
-interface StoredMusicUrl { url: string, ts: number, expiresAt?: number, verified?: boolean }
+interface StoredMusicUrl { url: string, ts: number, expiresAt?: number, verified?: boolean, quality?: LX.Quality }
 
-const parseStoredMusicUrl = (raw: unknown, type: LX.Quality): string => {
-  if (!raw || typeof raw !== 'object') return ''
+const parseStoredMusicEntry = (raw: unknown, type: LX.Quality): StoredMusicUrl | null => {
+  if (!raw || typeof raw !== 'object') return null
   const entry = raw as Partial<StoredMusicUrl>
-  if (typeof entry.url !== 'string' || !entry.url || typeof entry.ts !== 'number' || !Number.isFinite(entry.ts)) return ''
+  if (typeof entry.url !== 'string' || !entry.url || typeof entry.ts !== 'number' || !Number.isFinite(entry.ts)) return null
   const now = Date.now()
   const age = now - entry.ts
-  if (age < -MUSIC_URL_FUTURE_TOLERANCE_MS) return ''
+  if (age < -MUSIC_URL_FUTURE_TOLERANCE_MS) return null
   let ttl = MUSIC_URL_TTL_MS[type] ?? MUSIC_URL_DEFAULT_TTL_MS
   // v1.9.6（R169）：未验真条目仅 2 分钟短 TTL；即便误落盘/旧版残留也不会长期复用死链。
   if (entry.verified === false) ttl = Math.min(ttl, MUSIC_URL_UNVERIFIED_TTL_MS)
   // v1.9.6（SF-02）：源仓交付的 expiresAt（epoch ms）与档位 TTL 取较小值；旧条目无该字段保持兼容。
   const expiresAt = Number(entry.expiresAt)
   if (Number.isFinite(expiresAt) && expiresAt > 0) {
-    if (now >= expiresAt) return ''
+    if (now >= expiresAt) return null
     ttl = Math.min(ttl, expiresAt - entry.ts)
   }
-  return ttl <= 0 || age >= ttl ? '' : entry.url
+  if (ttl <= 0 || age >= ttl) return null
+  return {
+    url: entry.url,
+    ts: entry.ts,
+    expiresAt: Number.isFinite(expiresAt) && expiresAt > 0 ? expiresAt : undefined,
+    verified: entry.verified,
+    quality: typeof entry.quality === 'string' ? entry.quality as LX.Quality : undefined,
+  }
 }
+const parseStoredMusicUrl = (raw: unknown, type: LX.Quality): string => parseStoredMusicEntry(raw, type)?.url ?? ''
 
 /** 子源是否被「音源健康」控制持久化停用；停用后的旧 URL 缓存不得再命中。 */
 export const isMusicSourceDisabled = async(sourceId?: string | null): Promise<boolean> => {
@@ -417,7 +425,18 @@ export const getMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality
   if (!url && raw != null) await removeData(key).catch(() => { /* 过期缓存清理失败不阻断取链 */ })
   return url
 }
-export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string, meta?: { expiresAt?: number, verified?: boolean, cacheable?: boolean }) => {
+/** R178：读缓存时带出「实际交付音质」，避免请求档槽位里缓存的是降档结果却被标成请求档。 */
+export const getMusicUrlEntry = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality): Promise<{ url: string, quality: LX.Quality, verified?: boolean, expiresAt?: number } | null> => {
+  const key = `${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`
+  const raw = await getData<StoredMusicUrl>(key)
+  const entry = parseStoredMusicEntry(raw, type)
+  if (!entry) {
+    if (raw != null) await removeData(key).catch(() => { /* 过期缓存清理失败不阻断取链 */ })
+    return null
+  }
+  return { url: entry.url, quality: entry.quality ?? type, verified: entry.verified, expiresAt: entry.expiresAt }
+}
+export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, url: string, meta?: { expiresAt?: number, verified?: boolean, cacheable?: boolean, quality?: LX.Quality }) => {
   const key = `${storageDataPrefix.musicUrl}${musicInfo.id}_${type}`
   // v1.9.6（R169）：cacheable=false（片段/已过期）才拒绝落盘并清旧条目；
   // verified=false（验真未定论）保留落盘但标记短 TTL，供预取的下一曲接力，避免切歌重新取链。
@@ -429,6 +448,8 @@ export const saveMusicUrl = async(musicInfo: LX.Music.MusicInfo, type: LX.Qualit
   const entry: StoredMusicUrl = { url, ts: Date.now() }
   if (meta?.verified === false) entry.verified = false
   if (Number.isFinite(expiresAt) && expiresAt > 0) entry.expiresAt = expiresAt
+  // R178：请求档槽位与降档结果解耦——槽位按请求档复用，quality 记录真实交付档，展示时按实际档回传，不冒充请求档。
+  if (meta?.quality) entry.quality = meta.quality
   await saveData(key, entry satisfies StoredMusicUrl)
 }
 export const saveMusicSource = async(musicInfo: LX.Music.MusicInfo, type: LX.Quality, source: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' }) => saveData(`${storageDataPrefix.musicSource}${musicInfo.id}_${type}`, source)

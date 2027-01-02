@@ -1,3 +1,14 @@
+## [R178 试听版回潮 + 首曲卡顿修复 + 下载设置默认折叠 + 上游播放机制对照审计] `src/config/{defaultSetting.ts,setting.ts}`、`src/utils/data.ts`、`src/core/music/{online.ts,utils.ts}`、`src/screens/Home/Views/Download/{index.tsx,Settings.tsx}`、`scripts/check_truth_gates.js`、`scripts/check_playback_flow_repair.js`、`docs/PLAYBACK_MECHANISM_AUDIT.md`、文档 - 2027-01-02
+
+对应播放页截图《只为见你一面（合唱律动版）》显示「320K · 待确认 / 酷我音乐 · 溯音酷我 · 试听版 / 00:04-00:06」与用户反馈“打开软件播第一首很卡”；同时按用户要求复核上游洛雪音乐原版播放机制，梳理 App 与音源仓联动。对应音源仓 **v10.19.3**（含跨平台错误归因修复 U16）。
+
+- **试听版回潮（App 侧放大因素）**：`online.ts` 的 `takePrefetchHandoff` 遇 `fragment=true` 不再交接给真实播放，直接丢弃并让真实点播重新走完整取链；避免 R171 预取瞬间拿到片段后切歌被锁成 6 秒试听版（音源仓侧 `bitrate$0/$1` 早拒判据缺口同步修复，见源仓 v10.19.3）。
+- **首曲卡顿（App 侧主因）**：`defaultSetting.ts` 恢复 `player.playQuality: 'flac'`（R172 曾改成 flac24bit）；设置版本 `2.6→2.7`，`setting.ts` 新增 v2.7 迁移：仅将仍停留在 R172 强制值 `flac24bit` 的老用户恢复为 `flac`，不再覆盖用户显式选择；`check_truth_gates` G28 同步校验新默认值 + v2.7 迁移。
+- **缓存请求档/交付档解耦**：`data.ts` 缓存条目新增 `quality` 元数据（`StoredMusicUrl.quality`）并导出 `getMusicUrlEntry` 回传真实交付档；`online.ts`/`utils.ts` 读缓存按真实交付档回传 `onQuality` 与读取子源槽（找不到回退请求档槽），取链成功双写请求档槽与交付档槽（`quality: targetQuality`），使「设置 flac24bit → 实际交付 320k」下次请求 flac24bit 可命中复用而不重跑整条降档链、且展示仍按 320k 不冒充请求档；切换音质仍 `isRefresh` 强制重取。
+- **截图预设与下载设置默认折叠**：播放设置 15 项默认值与截图一致（唯一变化是优先音质由 flac24bit 改回 flac）；下载页「默认目录 / 仅WiFi关 / 并发2」对应 `download.dir=''`、`download.onlyWifi=false`、`download.maxTask=2`，默认值保持不变并纳入 G28 守卫。下载页「下载设置」卡取消空列表的 `defaultExpanded`：无论是否有任务，默认自动收起成一行摘要（默认目录 · 仅WiFi关 · 并发N），只有用户点击标题或「展开」才展开设置项。
+- **上游播放机制审计**：新增 `docs/PLAYBACK_MECHANISM_AUDIT.md`，对照上游 v1.9.5（`ab57ea23`）取链/缓存/换源/预取/切源机制，逐项列出本仓 9 处偏离与 1 项源仓跨平台错误归因修复、副作用与处置；结论：首曲卡顿主因是 R172 迁移强制 flac24bit（再叠加源仓 flac24bit 单档 6s 预算），试听版回潮主因是源仓自 v9.9.1 的 `bitrate$1` 未知时长通道被 R171 内存交接放大；核心播放器仍沿用上游/fork，未改。
+- **回归**：`check_playback_flow_repair.js` 11→**12/0**（PF2 增加缓存条目真实交付档断言、PF4 改为 fragment 交接丢弃后重新取链、新增 PF4c 请求档槽位降档缓存按实际交付档回传）；`check_truth_gates.js` G28 增加 flac/下载默认值/v2.7 迁移/下载设置默认折叠（无 `defaultExpanded`、`<DownloadSettings />`、`useState(false)`）断言；`tsc --noEmit` 通过、`check_playback_cache_guard` 8/0、`check_quality_request_runtime` 12/0、`check_playback_ownership_runtime` 21/0、`check_truth_gates` 全一致；`npm run preflight` **57 通过 / 0 失败 · 132.0s**；`check_docs_consistency` **20 篇通过**；`check_assertion_ledger --quick` **50 一致 / 0 漂移（1350/实测 1266，3 快速跳过）**；台账合计 1348→**1350**（计数型 542→**543**（文件 523 + 文档 20）、非计数型 806→**807**），TS/TSX 523、三语 1048、脚本 58 不变。**未推送**。
+
 ## [R177 下一曲预取队列/设置变更重置（保持单目标，不做整表预取）] `src/core/init/player/preloadNextMusic.ts`、`scripts/check_playback_flow_repair.js`、文档 - 2027-01-02
 
 - 用户要求按核对后的建议落地：明确只保留“当前歌前台取链 + 实际下一首单目标预热”，不按整表滚动预取；补齐队列变更后旧预取目标/在途结果失效的问题。
@@ -2957,7 +2968,7 @@ ID 本来就是 `N2-D1` / `P2-A1` / `N3-P1` / `P0-A1` / `A7b` 这类中缀形态
 ### 下载设置全部收进「下载」页（不再占设置页分组）
 > 起因：下载类 6 个设置项（仅 WiFi / 最大并发 / 失败重试 / 目录 / 文件命名 / 完成通知）后端逻辑齐全但没有界面入口，用户要求全部整合到下载页，而不是新增设置分组。
 
-- **新增 `Download/Settings.tsx`**：下载页顶部「下载设置」折叠卡。没有任务时默认展开（整页不再空白），有任务时收起成一行摘要（`默认目录 · 仅WiFi关 · 并发2`），点击展开
+- **新增 `Download/Settings.tsx`**：下载页顶部「下载设置」折叠卡。没有任务时默认展开（整页不再空白），有任务时收起成一行摘要（`默认目录 · 仅WiFi关 · 并发2`），点击展开（R178 起取消空列表默认展开，统一切为默认自动收起，点击标题或「展开」才展开）
 - **六项设置全部接入**：
   - 仅 WiFi 下载（`download.onlyWifi`）
   - 最大同时下载数 1–5 步进（`download.maxTask`）

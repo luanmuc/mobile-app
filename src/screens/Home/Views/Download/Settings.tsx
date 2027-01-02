@@ -69,11 +69,7 @@ const Row = ({ label, desc, children }: RowProps) => {
   )
 }
 
-export interface DownloadSettingsProps {
-  /** 列表为空时默认展开，有任务时收起成一行摘要 */
-  defaultExpanded?: boolean
-}
-export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
+export default memo(() => {
   const theme = useTheme()
   const t = useI18n()
   const onlyWifi = useSettingValue('download.onlyWifi')
@@ -89,7 +85,8 @@ export default memo(({ defaultExpanded = false }: DownloadSettingsProps) => {
     return preset ? t(preset.labelKey) : value
   }
 
-  const [expanded, setExpanded] = useState(defaultExpanded)
+  // 默认自动收起成一行摘要（默认目录 · 仅WiFi关 · 并发N），只有点击标题或「展开」才展开设置项
+  const [expanded, setExpanded] = useState(false)
   const [showDirOptions, setShowDirOptions] = useState(false)
   const [showNameOptions, setShowNameOptions] = useState(false)
   const [customDir, setCustomDir] = useState('')

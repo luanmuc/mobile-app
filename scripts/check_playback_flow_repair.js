@@ -121,6 +121,14 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     await data.saveMusicUrl(music, '320k', 'https://a.test/expire-soon.mp3', { expiresAt: Date.now() + 1000 })
     store.set('@musicUrl_cache1_320k', { url: 'https://a.test/expire-soon.mp3', ts: Date.now() - 2000, expiresAt: Date.now() - 1 })
     assert.strictEqual(await data.getMusicUrl(music, '320k'), '', 'expiresAt 已过期应失效')
+    // R178：请求档槽位可记录实际交付档，读取时必须回传真实交付档（不冒充请求档）
+    store.clear()
+    await data.saveMusicUrl(music, 'flac24bit', 'https://a.test/down.mp3', { quality: '320k', verified: true })
+    const downEntry = await data.getMusicUrlEntry(music, 'flac24bit')
+    assert.strictEqual(downEntry.url, 'https://a.test/down.mp3')
+    assert.strictEqual(downEntry.quality, '320k')
+    await data.saveMusicUrl(music, 'flac', 'https://a.test/legacy-flac.mp3')
+    assert.strictEqual((await data.getMusicUrlEntry(music, 'flac')).quality, 'flac', '无 quality 字段的旧条目按请求档回落')
   })
   run('PF3 子源停用判断与按子源清缓存', async() => {
     store.clear()
@@ -156,6 +164,11 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
       saveMusicUrl: async() => {},
       saveMusicSource: async() => {},
       getMusicUrl: async(music, q) => cache.get(`${music.id}_${q}`) || '',
+      getMusicUrlEntry: async(music, q) => {
+        const url = cache.get(`${music.id}_${q}`)
+        if (!url) return null
+        return { url, quality: cache.get(`q_${music.id}_${q}`) || q }
+      },
       getStoreMusicSource: async(music, q) => cache.get(`src_${music.id}_${q}`) || null,
       deleteMusicUrl: async(music, q) => { deleted.push(`${music.id}_${q}`); cache.delete(`${music.id}_${q}`) },
       isMusicSourceDisabled: async(id) => disabled.has(id),
@@ -231,15 +244,15 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     let handoffMeta = null
     const handoffUrl = await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false, onQuality: q => qualities.push(q), onSource: s => { handoffSource = s }, onFragment: f => { handoffFragment = f }, onDeliveryMeta: m => { handoffMeta = m } })
     assert.strictEqual(handoffUrl, 'https://net.test/frag.m4a')
-    assert.strictEqual(networkCalls, 1, '预取交接命中不得重新取链')
+    assert.strictEqual(networkCalls, 2, 'R178：预取到 fragment=true 的片段交接必须丢弃，真实点播重新走完整取链')
     assert.deepStrictEqual(qualities, ['320k'], '必须回传实际交付档位')
     assert.strictEqual(handoffFragment, true)
     assert.strictEqual(handoffSource.id, 'suyin')
-    assert.strictEqual(handoffMeta.verified, false, '交接后必须保留原验真标记，供预取器按未验真节奏刷新')
-    assert.strictEqual(handoffMeta.cacheable, false, '交接后必须保留原可缓存标记，不得伪装长期缓存')
+    assert.strictEqual(handoffMeta.verified, false, '必须保留原验真标记，供预取器按未验真节奏刷新')
+    assert.strictEqual(handoffMeta.cacheable, false, '必须保留原可缓存标记，不得伪装长期缓存')
     const againUrl = await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false })
     assert.strictEqual(againUrl, 'https://net.test/frag.m4a')
-    assert.strictEqual(networkCalls, 2, '内存交接单次消费，cacheable=false 不得落盘复用')
+    assert.strictEqual(networkCalls, 3, '片段 cacheable=false 不得落盘复用，再次播放仍需重新取链')
     deliveryOverride = { url: 'https://net.test/expire.m4a', expiresAt: Date.now() + 1000 }
     networkCalls = 0
     await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false, recordPlay: false })
@@ -266,6 +279,24 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     assert.deepStrictEqual(qualities, ['320k'])
     assert.strictEqual(seenConfidence, 'unknown')
     assert.strictEqual(seenSource.qualityConfidence, 'unknown')
+  })
+  run('PF4c R178 请求档槽位缓存降档结果时按实际交付档回传', async() => {
+    cache.clear(); disabled.clear(); networkCalls = 0; qualities.length = 0
+    cache.set('s1_flac24bit', 'https://cache.test/down-320.mp3')
+    cache.set('q_s1_flac24bit', '320k')
+    cache.set('src_s1_320k', { id: 'suyin', name: '溯音', platform: 'kw' })
+    let seenSource = null
+    const url = await online.getMusicUrl({
+      musicInfo,
+      quality: 'flac24bit',
+      isRefresh: false,
+      onQuality: q => qualities.push(q),
+      onSource: s => { seenSource = s },
+    })
+    assert.strictEqual(url, 'https://cache.test/down-320.mp3')
+    assert.strictEqual(networkCalls, 0, '请求 flac24bit 命中已缓存的降档交付结果，不应重跑整条降档链')
+    assert.deepStrictEqual(qualities, ['320k'], '必须按条目记录的实际交付档回传，不得冒充 flac24bit')
+    assert.strictEqual(seenSource.id, 'suyin', '子源按实际交付档槽位读取')
   })
   run('PF5 已停用健康子源的缓存跳过并清理后重新取链', async() => {
     cache.clear(); disabled.clear(); networkCalls = 0; deleted.length = 0

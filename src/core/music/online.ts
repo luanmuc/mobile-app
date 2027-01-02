@@ -2,7 +2,7 @@ import {
   saveLyric,
   saveMusicUrl,
   saveMusicSource,
-  getMusicUrl as getStoreMusicUrl,
+  getMusicUrlEntry as getStoreMusicUrlEntry,
   getStoreMusicSource,
   deleteMusicUrl,
   isMusicSourceDisabled,
@@ -136,7 +136,14 @@ const takePrefetchHandoff = (musicInfo: { id: string }, requestedQuality: LX.Qua
   const entry = prefetchHandoffMap.get(key)
   if (!entry) return null
   prefetchHandoffMap.delete(key)
-  return Date.now() < entry.validUntil ? entry : null
+  if (Date.now() >= entry.validUntil) return null
+  // R178：预取拿到的片段（试听版）不得直接交接给真实播放——
+  // 真实点播必须再走一次完整取链；否则预取瞬间全源失败拿到 6s 片段后，切歌会直接锁死成试听版。
+  if (entry.fragment) {
+    log.diagnose(`[播放诊断] 预取交接丢弃片段: 歌=${musicInfo.id} 实际档=${entry.deliveredQuality}`)
+    return null
+  }
+  return entry
 }
 
 let lastLicenseModalAt = 0
@@ -242,20 +249,23 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   let cachedQuality = targetQuality
   let cachedSource: Awaited<ReturnType<typeof getStoreMusicSource>> = null
   if (!isRefresh) {
-    const url = await getStoreMusicUrl(musicInfo, targetQuality)
-    if (url) {
-      if (!isPlayableCandidate(url)) {
+    // R178：请求档槽位现在可记录「实际交付档」（降档复用），读取时必须用条目里的真实档位，
+    // 不能再把 320k 缓存的 URL 当 flac24bit 展示；找不到条目才回落到旧版无 quality 字段的请求档解析。
+    const entry = await getStoreMusicUrlEntry(musicInfo, targetQuality)
+    if (entry) {
+      if (!isPlayableCandidate(entry.url)) {
         await deleteMusicUrl(musicInfo, targetQuality)
       } else {
-        const source = await getStoreMusicSource(musicInfo, targetQuality)
+        const deliveredQuality = entry.quality
+        const source = (await getStoreMusicSource(musicInfo, deliveredQuality)) ?? (deliveredQuality === targetQuality ? null : await getStoreMusicSource(musicInfo, targetQuality))
         const sourceDisabled = source?.id && typeof isMusicSourceDisabled === 'function'
           ? await isMusicSourceDisabled(source.id)
           : false
         if (sourceDisabled) {
           await deleteMusicUrl(musicInfo, targetQuality)
         } else {
-          cachedUrl = url
-          cachedQuality = targetQuality
+          cachedUrl = entry.url
+          cachedQuality = deliveredQuality
           cachedSource = source
         }
       }
@@ -373,12 +383,18 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
     }
     if (!recordPlay) savePrefetchHandoff(musicInfo, deliveryMeta)
     onDeliveryMeta?.(deliveryMeta)
+    // R178：请求档槽位与交付档槽位都写入，并在条目里记录 quality=真实交付档。
+    // 这样「设置 flac24bit → 实交付 320k」下一首冷启动请求 flac24bit 能秒命中而不是重跑整条降档链，
+    // 同时展示/统计按 320k（不冒充请求档）；切换音质走 isRefresh 仍会强制重取。
     if (targetMusicInfo.id != musicInfo.id && !isFromCache) {
-      void saveMusicUrl(targetMusicInfo, targetQuality, url, cacheMeta)
+      void saveMusicUrl(targetMusicInfo, targetQuality, url, { ...cacheMeta, quality: targetQuality })
       if (source) void saveMusicSource(targetMusicInfo, targetQuality, source)
     }
-    void saveMusicUrl(musicInfo, targetQuality, url, cacheMeta)
-    if (source) void saveMusicSource(musicInfo, targetQuality, source)
+    const cacheSlots = requestedQuality === targetQuality ? [targetQuality] : [requestedQuality, targetQuality]
+    for (const slot of cacheSlots) {
+      void saveMusicUrl(musicInfo, slot, url, { ...cacheMeta, quality: targetQuality })
+      if (source) void saveMusicSource(musicInfo, slot, source)
+    }
     onQuality(targetQuality, { lowBitrate, qualityConfidence })
     onSource(source)
     onFragment(Boolean(fragment))

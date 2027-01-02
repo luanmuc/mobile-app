@@ -100,6 +100,7 @@ const setup = () => {
     '@/utils/musicSdk': { __esModule: true, default: sdk, findMusic },
     '@/utils/data': {
       getMusicUrl: async() => null,
+      getMusicUrlEntry: async() => null,
       getPlayerLyric: async() => behavior.storeLyric,
       getStoreMusicSource: async() => null,
     },

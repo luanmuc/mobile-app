@@ -160,6 +160,12 @@ export const initSetting = async() => {
       setting['player.cacheSize'] = '1024'
       setting['player.playQuality'] = 'flac24bit'
     }
+    // v2.7 迁移（R178）：R172 的 v2.6 迁移把老用户统一覆盖成 flac24bit，b6~b8 实测导致
+    // 首曲多跑一档 6s 预算（多数平台仅 1 源声明支持），且降档后请求档槽位无缓存可命中。
+    // 这里只修复仍停留在 R172 强制值的用户（恢复到 flac）；之后用户手动切换不再覆盖。
+    if (compareVer(setting.version, '2.7') < 0) {
+      if (setting['player.playQuality'] === 'flac24bit') setting['player.playQuality'] = 'flac'
+    }
   }
 
   const updatedSetting = updateSetting(setting, true)

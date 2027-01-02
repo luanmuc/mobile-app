@@ -1,5 +1,5 @@
 const defaultSetting: LX.AppSetting = {
-  version: '2.6',
+  version: '2.7',
   'common.isAutoTheme': false,
   'common.langId': null,
   'common.apiSource': '',
@@ -20,7 +20,7 @@ const defaultSetting: LX.AppSetting = {
   'player.startupAutoPlay': false,
   'player.startupPushPlayDetailScreen': false,
   'player.togglePlayMethod': 'listLoop',
-  'player.playQuality': 'flac24bit', // R172：按用户截图预设恢复 flac24bit 默认优先（实际可用档由音源能力与降级链收敛）
+  'player.playQuality': 'flac', // R178：恢复 flac 默认（R172 的 flac24bit 默认导致首曲多跑一档且多数平台仅 1 源支持，首曲明显变慢）
   'player.isSavePlayTime': true, // 默认记住播放进度
   'player.volume': 1,
   // 新增键（不是改旧键默认值），老用户本地缺这两个键时直接用默认值，不需要走设置迁移

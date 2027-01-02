@@ -3,6 +3,7 @@ import {
   // getOtherSource as getOtherSourceFromStore,
   // saveOtherSource as saveOtherSourceFromStore,
   getMusicUrl as getStoreMusicUrl,
+  getMusicUrlEntry as getStoreMusicUrlEntry,
   getPlayerLyric as getStoreLyric,
   getStoreMusicSource,
   deleteMusicUrl,
@@ -443,13 +444,15 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
           let cachedQuality = candidateQuality
           let cachedSource: Awaited<ReturnType<typeof getStoreMusicSource>> = null
           if (!isRefresh) {
-            const candidateCachedUrl = await getStoreMusicUrl(candidate, candidateQuality)
-            if (candidateCachedUrl) {
-              if (!isPlayableCandidate(candidateCachedUrl)) {
+            // R178：缓存条目若记录了真实交付档（如请求 flac24bit 实给 320k），按交付档读取子源并原样回传。
+            const candidateEntry = await getStoreMusicUrlEntry(candidate, candidateQuality)
+            if (candidateEntry) {
+              if (!isPlayableCandidate(candidateEntry.url)) {
                 await deleteMusicUrl(candidate, candidateQuality)
               } else {
                 // 与主请求路径一致：缓存命中读子源键（v6.0 起双写），老缓存无子源时降级空
-                cachedSource = await getStoreMusicSource(candidate, candidateQuality)
+                const entryQuality = candidateEntry.quality
+                cachedSource = (await getStoreMusicSource(candidate, entryQuality)) ?? (entryQuality === candidateQuality ? null : await getStoreMusicSource(candidate, candidateQuality))
                 const sourceDisabled = cachedSource?.id && typeof isMusicSourceDisabled === 'function'
                   ? await isMusicSourceDisabled(cachedSource.id)
                   : false
@@ -457,8 +460,8 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
                   await deleteMusicUrl(candidate, candidateQuality)
                   cachedSource = null
                 } else {
-                  cachedUrl = candidateCachedUrl
-                  cachedQuality = candidateQuality
+                  cachedUrl = candidateEntry.url
+                  cachedQuality = entryQuality
                 }
               }
             }

@@ -88,7 +88,7 @@ const makeSetup = (qualityList = { kw: ['128k', '320k', 'flac'], tx: ['128k', '3
   const apiImpl = { kw: { getMusicUrl: () => ({}) }, tx: undefined }
   const mod = loadTs('src/core/music/utils.ts', {
     '@/utils/musicSdk': { __esModule: true, default: musicSdk, findMusic: async() => [] },
-    '@/utils/data': { getMusicUrl: async() => '', getPlayerLyric: async() => null, getStoreMusicSource: async() => null },
+    '@/utils/data': { getMusicUrl: async() => '', getMusicUrlEntry: async() => null, getPlayerLyric: async() => null, getStoreMusicSource: async() => null },
     '@/utils': { langS2T: async(s) => s, toNewMusicInfo: (v) => v, toOldMusicInfo: (v) => v },
     '@/utils/tools': { assertApiSupport: () => true },
     '@/store/setting/state': { __esModule: true, default: settingState },
@@ -191,6 +191,7 @@ run('P1-CACHE 片段缓存命中：缓存里 fragment=true 时，onSource/onFrag
       saveMusicUrl: async() => {},
       saveMusicSource: async() => {},
       getMusicUrl: async() => 'https://example.com/fragment.m4a',
+      getMusicUrlEntry: async() => ({ url: 'https://example.com/fragment.m4a', quality: 'flac' }),
       getStoreMusicSource: async() => ({ id: 'kw', name: '酷我音乐', platform: 'kw', fragment: true }),
     },
     '@/core/list': { updateListMusics: () => {} },

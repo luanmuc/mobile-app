@@ -302,12 +302,12 @@ export default () => {
     </View>
   )
 
-  // 没有任务时整页只有一个提示，正好把下载设置展开铺满（下载相关设置全部收在这里，不再占设置页分组）
+  // 没有任务时下载设置同样默认自动收起成一行摘要（点击「展开」才显示设置项）
   if (!list.length) {
     return (
       <View style={styles.container}>
         <ScrollView contentContainerStyle={styles.emptyContent} keyboardShouldPersistTaps="handled">
-          <DownloadSettings defaultExpanded />
+          <DownloadSettings />
           <View style={styles.empty}>
             <Text size={14} color={theme['c-font-label']}>{t('dl_empty')}</Text>
             <Text size={12} color={theme['c-font-label']} style={styles.emptyTip}>{t('dl_empty_tip')}</Text>
