@@ -2,7 +2,7 @@
 
 - 用户反馈签发激活码时没有同时给二维码：`issue` 此前仅显式传 `--qr` 才生成二维码。
 - 改为 `issue` 默认同时生成二维码 PNG（内容与文本激活码完全一致，`<私钥目录>/qr/<授权ID>.png`）；`--qr <path>` 仍可指定输出路径，`--no-qr` 可关闭；二维码文件与私钥/台账一样只留本机，不进仓库。
-- 门禁：`check_license_system` L9 扩展验证默认签发自动生成二维码及 `--no-qr` 关闭（仍 12 项）；文档同步 `docs/LICENSE_SYSTEM.md`、`docs/AGENTS.md`、`docs/AUDIT_PLAN.md`、`docs/UPSTREAM_LIFECYCLE.md`、`licensing/README.md`。
+- 门禁：`check_license_system` L9 扩展验证默认签发自动生成二维码及 `--no-qr` 关闭（仍 12 项）；文档同步 `docs/LICENSE_SYSTEM.md`、`docs/AGENTS.md`、`docs/AUDIT_PLAN.md`、`docs/UPSTREAM_LIFECYCLE.md`、`licensing/README.md`。 **已推送（`30661364`）并发布 v1.9.5-b7**（Build run `53237469547` success，自动版本提交 `a79defde`）；同批包含吊销录错设备码授权 `LX-2DP024M8-5`（`revoked.json` seq 6）并将新授权 `LX-2DP024M8-6` 加入升级默认列表（`upgrades.json` seq 4）。
 
 ## [R175 升级推送与激活码绑定：默认全部拒绝 + 默认列表/单版本白名单管理] `src/core/license/{upgrade.ts,verify.ts,pubkey.ts}`、`src/core/version.ts`、`src/utils/version.js`、`src/core/init/index.ts`、`src/navigation/components/VersionModal.tsx`、`scripts/license/{lx-license.mjs,selftest.mjs,stress-worker.mjs}`、`scripts/check_license_{system,stress}.js`、`licensing/{upgrades.json,README.md}`、`.github/workflows/release.yml`、测试与文档 - 2027-01-02
 
