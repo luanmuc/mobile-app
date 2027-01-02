@@ -1,3 +1,14 @@
+## [R184 升级/吊销签名清单多镜像拉取：修复白名单授权收不到更新弹窗] `src/core/license/{manifestFetch.ts,pubkey.ts,upgrade.ts,index.ts}`、`scripts/license/selftest.mjs`、`scripts/check_license_system.js`、文档 - 2027-01-02
+
+用户真机截图：授权 `LX-2DP024M8-6`（Xiaomi M2012K11C，已激活·永久有效）已在 `licensing/upgrades.json` 默认升级列表（seq 4），却收不到 v1.9.5-b11 更新弹窗。定位：升级策略与吊销清单只请求 `raw.githubusercontent.com` 单源（8s 超时），国内网络被阻断且无本地缓存时 `evaluateUpgradePolicy(null,...)` 返回 `no_policy`；`checkUpdate()` 把未授权按“已是最新”静默处理。白名单与激活状态本身无误。
+
+- **多源拉取**：新增 `src/core/license/manifestFetch.ts::fetchSignedManifest`——并行请求各镜像，单源 5s 超时 abort；首个有效验签结果到达后留 600ms 收尾窗口取最高 `seq`，随后 abort 其余慢源；全部失败返回 `list:null` 与错误明细，不吞错。
+- **镜像清单**：`pubkey.ts` 保留 `REVOKE_LIST_URL`/`UPGRADE_LIST_URL`（raw）兼容导出，新增 `REVOKE_LIST_URLS`/`UPGRADE_LIST_URLS` 各 6 源：raw、`cdn.jsdelivr.net/gh/luanmuc/mobile-app@master/...`、`fastly.jsdelivr.net/...`、`gcore.jsdelivr.net/...`、`gh-proxy.com/https://raw.githubusercontent.com/...`、`ghfast.top/https://raw.githubusercontent.com/...`。所有源均需通过内置 ed25519 公钥验签，镜像篡改/伪造被拒绝。
+- **接入**：`upgrade.ts::refreshUpgradePolicy()` 与 `index.ts::refreshRevocation()` 改用 `fetchSignedManifest`，保留本地缓存、`seq` 回滚拒绝与 `checkedAt` 刷新逻辑；日志记录采纳来源与失败明细。
+- **测试**：`selftest` 45→**50/50**（+5 多源 mock：主源失败镜像回退、篡改镜像拒收、多合法源取最高 seq、全失败返回 null+errors、首个有效后 abort 慢源）；`check_license_system` **12/0**（L2 阈值 50、L12 断言多源 URL 与 `fetchSignedManifest` 接入）；`check_license_stress` 19/0。
+- **验证**：`tsc --noEmit` 0 error、改动 ESLint 0 error/0 warning、`npm run preflight` **57/0 · 76.9s**、`check_truth_gates` 全一致、`check_docs_consistency` 20 篇、`check_assertion_ledger --quick` **50 一致 / 0 漂移**；VM 实网模拟 raw 不可达：镜像返回 `upgrades.json` seq 4（allow 含 `LX-2DP024M8-6`）与 `revoked.json` seq 6。
+- **边界**：旧安装包（≤ b11）内置仍是 raw 单源，本次需先手动安装一次含 R184 的修复包，之后升级弹窗可走多镜像；真机网络路径未实测（仅 VM 实网 + mock），待推送构建后真机复核。计数：TS/TSX 524→**525**（新增 `manifestFetch.ts`）、三语仍 1056、脚本仍 58、6b 1359→**1360**（计数型 545）、6c 51/798 不变。**本地单提交待推送**（用户尚未说「推送」）。
+
 ## [R183 全文件审查修复：源仓 v10.23.0 + App 健康模块 A1–A7/契约联动] `src/core/init/userApi/{index.ts,sourceContract.ts}`、`src/types/user_api.d.ts`、`src/core/{healthLog,healthDigest,healthDiagnostics,healthStatus,sourceHealthPersistence}.ts`、`src/screens/Home/Views/Setting/settings/Health.tsx`、`src/screens/Home/Views/Setting/settings/health/{HealthSourceTable.tsx,types.ts}`、`src/lang/{zh-cn,zh-tw,en-us}.json`、`scripts/check_*.js`、文档 - 2027-01-02
 
 对应音源仓 **v10.23.0**（已推送，随本版 v1.9.5-b11 发布）。按用户授权“按你的建议去修复所有问题”一次性落地 R183 只读审查报告 18 项（源仓 S1–S11 + App A1–A7，含双仓契约与健康模块联动），不新增登记源/端点/配置键/错误码；事件字段 12→15、action 契约 14→15（`cancelMusicUrl`）。

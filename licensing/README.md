@@ -1,6 +1,6 @@
 # licensing/ —— 离线授权的公开产物
 
-本目录只放**可以公开**的授权数据，供 App 从 `raw.githubusercontent.com` 拉取。
+本目录只放**可以公开**的授权数据，供 App 拉取。R184 起 App 会并行拉取 raw.githubusercontent.com 与 5 个国内镜像（jsDelivr cdn/fastly/gcore、gh-proxy.com、ghfast.top），所有清单都经内置公钥验签并取最高 seq，镜像被篡改不会被采纳。
 
 | 文件 | 内容 |
 |---|---|

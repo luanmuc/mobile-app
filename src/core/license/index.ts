@@ -17,7 +17,8 @@ import { sha256 } from '@noble/hashes/sha256'
 import { getData, saveData, removeData } from '@/plugins/storage'
 import { logger } from '@/utils/logger'
 
-import { LICENSE_PUBLIC_KEY_HEX, REVOKE_LIST_URL } from './pubkey'
+import { LICENSE_PUBLIC_KEY_HEX, REVOKE_LIST_URLS } from './pubkey'
+import { fetchSignedManifest } from './manifestFetch'
 import {
   bytesToHex,
   deriveDeviceCode,
@@ -221,18 +222,17 @@ export const deactivateLicense = async(): Promise<void> => {
 
 /** 拉取并验签吊销清单；网络失败/验签失败都保持本地缓存不动（离线不误伤） */
 export const refreshRevocation = async(): Promise<boolean> => {
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
-  const timer = controller ? setTimeout(() => { controller.abort() }, 8000) : null
-  const init: RequestInit = { headers: { 'Cache-Control': 'no-cache' } }
-  if (controller) init.signal = controller.signal
   try {
-    const res = await fetch(REVOKE_LIST_URL, init)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const body = (await res.text()).trim()
-    if (!body) throw new Error('empty body')
-
-    const { list, error } = await parseRevokeList(body, LICENSE_PUBLIC_KEY_HEX)
-    if (!list) throw new Error(error ?? 'invalid revoke list')
+    const fetched = await fetchSignedManifest(
+      REVOKE_LIST_URLS,
+      async text => await parseRevokeList(text, LICENSE_PUBLIC_KEY_HEX),
+      list => list.seq,
+    )
+    if (!fetched.list) {
+      logger.warn('license', `吊销清单全部源拉取失败（沿用本地缓存）: ${fetched.errors.join(' | ')}`)
+      return false
+    }
+    const list = fetched.list
 
     const revokeCache = await readRevokeCache()
     const localSeq = revokeCache.list?.seq ?? -1
@@ -247,16 +247,14 @@ export const refreshRevocation = async(): Promise<boolean> => {
     await saveData(REVOKE_KEY, next)
     cache.revoke = next
     if (list.seq === localSeq && revokeCache.list) {
-      logger.info('license', `吊销清单已校验（seq 未变）seq=${list.seq}`)
+      logger.info('license', `吊销清单已校验（seq 未变）seq=${list.seq} 来源=${fetched.source ?? ''}`)
     } else {
-      logger.info('license', `吊销清单已更新 seq=${list.seq} 设备${list.devices.length} 授权${list.licenses.length}`)
+      logger.info('license', `吊销清单已更新 seq=${list.seq} 设备${list.devices.length} 授权${list.licenses.length} 来源=${fetched.source ?? ''}`)
     }
     return true
   } catch (e) {
-    logger.warn('license', `吊销清单拉取失败（沿用本地缓存）: ${(e as Error)?.message ?? e}`)
+    logger.warn('license', `吊销清单处理异常（沿用本地缓存）: ${(e as Error)?.message ?? e}`)
     return false
-  } finally {
-    if (timer) clearTimeout(timer)
   }
 }
 

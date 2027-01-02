@@ -24,13 +24,14 @@
 | `src/core/license/verify.ts` | 纯逻辑：授权码/吊销清单/升级策略的验签与解析、seq 回滚判定、升级授权判定（Node 侧共用同一份） | ✅ |
 | `src/core/license/index.ts` | App 胶水：采集设备指纹、AsyncStorage 落库、拉吊销清单、门禁判定、激活后热加载 | ✅ |
 | `src/core/license/upgrade.ts` | 升级策略拉取/验签/缓存/seq 防回滚；未激活/已吊销/已过期一律拒绝；供更新检查与下载链路调用 | ✅ |
-| `src/core/license/pubkey.ts` | 内置公钥 + 吊销清单 URL + 升级策略 URL + 前缀常量 | ✅ |
+| `src/core/license/pubkey.ts` | 内置公钥 + 吊销清单/升级策略多镜像 URL 列表（各 6 源）+ 前缀常量 | ✅ |
+| `src/core/license/manifestFetch.ts` | 签名清单多源并行拉取：单源 5s 超时、首个有效结果后 600ms 收尾取最高 seq、全失败返回错误明细（R184） | ✅ |
 | `src/navigation/components/LicenseModal.tsx` | 激活/状态页（设备码复制、扫码激活、粘贴激活码、吊销状态） | ✅ |
 | `android/.../UtilsModule.java` | 新增 `getAndroidId` / `getAppSignatureSha256` / `scanQrCode`（离线 ZXing 扫码，MainActivity 回传结果） | ✅ |
 | `licensing/revoked.json` | 签名后的吊销清单（GitHub raw 静态文件） | ✅ |
 | `licensing/upgrades.json` | 签名后的升级授权清单（默认拒绝 `defaultAllow=false`，仅默认列表/单版本白名单可收到升级） | ✅ |
 | `scripts/license/lx-license.mjs` | 签发工具：keygen / issue（默认同时生成激活码二维码到 `<私钥目录>/qr/<授权ID>.png`；`--qr <png>` 可指定路径，`--no-qr` 可关闭）/ revoke / publish / verify / list / upgrade list|publish|allow|deny|remove | ✅ |
-| `scripts/license/selftest.mjs` | 45 条真密码学自测（含稳定设备码、升级策略默认拒绝/默认列表/单版本覆盖/deny 优先） | ✅ |
+| `scripts/license/selftest.mjs` | 50 条真密码学自测（含稳定设备码、升级策略默认拒绝/默认列表/单版本覆盖/deny 优先、多源拉取回退/篡改拒收/取最高 seq/中止慢源） | ✅ |
 | `scripts/check_license_system.js` | 门禁：真跑签发链路 + 默认/`--qr` 二维码 + 升级授权全流程 + 静态防回归（12 项） | ✅ |
 | `scripts/check_license_stress.js` + `scripts/license/stress-worker.mjs` | 压测：大输入/并发/篡改/fuzz/边界/大升级策略 19 项（S29） | ✅ |
 | 本地工作区 `license-keys/license.key`（`~/.lx-license` 软链指向） | **ed25519 私钥** | ❌ 永不入库（`.gitignore` 已挡） |
@@ -76,7 +77,7 @@ payload = { v:1, dev:"设备码", exp:0|到期秒, seq:序号, id:"LX-XXXX-1", i
 ## 5. 吊销（可撤销）
 
 - 清单格式同样三段式：`LXREV1.<base64url(json)>.<base64url(sig)>`，json 为 `{ v, seq, updatedAt, devices:[], licenses:[] }`。
-- 托管：`https://raw.githubusercontent.com/luanmuc/mobile-app/master/licensing/revoked.json`（静态文件，不是自建服务器）。
+- 托管：`https://raw.githubusercontent.com/luanmuc/mobile-app/master/licensing/revoked.json`（静态文件，不是自建服务器）；R184 起同时并行拉取 5 个镜像（jsDelivr cdn/fastly/gcore、gh-proxy.com、ghfast.top），验签后取最高 `seq`，全部失败沿用本地缓存。
 - 启动流程：**先按本地缓存判定**（立即出结果）→ 异步拉远端 → 验签 + `seq` 单调（远端 < 本地即拒绝，防回放）→ 更新缓存 → 命中则重新判定并把用户锁回去。
 - 离线容错：拉不到/验签失败一律沿用本地缓存，不误伤已激活用户。
 - `seq` 必须递增：每次 `revoke`/`publish` 都会 +1 或显式 `--seq`；远端被换成旧版本时 App 会忽略。
@@ -86,7 +87,7 @@ payload = { v:1, dev:"设备码", exp:0|到期秒, seq:序号, id:"LX-XXXX-1", i
 
 **目标**：App 升级与激活码绑定，发布者可控制哪些设备收到升级；默认**所有设备都不能自动收到升级**，必须显式加入默认列表才可升级。
 
-- **清单格式**：`LXUPG1.<base64url(json)>.<base64url(ed25519 签名)>`，托管 `https://raw.githubusercontent.com/luanmuc/mobile-app/master/licensing/upgrades.json`，App 内置公钥验签；结构与规则以 `src/core/license/verify.ts` 为准：
+- **清单格式**：`LXUPG1.<base64url(json)>.<base64url(ed25519 签名)>`，托管 `https://raw.githubusercontent.com/luanmuc/mobile-app/master/licensing/upgrades.json`（R184 起与吊销清单相同，raw + 5 个镜像并行拉取，验签后取最高 `seq`），App 内置公钥验签；结构与规则以 `src/core/license/verify.ts` 为准：
   ```
   {
     v: 1, seq, updatedAt,
@@ -102,7 +103,7 @@ payload = { v:1, dev:"设备码", exp:0|到期秒, seq:序号, id:"LX-XXXX-1", i
   ```
 - **判定优先级**：未激活 / 已吊销 / 已过期 → 拒绝（`not_activated`）；全局 deny → 单版本 deny → （默认列表 allow ∪ 单版本 allow）→ 默认拒绝（`default_deny`）。`defaultAllow` 不能打开，单版本也不能放开“全部设备”；想给某版本加设备必须显式加白名单，想单独屏蔽默认列表里的设备用单版本 deny。
 - **App 侧执行**：
-  - `refreshUpgradePolicy()` 启动/检查更新时拉取并验签，`seq` 只增不减（回滚忽略）；网络失败/验签失败沿用本地已验签缓存；无缓存或清单缺失 → 默认拒绝（fail-closed）。
+  - `refreshUpgradePolicy()` 启动/检查更新时并行拉取多源并验签（`manifestFetch.ts`，单源 5s 超时，首个有效结果后 600ms 收尾取最高 `seq`），`seq` 只增不减（回滚忽略）；全部源失败/验签失败沿用本地已验签缓存；无缓存或清单缺失 → 默认拒绝（fail-closed），并记录来源与失败明细日志。
   - `isUpgradeAllowed(version)` 同时校验激活状态（含吊销/过期）与策略；`checkUpdate()` 在版本比较后判定，未获授权的新版本**不弹更新弹窗**并显示为当前已是最新；`downloadUpdate()` 与 `downloadNewVersion()` 下载前再判一次（防止检查后授权变化/被移出列表），未授权直接拒绝，错误码 `upgrade_not_authorized`。
   - 启动链自动检查更新等待吊销清单刷新完成后再执行，避免推送吊销后仍弹升级。
 - **默认列表与单版本管理（发布者本机）**：
@@ -196,13 +197,13 @@ node --experimental-strip-types --no-warnings scripts/license/lx-license.mjs rev
 | 「已被发布者吊销」 | 命中吊销清单（按设备或按 id） |
 | 启动没弹激活页但没声音 | 先看「设置 → 关于 → 本机授权」状态；老版本（< b4）没有授权系统 |
 | 吊销后仍能用 | 设备离线且本地缓存还没更新；联网启动一次即生效 |
-| 拉不到吊销清单 | 不影响已激活用户（本地缓存兜底）；检查 raw 链接与仓库是否公开 |
-| 有新版本但 App 不弹升级 / 提示已是最新 | 当前授权不在升级默认列表或该版本白名单（或未激活/已吊销/已过期）→ 发布者 `upgrade list` 核对后 `upgrade allow --name/--id/--device`、`upgrade publish` 并推送 `licensing/upgrades.json` |
+| 拉不到吊销清单 | 全部源（raw 或 5 个镜像）均失败/离线 → 沿用本地缓存，不影响已激活用户；检查手机网络与 raw/镜像可达性 |
+| 有新版本但 App 不弹升级 / 提示已是最新 | ① 当前授权不在升级默认列表或该版本白名单（或未激活/已吊销/已过期）→ 发布者 `upgrade list` 核对后 `upgrade allow --name/--id/--device`、`upgrade publish` 并推送 `licensing/upgrades.json`；② 旧版安装包（≤ b11）只请求 raw 单源且无缓存时，国内网络被阻断会按默认拒绝静默不弹 → 先手动安装一次含 R184 多镜像修复的版本（或先手动装到最新 b11 之后的修复包），之后升级弹窗可正常拉取 |
 | 想屏蔽默认列表中的某台设备某版本 | `upgrade deny --version <版本> --id/--name/--device`，推送策略即可（deny 优先于默认列表） |
 
 ## 10. 门禁与测试
 
-- `node scripts/check_license_system.js`：真跑 keygen→issue（含 `--name` 自定义设备名）→verify→revoke（含按设备/按 `--name` 吊销）+ 跑 `selftest.mjs`（45 条）+ 静态核对门禁点/弹窗注册/原生桥/设备码稳定派生且无旧码兼容/本机设备名读取/产物/私钥不入仓 + `issue` 默认/`--qr` 真出 PNG 二维码（含 `--no-qr` 关闭断言）并校验魔数/内容预检/空白归一化 + 扫码原生桥/相机权限/ZXing 依赖/激活页按钮与清数据提示防回归 + **L11 升级授权 CLI 全流程**（默认拒绝/默认列表/按名或 ID 加白/单版本白名单/单版本与全局 deny 优先级/移出/已吊销拒绝加白）+ **L12 App 更新链路接入静态防回归**（检查/下载双判定、启动等吊销、清单前缀与地址），共 **12 项**（L1~L12），已进 CI `checks` job。
+- `node scripts/check_license_system.js`：真跑 keygen→issue（含 `--name` 自定义设备名）→verify→revoke（含按设备/按 `--name` 吊销）+ 跑 `selftest.mjs`（50 条）+ 静态核对门禁点/弹窗注册/原生桥/设备码稳定派生且无旧码兼容/本机设备名读取/产物/私钥不入仓 + `issue` 默认/`--qr` 真出 PNG 二维码（含 `--no-qr` 关闭断言）并校验魔数/内容预检/空白归一化 + 扫码原生桥/相机权限/ZXing 依赖/激活页按钮与清数据提示防回归 + **L11 升级授权 CLI 全流程**（默认拒绝/默认列表/按名或 ID 加白/单版本白名单/单版本与全局 deny 优先级/移出/已吊销拒绝加白）+ **L12 App 更新链路接入静态防回归**（检查/下载双判定、启动等吊销、清单前缀与地址、升级/吊销清单多源镜像拉取），共 **12 项**（L1~L12），已进 CI `checks` job。
 - `node scripts/check_license_stress.js`：**19 项**（LS1~LS19）压力/边界——2000 次验签与 2000 次单字符篡改、200 并发、2000 条吊销清单×1000 次查询、1MB/10MB 垃圾、10 万字符备注、500 组 fuzz、seq 边界、1 万设备码派生、100KB 往返、原型污染、过期矩阵；LS17/LS18 静态钉住 `isRevokedBy` 单遍扫描与 `base32Encode` 不退化 O(n²)；**LS19** 大策略（5000 授权 + 5000 设备 + 100 版本覆盖）验签解析/判定性能与 `defaultAllow=true` 强制拒绝。
-- `node --experimental-strip-types --no-warnings scripts/license/selftest.mjs`：**45 条**密码学断言（设备码确定性/校验位/抄写容错、R173 稳定码清数据不变/换签名换设备会变/兜底码按安装号区分、篡改/过期/换钥/跨设备拒收、吊销命中与 seq 回滚、升级策略验签/默认拒绝/默认列表/单版本覆盖/deny 优先/defaultAllow=true 拒收、编解码往返、仓库产物验签）。
+- `node --experimental-strip-types --no-warnings scripts/license/selftest.mjs`：**50 条**密码学断言（设备码确定性/校验位/抄写容错、R173 稳定码清数据不变/换签名换设备会变/兜底码按安装号区分、篡改/过期/换钥/跨设备拒收、吊销命中与 seq 回滚、升级策略验签/默认拒绝/默认列表/单版本覆盖/deny 优先/defaultAllow=true 拒收、多源拉取主源失败镜像回退/篡改镜像拒收/多合法源取最高 seq/全失败返回 null/中止慢源、编解码往返、仓库产物验签）。
 - 为什么用 `--experimental-strip-types` 直接加载 `.ts`：签发工具与 App 共用 `codec.ts` / `verify.ts`，从根上避免"两套实现漂移"。

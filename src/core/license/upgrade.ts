@@ -12,7 +12,8 @@
 import { getData, saveData } from '@/plugins/storage'
 import { logger } from '@/utils/logger'
 
-import { LICENSE_PUBLIC_KEY_HEX, UPGRADE_LIST_URL } from './pubkey'
+import { LICENSE_PUBLIC_KEY_HEX, UPGRADE_LIST_URLS } from './pubkey'
+import { fetchSignedManifest } from './manifestFetch'
 import { getLicenseStatus } from './index'
 import {
   evaluateUpgradePolicy,
@@ -40,20 +41,19 @@ const readUpgradeCache = async(): Promise<UpgradeCache> => {
   return cache.value
 }
 
-/** 拉取并验签升级策略清单；网络失败/验签失败保持本地缓存不动（离线沿用已验签策略） */
+/** 拉取并验签升级策略清单；并行多镜像，首个有效结果后短暂收尾取最高 seq；全失败沿用本地缓存 */
 export const refreshUpgradePolicy = async(): Promise<boolean> => {
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
-  const timer = controller ? setTimeout(() => { controller.abort() }, 8000) : null
-  const init: RequestInit = { headers: { 'Cache-Control': 'no-cache' } }
-  if (controller) init.signal = controller.signal
   try {
-    const res = await fetch(UPGRADE_LIST_URL, init)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const body = (await res.text()).trim()
-    if (!body) throw new Error('empty body')
-
-    const { list, error } = await parseUpgradePolicy(body, LICENSE_PUBLIC_KEY_HEX)
-    if (!list) throw new Error(error ?? 'invalid upgrade policy')
+    const fetched = await fetchSignedManifest(
+      UPGRADE_LIST_URLS,
+      async text => await parseUpgradePolicy(text, LICENSE_PUBLIC_KEY_HEX),
+      list => list.seq,
+    )
+    if (!fetched.list) {
+      logger.warn('license', `升级策略全部源拉取失败（沿用本地缓存）: ${fetched.errors.join(' | ')}`)
+      return false
+    }
+    const list = fetched.list
 
     const local = await readUpgradeCache()
     const localSeq = local.list?.seq ?? -1
@@ -68,16 +68,14 @@ export const refreshUpgradePolicy = async(): Promise<boolean> => {
     await saveData(UPGRADE_KEY, next)
     cache.value = next
     if (list.seq === localSeq && local.list) {
-      logger.info('license', `升级策略已校验（seq 未变）seq=${list.seq}`)
+      logger.info('license', `升级策略已校验（seq 未变）seq=${list.seq} 来源=${fetched.source ?? ''}`)
     } else {
-      logger.info('license', `升级策略已更新 seq=${list.seq} 默认列表 ${list.allowLicenses.length + list.allowDevices.length} 项`)
+      logger.info('license', `升级策略已更新 seq=${list.seq} 默认列表 ${list.allowLicenses.length + list.allowDevices.length} 项 来源=${fetched.source ?? ''}`)
     }
     return true
   } catch (e) {
-    logger.warn('license', `升级策略拉取失败（沿用本地缓存）: ${(e as Error)?.message ?? e}`)
+    logger.warn('license', `升级策略处理异常（沿用本地缓存）: ${(e as Error)?.message ?? e}`)
     return false
-  } finally {
-    if (timer) clearTimeout(timer)
   }
 }
 

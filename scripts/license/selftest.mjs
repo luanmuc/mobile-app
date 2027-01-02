@@ -19,6 +19,7 @@ const REPO_ROOT = path.resolve(HERE, '..', '..')
 
 const codec = await import(path.join(REPO_ROOT, 'src/core/license/codec.ts'))
 const verify = await import(path.join(REPO_ROOT, 'src/core/license/verify.ts'))
+const manifestFetch = await import(path.join(REPO_ROOT, 'src/core/license/manifestFetch.ts'))
 
 const ed = await import('@noble/ed25519')
 const { sha512 } = await import('@noble/hashes/sha512')
@@ -168,6 +169,72 @@ ok('升级策略：即使私钥签过，defaultAllow=true 也被强制拒绝', f
 const forgedUpgrade = `${upgradeText.split('.')[0]}.${codec.base64UrlEncode(codec.utf8ToBytes(JSON.stringify({ ...upgradePolicy, allowLicenses: ['LX-EVIL'] })))}.${upgradeText.split('.')[2]}`
 const forgedUpgradeRes = await verify.parseUpgradePolicy(forgedUpgrade, pub)
 ok('升级策略：篡改允许列表验签失败', forgedUpgradeRes.list === null)
+
+// ---------- 签名清单多源拉取 ----------
+const makeFetchRes = (text, status = 200) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  text: async() => text,
+})
+const realFetch = globalThis.fetch
+try {
+  const policySeq2 = await verify.buildUpgradePolicyText({ ...upgradePolicy, seq: 2 }, priv)
+  const parsePolicy = text => verify.parseUpgradePolicy(text, pub)
+  const getPolicySeq = list => list.seq
+
+  globalThis.fetch = async(url) => {
+    if (String(url).includes('primary')) throw new Error('reset by peer')
+    return makeFetchRes(upgradeText)
+  }
+  const fallback = await manifestFetch.fetchSignedManifest(
+    ['https://primary.test/upgrades.json', 'https://mirror.test/upgrades.json'],
+    parsePolicy, getPolicySeq, { timeoutMs: 500, graceMs: 20 },
+  )
+  ok('多源拉取：主源网络失败时由镜像返回并验签通过', fallback.list?.seq === 1 && fallback.source === 'https://mirror.test/upgrades.json')
+
+  const forgedBody = `${upgradeText.split('.')[0]}.${codec.base64UrlEncode(codec.utf8ToBytes(JSON.stringify({ ...upgradePolicy, allowLicenses: ['LX-EVIL'] })))}.${upgradeText.split('.')[2]}`
+  globalThis.fetch = async(url) => makeFetchRes(String(url).includes('evil') ? forgedBody : upgradeText)
+  const tamper = await manifestFetch.fetchSignedManifest(
+    ['https://evil.test/upgrades.json', 'https://mirror.test/upgrades.json'],
+    parsePolicy, getPolicySeq, { timeoutMs: 500, graceMs: 20 },
+  )
+  ok('多源拉取：镜像篡改/伪造签名被拒收，采用合法镜像', tamper.list?.seq === 1 && tamper.source === 'https://mirror.test/upgrades.json' && tamper.errors.some(e => e.includes('evil')))
+
+  globalThis.fetch = async(url) => makeFetchRes(String(url).includes('old') ? upgradeText : policySeq2)
+  const highest = await manifestFetch.fetchSignedManifest(
+    ['https://old.test/upgrades.json', 'https://new.test/upgrades.json'],
+    parsePolicy, getPolicySeq, { timeoutMs: 500, graceMs: 30 },
+  )
+  ok('多源拉取：多个合法镜像中取 seq 最高的一份', highest.list?.seq === 2 && highest.source === 'https://new.test/upgrades.json')
+
+  globalThis.fetch = async() => { throw new Error('offline') }
+  const allFail = await manifestFetch.fetchSignedManifest(
+    ['https://a.test/upgrades.json', 'https://b.test/upgrades.json'],
+    parsePolicy, getPolicySeq, { timeoutMs: 200, graceMs: 20 },
+  )
+  ok('多源拉取：全部失败返回 null 并保留错误明细', allFail.list === null && allFail.source === null && allFail.errors.length === 2)
+
+  let aborted = false
+  globalThis.fetch = async(url, init) => {
+    if (String(url).includes('slow')) {
+      return await new Promise((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          aborted = true
+          reject(new Error('aborted'))
+        })
+      })
+    }
+    return makeFetchRes(upgradeText)
+  }
+  const startedAt = Date.now()
+  const fast = await manifestFetch.fetchSignedManifest(
+    ['https://slow.test/upgrades.json', 'https://fast.test/upgrades.json'],
+    parsePolicy, getPolicySeq, { timeoutMs: 1000, graceMs: 30 },
+  )
+  ok('多源拉取：首个有效结果收尾后中止慢源，不被慢源拖住', fast.list?.seq === 1 && aborted && Date.now() - startedAt < 500)
+} finally {
+  globalThis.fetch = realFetch
+}
 
 // ---------- codec 往返 ----------
 const sample = '授权码-中文-ASCII-123'

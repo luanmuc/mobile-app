@@ -4,7 +4,7 @@
  *
  * 这一项不是"读源码找关键字"那么轻：它会把授权链路真的跑一遍——
  *   1) 用临时密钥目录走完 keygen → issue → verify → revoke → publish → 再 verify 的全流程；
- *   2) 跑 scripts/license/selftest.mjs（设备码/验签/篡改/过期/吊销/seq 回滚，共 29 项真断言）；
+ *   2) 跑 scripts/license/selftest.mjs（设备码/验签/篡改/过期/吊销/seq 回滚，共 50 项真断言）；
  *   3) 静态防回归：门禁调用点、弹窗注册、仓库内 revoked.json 前缀，别被人误删。
  *
  * 为什么值得做成门禁：授权链路一旦静默失效（比如有人把 isUnlocked 的早返回删了），
@@ -131,7 +131,7 @@ run('L2', 'selftest.mjs：设备码/验签/篡改/过期/吊销/回滚 全通过
   const out = node([path.join('scripts/license/selftest.mjs')])
   assert.match(out, /自测通过：(\d+) 项/, '自测没跑完')
   const passed = Number(out.match(/自测通过：(\d+) 项/)[1])
-  assert.ok(passed >= 45, `自测项数缩水（${passed} < 45），有用例被删`)
+  assert.ok(passed >= 50, `自测项数缩水（${passed} < 50），有用例被删`)
 })
 
 // ---------- 4. 静态防回归 ----------
@@ -350,7 +350,7 @@ run('L11', '升级与激活码绑定：默认全拒绝 / 默认列表 / 单版�
 
 run('L12', 'App 更新链路接入升级门禁（检查/下载双判定 + 启动顺序 + 默认拒绝清单）', () => {
   const upgrade = read('src/core/license/upgrade.ts')
-  assert.ok(/UPGRADE_LIST_URL/.test(upgrade) && /parseUpgradePolicy/.test(upgrade), 'upgrade.ts 未拉取/验签升级策略')
+  assert.ok(/UPGRADE_LIST_URLS/.test(upgrade) && /fetchSignedManifest/.test(upgrade) && /parseUpgradePolicy/.test(upgrade), 'upgrade.ts 未多源拉取/验签升级策略')
   assert.ok(/@license_upgrade_policy_v1/.test(upgrade), 'upgrade.ts 缺本地已验签缓存')
   assert.ok(/shouldApplyRevoke/.test(upgrade), 'upgrade.ts 缺 seq 回滚保护')
   assert.ok(/getLicenseStatus\(\)/.test(upgrade) && /status\.activated/.test(upgrade), 'upgrade.ts 未校验激活/吊销状态')
@@ -376,7 +376,11 @@ run('L12', 'App 更新链路接入升级门禁（检查/下载双判定 + 启动
   const manifest = read('licensing/upgrades.json').trim()
   assert.ok(manifest.startsWith('LXUPG1.'), 'licensing/upgrades.json 前缀不对')
   assert.strictEqual(manifest.split('.').length, 3, 'licensing/upgrades.json 应为三段式签名')
-  assert.ok(/UPGRADE_LIST_URL = 'https:\/\/raw\.githubusercontent\.com\/luanmuc\/mobile-app\/master\/licensing\/upgrades\.json'/.test(read('src/core/license/pubkey.ts')), '升级策略远端地址不对')
+  const pubkey = read('src/core/license/pubkey.ts')
+  assert.ok(/UPGRADE_LIST_URL = 'https:\/\/raw\.githubusercontent\.com\/luanmuc\/mobile-app\/master\/licensing\/upgrades\.json'/.test(pubkey), '升级策略远端地址不对')
+  assert.ok(/UPGRADE_LIST_URLS = \[[\s\S]*cdn\.jsdelivr\.net\/gh\/luanmuc\/mobile-app@master\/licensing\/upgrades\.json[\s\S]*gh-proxy\.com\/https:\/\/raw\.githubusercontent\.com\/luanmuc\/mobile-app\/master\/licensing\/upgrades\.json/.test(pubkey), '升级策略缺少国内镜像')
+  const licenseIndex = read('src/core/license/index.ts')
+  assert.ok(/REVOKE_LIST_URLS/.test(pubkey) && /fetchSignedManifest\([\s\S]*REVOKE_LIST_URLS/.test(licenseIndex), '吊销清单未接入多源拉取')
 })
 
 run('L7', '私钥没有进仓库', () => {
