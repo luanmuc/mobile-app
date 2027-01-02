@@ -29,9 +29,9 @@
 | `android/.../UtilsModule.java` | 新增 `getAndroidId` / `getAppSignatureSha256` / `scanQrCode`（离线 ZXing 扫码，MainActivity 回传结果） | ✅ |
 | `licensing/revoked.json` | 签名后的吊销清单（GitHub raw 静态文件） | ✅ |
 | `licensing/upgrades.json` | 签名后的升级授权清单（默认拒绝 `defaultAllow=false`，仅默认列表/单版本白名单可收到升级） | ✅ |
-| `scripts/license/lx-license.mjs` | 签发工具：keygen / issue（`--qr <png>` 可选生成激活码二维码）/ revoke / publish / verify / list / upgrade list|publish|allow|deny|remove | ✅ |
+| `scripts/license/lx-license.mjs` | 签发工具：keygen / issue（默认同时生成激活码二维码到 `<私钥目录>/qr/<授权ID>.png`；`--qr <png>` 可指定路径，`--no-qr` 可关闭）/ revoke / publish / verify / list / upgrade list|publish|allow|deny|remove | ✅ |
 | `scripts/license/selftest.mjs` | 45 条真密码学自测（含稳定设备码、升级策略默认拒绝/默认列表/单版本覆盖/deny 优先） | ✅ |
-| `scripts/check_license_system.js` | 门禁：真跑签发链路 + `--qr` 二维码 + 升级授权全流程 + 静态防回归（12 项） | ✅ |
+| `scripts/check_license_system.js` | 门禁：真跑签发链路 + 默认/`--qr` 二维码 + 升级授权全流程 + 静态防回归（12 项） | ✅ |
 | `scripts/check_license_stress.js` + `scripts/license/stress-worker.mjs` | 压测：大输入/并发/篡改/fuzz/边界/大升级策略 19 项（S29） | ✅ |
 | 本地工作区 `license-keys/license.key`（`~/.lx-license` 软链指向） | **ed25519 私钥** | ❌ 永不入库（`.gitignore` 已挡） |
 | 本地工作区 `license-keys/issued.json` | 签发台账（谁/哪台设备/何时） | ❌ 不入库（避免设备码进公开仓库） |
@@ -65,7 +65,7 @@ LXLIC1.<base64url(payload JSON)>.<base64url(ed25519 签名)>
 payload = { v:1, dev:"设备码", exp:0|到期秒, seq:序号, id:"LX-XXXX-1", iat:签发秒, deviceName?:"自定义设备名", note?:"备注" }
 ```
 
-- **二维码扫码（2026-12-21 增补）**：二维码内容就是完整的 `LXLIC1.xxx.yyy` 文本，不新增格式、不改签名与验签分支。发布端 `issue --qr <输出.png>` 在输出文本码的同时生成一张 PNG（纠错级别 M、720px）；App 激活页「扫码激活（二维码）」调用离线 ZXing 相机扫码，扫到后去空白→`isLicenseCodeText()` 形态预检→自动填入并走同一个 `activateLicense()`（验签 → 设备码比对 → 过期判定 → 吊销检查）。取消扫码/拒绝相机权限/扫到非激活码二维码都有中文提示；原粘贴输入框与「激活」按钮保持不变。
+- **二维码扫码（2026-12-21 增补）**：二维码内容就是完整的 `LXLIC1.xxx.yyy` 文本，不新增格式、不改签名与验签分支。发布端 `issue` 默认在输出文本码的同时生成二维码 PNG（纠错级别 M、720px，默认保存 `<私钥目录>/qr/<授权ID>.png`；`--qr <输出.png>` 可指定路径，`--no-qr` 可关闭）；App 激活页「扫码激活（二维码）」调用离线 ZXing 相机扫码，扫到后去空白→`isLicenseCodeText()` 形态预检→自动填入并走同一个 `activateLicense()`（验签 → 设备码比对 → 过期判定 → 吊销检查）。取消扫码/拒绝相机权限/扫到非激活码二维码都有中文提示；原粘贴输入框与「激活」按钮保持不变。
 
 - 签名对象是**载荷的 base64url 字符串本身**（不是 JSON），避免"重新序列化后字节不一致"这类经典验签坑。
 - `exp = 0` 永久；`--days N` 可签临时码；`id` 用于按授权吊销（每张激活码唯一）；`deviceName` 为发布端 `issue --name` 自定义设备名，随签名载荷一起验签并写入台账，App 激活页显示；`note` 仍为发布者内部备注。
@@ -148,8 +148,8 @@ node --experimental-strip-types --no-warnings scripts/license/lx-license.mjs key
 
 ```bash
 node --experimental-strip-types --no-warnings scripts/license/lx-license.mjs issue \
-  --device 0QGG-HXTZ-ME28-FV9X --name "老张的手机" --note "老张" [--days 30] [--qr activation.png]
-# 输出第一行就是整段激活码，直接发给对方；--qr 同时生成二维码图片（内容与文本码完全一致）
+  --device 0QGG-HXTZ-ME28-FV9X --name "老张的手机" --note "老张" [--days 30] [--qr activation.png | --no-qr]
+# 输出第一行就是整段激活码，直接发给对方；默认同时在 <私钥目录>/qr/<授权ID>.png 生成二维码图片（内容与文本码完全一致），--qr 可指定路径、--no-qr 关闭
 # 台账自动写到 license-keys/issued.json（本地工作区，不进 Git）
 # 默认新授权不会收到升级；如需推送升级，追加：upgrade allow --id <授权ID> 或 --name "<设备名>"
 ```
@@ -202,7 +202,7 @@ node --experimental-strip-types --no-warnings scripts/license/lx-license.mjs rev
 
 ## 10. 门禁与测试
 
-- `node scripts/check_license_system.js`：真跑 keygen→issue（含 `--name` 自定义设备名）→verify→revoke（含按设备/按 `--name` 吊销）+ 跑 `selftest.mjs`（45 条）+ 静态核对门禁点/弹窗注册/原生桥/设备码稳定派生且无旧码兼容/本机设备名读取/产物/私钥不入仓 + `issue --qr` 真出 PNG 二维码并校验魔数/内容预检/空白归一化 + 扫码原生桥/相机权限/ZXing 依赖/激活页按钮与清数据提示防回归 + **L11 升级授权 CLI 全流程**（默认拒绝/默认列表/按名或 ID 加白/单版本白名单/单版本与全局 deny 优先级/移出/已吊销拒绝加白）+ **L12 App 更新链路接入静态防回归**（检查/下载双判定、启动等吊销、清单前缀与地址），共 **12 项**（L1~L12），已进 CI `checks` job。
+- `node scripts/check_license_system.js`：真跑 keygen→issue（含 `--name` 自定义设备名）→verify→revoke（含按设备/按 `--name` 吊销）+ 跑 `selftest.mjs`（45 条）+ 静态核对门禁点/弹窗注册/原生桥/设备码稳定派生且无旧码兼容/本机设备名读取/产物/私钥不入仓 + `issue` 默认/`--qr` 真出 PNG 二维码（含 `--no-qr` 关闭断言）并校验魔数/内容预检/空白归一化 + 扫码原生桥/相机权限/ZXing 依赖/激活页按钮与清数据提示防回归 + **L11 升级授权 CLI 全流程**（默认拒绝/默认列表/按名或 ID 加白/单版本白名单/单版本与全局 deny 优先级/移出/已吊销拒绝加白）+ **L12 App 更新链路接入静态防回归**（检查/下载双判定、启动等吊销、清单前缀与地址），共 **12 项**（L1~L12），已进 CI `checks` job。
 - `node scripts/check_license_stress.js`：**19 项**（LS1~LS19）压力/边界——2000 次验签与 2000 次单字符篡改、200 并发、2000 条吊销清单×1000 次查询、1MB/10MB 垃圾、10 万字符备注、500 组 fuzz、seq 边界、1 万设备码派生、100KB 往返、原型污染、过期矩阵；LS17/LS18 静态钉住 `isRevokedBy` 单遍扫描与 `base32Encode` 不退化 O(n²)；**LS19** 大策略（5000 授权 + 5000 设备 + 100 版本覆盖）验签解析/判定性能与 `defaultAllow=true` 强制拒绝。
 - `node --experimental-strip-types --no-warnings scripts/license/selftest.mjs`：**45 条**密码学断言（设备码确定性/校验位/抄写容错、R173 稳定码清数据不变/换签名换设备会变/兜底码按安装号区分、篡改/过期/换钥/跨设备拒收、吊销命中与 seq 回滚、升级策略验签/默认拒绝/默认列表/单版本覆盖/deny 优先/defaultAllow=true 拒收、编解码往返、仓库产物验签）。
 - 为什么用 `--experimental-strip-types` 直接加载 `.ts`：签发工具与 App 共用 `codec.ts` / `verify.ts`，从根上避免"两套实现漂移"。

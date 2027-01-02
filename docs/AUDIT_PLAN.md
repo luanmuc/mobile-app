@@ -303,7 +303,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_download_persistence` / `_restore_runtime` / `_error_i18n` | 3 / 3 / 7 | 下载持久化/恢复/错误标点 |
 | `check_file_name_template_runtime` | 11 | 文件名 token 模板 |
 | `check_release_state_contract` | 6 | versionCode / README 同步 / 同步正则与文案不漂移 |
-| `check_license_system` | 12 | **L1~L12（离线授权）**：真跑 keygen→issue（含 `--name`）→verify→revoke（含按设备/按名吊销）→ selftest 45 条真密码学断言（含升级策略）→ 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → `--qr` 生成 PNG 二维码与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 → **L11 升级授权默认拒绝/默认列表/单版本白名单与拒绝/已吊销不可加白 CLI 全流程** → **L12 App 更新链路检查/下载双门禁、启动等待吊销、默认拒绝清单静态防回归** |
+| `check_license_system` | 12 | **L1~L12（离线授权）**：真跑 keygen→issue（含 `--name`）→verify→revoke（含按设备/按名吊销）→ selftest 45 条真密码学断言（含升级策略）→ 脚本加载门禁/播放取链门禁/弹窗注册/原生桥/公钥产物/私钥不入仓 → 默认/`--qr` 生成 PNG 二维码（`--no-qr` 可关闭）与扫码内容预检/归一化 → 扫码激活原生桥/相机权限/ZXing 依赖/激活页按钮静态防回归 → **L11 升级授权默认拒绝/默认列表/单版本白名单与拒绝/已吊销不可加白 CLI 全流程** → **L12 App 更新链路检查/下载双门禁、启动等待吊销、默认拒绝清单静态防回归** |
 | `check_license_stress` | 19 | **S29 LS1~LS19（离线授权压测）**：2000 次验签 / 2000 次单字符篡改必拒 / 200 并发 / 2000 条吊销清单×1000 次查询 / 1MB 与 10MB 垃圾输入 / 10 万字符备注 / 500 组随机 fuzz / seq 边界（含 NaN）/ 1 万设备码派生 / 20 轮 100KB 往返 / 原型污染 / 中文 emoji / 两段码拼接 / 过期矩阵 / seq=2³¹ / **LS19 5000 授权+5000 设备+100 版本覆盖策略解析判定与 defaultAllow=true 强制拒绝**；LS17/LS18 静态守 O(n²) 回退 |
 | `check_permissions_flow` | 16 | **2026-12-27 权限流程审计修复（PRM1~PRM16）**：Manifest 移除未使用媒体权限 / 原生所有文件·安装未知应用·应用详情设置页直达 / 首启权限仅协议+激活后且 Android 10- 一次并持久化跳过 / 所有文件与安装未知应用返回前台重查自动继续 / 电池优化旧隐藏迁移 / 下载·下载设置·ChoosePath·本地扫描权限口径统一 / 永久拒绝可去设置 / 扫码相机设置按钮 / 清缓存重置启动提示 / 三语键数一致（当前 1048） |
 | `check_docs_consistency` | 19 文档 | 文档真值/死引用 |

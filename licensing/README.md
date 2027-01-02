@@ -7,6 +7,6 @@
 | `revoked.json` | 签名后的吊销清单：`LXREV1.<base64url(json)>.<base64url(sig)>`；json 为 `{ v, seq, updatedAt, devices, licenses }` |
 | `upgrades.json` | 签名后的升级授权清单：`LXUPG1.<base64url(json)>.<base64url(sig)>`；json 为 `{ v, seq, updatedAt, defaultAllow:false, allowLicenses, allowDevices, denyLicenses, denyDevices, releases }`；默认全部拒绝，仅默认列表（及单版本白名单）中的激活授权可收到升级 |
 
-- 私钥**不在**这里，也不在仓库任何位置（在发布者本机 `~/.lx-license/license.key`）。
+- 私钥**不在**这里，也不在仓库任何位置（在发布者本机 `~/.lx-license/license.key`）；签发默认生成的激活二维码保存在本机 `~/.lx-license/qr/<授权ID>.png`（同样不进仓库）。
 - 修改方式：用 `scripts/license/lx-license.mjs revoke|publish` 或 `upgrade allow|deny|remove|publish` 生成后提交，**不要手改**（手改会破坏签名）。
 - 设计和操作手册见 [docs/LICENSE_SYSTEM.md](../docs/LICENSE_SYSTEM.md)。

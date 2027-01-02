@@ -1,3 +1,9 @@
+## [R176 签发激活码默认同时生成二维码] `scripts/license/lx-license.mjs`、`scripts/check_license_system.js`、文档 - 2027-01-02
+
+- 用户反馈签发激活码时没有同时给二维码：`issue` 此前仅显式传 `--qr` 才生成二维码。
+- 改为 `issue` 默认同时生成二维码 PNG（内容与文本激活码完全一致，`<私钥目录>/qr/<授权ID>.png`）；`--qr <path>` 仍可指定输出路径，`--no-qr` 可关闭；二维码文件与私钥/台账一样只留本机，不进仓库。
+- 门禁：`check_license_system` L9 扩展验证默认签发自动生成二维码及 `--no-qr` 关闭（仍 12 项）；文档同步 `docs/LICENSE_SYSTEM.md`、`docs/AGENTS.md`、`docs/AUDIT_PLAN.md`、`docs/UPSTREAM_LIFECYCLE.md`、`licensing/README.md`。
+
 ## [R175 升级推送与激活码绑定：默认全部拒绝 + 默认列表/单版本白名单管理] `src/core/license/{upgrade.ts,verify.ts,pubkey.ts}`、`src/core/version.ts`、`src/utils/version.js`、`src/core/init/index.ts`、`src/navigation/components/VersionModal.tsx`、`scripts/license/{lx-license.mjs,selftest.mjs,stress-worker.mjs}`、`scripts/check_license_{system,stress}.js`、`licensing/{upgrades.json,README.md}`、`.github/workflows/release.yml`、测试与文档 - 2027-01-02
 
 - **需求与机制定稿**：用户要求「把升级和激活码绑定」「每次升级推送时可以自定义哪些设备可以推送升级」「默认所有的设备都不能自动收到升级，需要我添加到默认列表里才行」，进一步要求把机制完善。规则：强制默认拒绝（`defaultAllow` 只能为 `false`，即使私钥签名了 `true` 也拒收）；默认列表 `allowLicenses/allowDevices` 全局生效、初始为空；单版本 `releases[]` 支持 `allow/denyLicenses/Devices` 精确版本覆盖，不泄漏到其它版本；优先级：未激活/已吊销/已过期拒绝 > 全局 deny > 单版本 deny > 默认列表/单版本 allow > 默认拒绝；策略缺失/验签失败/无缓存一律拒绝。

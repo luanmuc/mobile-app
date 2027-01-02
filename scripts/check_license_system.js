@@ -183,7 +183,7 @@ run('L6', '公钥与吊销清单产物格式正确', () => {
   assert.strictEqual(revoked.split('.').length, 3, 'revoked.json 应为三段式')
 })
 
-run('L9', '签发 --qr 生成 PNG 二维码，内容预检/归一化正常', () => {
+run('L9', '签发默认生成二维码（--qr 指定路径/--no-qr 关闭），内容预检/归一化正常', () => {
   const keyDir = path.join(tmpDir, 'keys-qr')
   node([path.join('scripts/license/lx-license.mjs'), 'keygen', '--dir', keyDir])
   const device = node(['--input-type=module', '-e', `
@@ -214,6 +214,13 @@ run('L9', '签发 --qr 生成 PNG 二维码，内容预检/归一化正常', () 
   assert.strictEqual(res.rejectedUrl, false, '非激活码 URL 必须被拒')
   assert.strictEqual(res.rejectedTwoParts, false, '两段式垃圾必须被拒')
   assert.strictEqual(res.normalized, true, '归一化应去掉全部空白')
+  // 默认签发不传 --qr 也应同时生成二维码到 <私钥目录>/qr/<授权ID>.png
+  const issuedDefault = node([path.join('scripts/license/lx-license.mjs'), 'issue', '--device', device, '--name', '默认二维码', '--dir', keyDir])
+  const defaultQr = path.join(keyDir, 'qr', 'LX-' + device.replace(/-/g, '').slice(0, 8) + '-2.png')
+  assert.ok(issuedDefault.includes('默认二维码') && fs.existsSync(defaultQr), '默认签发未同时生成二维码')
+  const issuedNoQr = node([path.join('scripts/license/lx-license.mjs'), 'issue', '--device', device, '--no-qr', '--dir', keyDir])
+  const noQr = path.join(keyDir, 'qr', 'LX-' + device.replace(/-/g, '').slice(0, 8) + '-3.png')
+  assert.ok(!issuedNoQr.includes('二维码：') && !fs.existsSync(noQr), '--no-qr 关闭二维码无效')
 })
 
 run('L10', '扫码激活链路：原生桥/相机权限/ZXing 依赖/激活页按钮齐全', () => {

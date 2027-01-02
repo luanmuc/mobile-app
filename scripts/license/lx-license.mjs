@@ -3,7 +3,8 @@
  * 离线授权签发工具（发布者本机使用，不进 CI、不读网络）
  *
  *   node scripts/license/lx-license.mjs keygen --dir <私钥目录>
- *   node scripts/license/lx-license.mjs issue --device ABCD-EFGH-JKMN-PQRS [--name "老张的手机"] [--note 张三] [--days 30] [--seq 1] [--qr 输出.png]
+ *   node scripts/license/lx-license.mjs issue --device ABCD-EFGH-JKMN-PQRS [--name "老张的手机"] [--note 张三] [--days 30] [--seq 1] [--qr 输出.png | --no-qr]
+ *     （默认同时生成二维码到 <私钥目录>/qr/<授权ID>.png；--qr 可指定路径，--no-qr 可关闭）
  *   node scripts/license/lx-license.mjs revoke --device ABCD-EFGH-JKMN-PQRS [--reason "转卖"] [--seq 2]
  *   node scripts/license/lx-license.mjs revoke --id LX-XXXX [--reason ...] [--seq 2]
  *   node scripts/license/lx-license.mjs revoke --name "老张的手机" [--reason ...] [--seq 2]
@@ -379,8 +380,12 @@ const cmdIssue = async(args) => {
   console.log(text)
   console.log(`\n# 授权 id=${id} 设备=${dev}${deviceName ? ` 设备名=${deviceName}` : ''} ${payload.exp ? `到期=${new Date(payload.exp * 1000).toISOString()}` : '永久'}`)
   console.log(`# 允许该授权收到升级（加入默认列表）：node scripts/license/lx-license.mjs upgrade allow --id ${id}`)
-  if (args.qr) {
-    const qrPath = args.qr === true ? path.resolve(`${id}.png`) : path.resolve(String(args.qr))
+  // 默认签发即同时生成二维码（--no-qr 可关闭；--qr 可指定输出路径）
+  if (!args['no-qr']) {
+    let qrPath
+    if (!args.qr) qrPath = path.join(dir, 'qr', `${id}.png`)
+    else if (args.qr === true) qrPath = path.resolve(`${id}.png`)
+    else qrPath = path.resolve(String(args.qr))
     fs.mkdirSync(path.dirname(qrPath), { recursive: true })
     const qrMod = await import('qrcode')
     const toBuffer = qrMod.toBuffer ?? qrMod.default?.toBuffer
