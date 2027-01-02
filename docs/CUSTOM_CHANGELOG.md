@@ -1,6 +1,6 @@
 ## [R183 全文件审查修复：源仓 v10.23.0 + App 健康模块 A1–A7/契约联动] `src/core/init/userApi/{index.ts,sourceContract.ts}`、`src/types/user_api.d.ts`、`src/core/{healthLog,healthDigest,healthDiagnostics,healthStatus,sourceHealthPersistence}.ts`、`src/screens/Home/Views/Setting/settings/Health.tsx`、`src/screens/Home/Views/Setting/settings/health/{HealthSourceTable.tsx,types.ts}`、`src/lang/{zh-cn,zh-tw,en-us}.json`、`scripts/check_*.js`、文档 - 2027-01-02
 
-对应音源仓 **v10.23.0**（本地待推送）。按用户授权“按你的建议去修复所有问题”一次性落地 R183 只读审查报告 18 项（源仓 S1–S11 + App A1–A7，含双仓契约与健康模块联动），不新增登记源/端点/配置键/错误码；事件字段 12→15、action 契约 14→15（`cancelMusicUrl`）。
+对应音源仓 **v10.23.0**（已推送，随本版 v1.9.5-b11 发布）。按用户授权“按你的建议去修复所有问题”一次性落地 R183 只读审查报告 18 项（源仓 S1–S11 + App A1–A7，含双仓契约与健康模块联动），不新增登记源/端点/配置键/错误码；事件字段 12→15、action 契约 14→15（`cancelMusicUrl`）。
 
 - **源仓 v10.23.0（S1–S11 + 源侧 A1/A2/A5 协议）**：质量置信度（m4a/ogg 估算码率一律 `estimated`、缺码率/时长不回落请求档、未验真/unknown/降档不算 `exactQuality`）；缓存复验/跨平台探活/候选重试透传 `cancelToken` 且取消不吞不清缓存，primary 晚到且不兜底时取消 fallback；交付 URL 统一 `normalizeDeliverableUrl`+`assertDeliverableUrl`（HTTPS 白名单补 `douyinstatic.com`/`migu.cn`，删除无条件 http→https）；`qingliangTx` 片段档位透传实际请求档；`qishuiOriginalWavGetUrl` 改用 `video_model` 已选 `picked.main_url`；`cancelMusicUrl` 纳入 `BASE_ACTIONS`；健康快照逐平台×支持档 `qualityEligibility/eligibleQualities/blockedQualities/untilMs`；探针 `probeToken`+剩余 deadline 全链路超时取消；`probe` 新增 `info.async/statusOnly`，`probeSource` 支持 `info.reuseLast`；事件字段新增 `softMismatch/mismatchKind/admission`。产物 610929 bytes / 12686 行，`@version 10.23.0`；`npm test` 74 脚本 rc=0、`verify-bundle` 8/0、`api-surface` 事件字段 15、`test:stress` S12/0+T14/0+V138/0、`test:mutation` 22 killed/0 survived。
 - **App 契约（S8）**：`sourceContract.ts::SOURCE_ACTIONS` 与 `user_api.d.ts` 增 `cancelMusicUrl`（共 15 个），`userApi/index.ts` 注册 `case 'cancelMusicUrl'`；`scripts/check_source_contract.js` 更新为恰好 15 个并含 `cancelMusicUrl`。
@@ -11,18 +11,18 @@
 - **App A7 健康表格**：`HealthSourceTable.tsx` reason 本地化显式判断 `tt` 缺失 key 回退原始技术码；`types.ts`/`healthStatus.ts` 增加 `platformEligibility` 逐档资格字段与顶层 `eligibleQualities/qualityEligibility` 兼容展示。
 - **回归/门禁**：`check_source_health_persistence` 18→**19/0**（B4b）；`check_health_diagnostics` 60→**61/0**（E5 源侧事件聚合）；`check_health_digest` 13→**14/0**（A14 playback 桶）；`check_health_event_pipeline` 10→**11/0**（E11 软拒绝/skip 入库、水合去重、防 eventId 复用误吞）；`check_source_contract` 17/0（15 action）；`check_health_state_v2` 7/0、`check_health_ui_mapping` 16/0（断言同步 A7 显式回退）；`check_cross_repo_linkage` C8 改为校验 `timeoutMs = 23_000`。
 - **验证（最终代码）**：`npm run preflight` **57/0 · 129.7s**（含 `tsc --noEmit` 0 error、全仓 ESLint 0 error/0 warning、`check_truth_gates` 全一致、三语 1056 键、`check_docs_consistency`）；源仓 `npm test` 74 脚本 rc=0、`verify:bundle` 8/0、`api-surface`/`manifest:check`/`inventory`/`host:audit`/`docs-audit`/`self-check`/`layer-check`/`schema-parity` 通过、`test:stress` S12/0+T14/0+V138/0、`test:mutation --strict` 22 killed/0 survived；`check_assertion_ledger --quick` 见收口记录。
-- **待真机/构建验证**：A1 异步探测轮询/45s 桥超时、A2 `reuseLast` 应用落账、S9 逐档资格在健康页的展示与真实源异步探测需在推送构建后真机复核；本轮未推送、App 版本号仍由 CI 构建时自动 bump（预计 b11）。
+- **待真机/构建验证**：A1 异步探测轮询/45s 桥超时、A2 `reuseLast` 应用落账、S9 逐档资格在健康页的展示与真实源异步探测需在推送构建后真机复核；**已推送并发布 v1.9.5-b11**：App 提交 `af9c4283`，Build run `53305875713` success（Lint/Checks/Android/Release 全绿），自动版本提交 `ec3399a5`，5 个 ABI APK 直链均 HTTP 200；配套源仓 v10.23.0 推送 `cfe4642`，签名 manifest 自动提交 `b3b1266`，L4 docs 自动修复 `4075d90`，lx-source CI run `53304304341` success（含 mutation/stress-long/purge-cdn 全绿）。
 
 ## [R182 源仓 v10.22.0：身份判定统一与软拒绝记账（App 无代码改动）] `docs/{MUSIC_SOURCE_GUIDE,AUDIT_PLAN,STRESS_PLAN,PLAYBACK_MECHANISM_AUDIT,CUSTOM_CHANGELOG}.md` - 2027-01-02
 
-对应音源仓 **v10.22.0**（本地待推送，与 v10.21.0 合并为同一本地提交）。App 侧无运行时代码改动，随下一次 App 构建自动拉取音源仓 master 生效。
+对应音源仓 **v10.22.0**（已并入 v10.23.0 推送并随本版 v1.9.5-b11 发布）。App 侧无运行时代码改动，随下一次 App 构建自动拉取音源仓 master 生效。
 
 - **源仓联动（v10.22.0）**：按 R181 延伸审计收口 9 条同类误判/误杀——`09-match`/`15-verify` 统一 `evaluateTagIdentity` 口径（繁简 `toSimplified`/受控艺名别名/占位歌手 `isPlaceholderTagArtist`/动态时长容差 `max(10, round(max(a,b)*5%))`、取消专辑硬拒、`PREVIEW_URL_RE` 只查 pathname 并给试听词加词边界、体积容差 `max(3MB,35%)`）；真实标签错配仍拒本条交付但标记 `softMismatch`/`evidence:"weak"`（60s 短记账、不作 definitive；请求档 ceiling 映射 `NETWORK_TIMEOUT` transient 10 分钟）；`29-search.suyinKuwoSearch` 首候选不匹配续试 `n=2/3`（最多 3 条去重）；`08-media` 未知非文本 content-type 交字节嗅探，`08-media-parse` 新增 MP4/OGG 标签与 FLAC block 64 扫描。
 - **验证**：源仓 `r165-quality-flow.js` **27/0**（R182-1~10）、`npm test` 74 脚本 rc=0、`verify-bundle` 8/0、`self-check`/`docs-audit --dry-run`/`manifest:check`/`inventory`/`api-surface`/`host-audit` 通过、`test:stress` S12/0+T14/0+V138/0、`test:mutation --full --strict` 22 killed/0 survived；App 文档同步后跑 `check_docs_consistency` 与跨仓一致性校验。
 
 ## [R181 源仓 v10.21.0：通用占位标签不误判错歌 + 搜索精确档 300ms 短窗（App 无代码改动）] `docs/{MUSIC_SOURCE_GUIDE,AUDIT_PLAN,STRESS_PLAN,PLAYBACK_MECHANISM_AUDIT,CUSTOM_CHANGELOG}.md` - 2027-01-02
 
-对应音源仓 **v10.21.0**（本地待推送）。App 侧无运行时代码改动，随下一次 App 构建自动拉取音源仓 master 生效。
+对应音源仓 **v10.21.0**（已并入 v10.23.0 推送并随本版 v1.9.5-b11 发布）。App 侧无运行时代码改动，随下一次 App 构建自动拉取音源仓 master 生效。
 
 - **用户反馈与诊断证据**：v1.9.5-b10 排行榜手动点周深《Something》播放页显示「歌曲信息不匹配」/00:00/「企鹅音乐」；用户导出的 `source_health_diag_20270102_170110.json` trace `app_mye64ym8_0003` 显示 TX flac `suyinKuwo` 1.157s 判 `SONG_MISMATCH`（交付音频自带标签《Track 3》/周深，与请求《Something》不符），随后 320k/128k 预算耗尽、跨平台兜底失败，共 13.1s 失败；同曲实测 FLAC 为 44,062,581B/214.7s/24bit 48kHz/`ARTIST=周深`，仅 `TITLE=Track 3` 为通用占位。
 - **源仓联动（v10.21.0）**：`15-verify.checkDeliveryIdentity` 忽略 `Track N`/`Audio N`/`Song N`/`Title N`/`Audio N`/`Untitled*`/`Unknown*`/`未知…`/`无标题`/`未命名*` 通用占位歌名（仍校验歌手、`identityStrict` 片段与真实错歌名）；`20-race-first` 搜索候选 rank<=1 统一 `min(matchWaitMs, searchDowngradeWaitMs=300ms)` 短窗且从竞速开始计时（搜索源到达已超短窗立即结算）。VM 实网同曲约 1.08s 交付 `flac24bit`/exact（`subSource:suyinKuwo`、`sourcePlatform:kw`、`fallback.tx→kw source-internal`）。
