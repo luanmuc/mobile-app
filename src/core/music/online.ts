@@ -53,6 +53,92 @@ export const setPic = (datas: {
 // 单源取链总超时（外层兜底；预算计时器须先于它触发）
 const URL_FETCH_TIMEOUT_MS = 25_000
 
+export interface MusicDeliveryMeta {
+  url: string
+  requestedQuality: LX.Quality
+  quality: LX.Quality
+  fromCache: boolean
+  expiresAt: number
+  verified: boolean
+  cacheable: boolean
+  fragment: boolean
+  lowBitrate: boolean
+  qualityConfidence: 'exact' | 'estimated' | 'unknown'
+  subSource?: string
+  subSourceName?: string
+  sourcePlatform?: string
+}
+
+// R171：下一曲预取的内存交接区。预取成功后即使结果 cacheable=false（试听片段/不可落盘）或磁盘写入尚未完成，
+// 下一次真正播放也能直接拿到刚取好的链接，不再重新等源仓 1~2 秒；条目只存在内存、单次消费、严格按
+// verified=false 2 分钟 / expiresAt 提前 5 秒失效 / 片段 60 秒上限收敛，不放大任何长期缓存语义。
+const PREFETCH_HANDOFF_MAX_ENTRIES = 8
+const PREFETCH_HANDOFF_SAFETY_MS = 5_000
+const PREFETCH_HANDOFF_UNVERIFIED_TTL_MS = 2 * 60 * 1000
+const PREFETCH_HANDOFF_VERIFIED_TTL_MS = 30 * 60 * 1000
+const PREFETCH_HANDOFF_NONCACHEABLE_TTL_MS = 60 * 1000
+const prefetchHandoffMap = new Map<string, {
+  url: string
+  deliveredQuality: LX.Quality
+  deliveredAt: number
+  validUntil: number
+  expiresAt: number
+  verified: boolean
+  cacheable: boolean
+  fragment: boolean
+  lowBitrate: boolean
+  qualityConfidence: 'exact' | 'estimated' | 'unknown'
+  source: { id: string, name: string, platform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown' } | null
+}>()
+const prefetchHandoffKey = (musicInfo: { id: string }, quality: LX.Quality) => `${musicInfo.id}_${quality}`
+const prunePrefetchHandoffs = (now: number) => {
+  for (const [key, entry] of prefetchHandoffMap) {
+    if (now >= entry.validUntil) prefetchHandoffMap.delete(key)
+  }
+  while (prefetchHandoffMap.size >= PREFETCH_HANDOFF_MAX_ENTRIES) {
+    const oldest = prefetchHandoffMap.keys().next().value
+    if (oldest === undefined) break
+    prefetchHandoffMap.delete(oldest)
+  }
+}
+const savePrefetchHandoff = (musicInfo: { id: string }, meta: MusicDeliveryMeta) => {
+  if (!meta.url) return
+  const now = Date.now()
+  prunePrefetchHandoffs(now)
+  const expiresAt = Number(meta.expiresAt) || 0
+  if (expiresAt > 0 && expiresAt - now <= PREFETCH_HANDOFF_SAFETY_MS) return
+  const maxAge = !meta.cacheable
+    ? PREFETCH_HANDOFF_NONCACHEABLE_TTL_MS
+    : !meta.verified
+        ? PREFETCH_HANDOFF_UNVERIFIED_TTL_MS
+        : PREFETCH_HANDOFF_VERIFIED_TTL_MS
+  const validUntil = expiresAt > 0 ? Math.min(now + maxAge, expiresAt - PREFETCH_HANDOFF_SAFETY_MS) : now + maxAge
+  if (validUntil <= now) return
+  const source = (meta.subSource ?? meta.sourcePlatform ?? (meta.fragment ? 'fragment' : ''))
+    ? { id: meta.subSource ?? '', name: meta.subSourceName ?? meta.subSource ?? '', platform: meta.sourcePlatform ?? '', fragment: meta.fragment, lowBitrate: meta.lowBitrate, qualityConfidence: meta.qualityConfidence }
+    : null
+  prefetchHandoffMap.set(prefetchHandoffKey(musicInfo, meta.requestedQuality), {
+    url: meta.url,
+    deliveredQuality: meta.quality,
+    deliveredAt: now,
+    validUntil,
+    expiresAt,
+    verified: meta.verified,
+    cacheable: meta.cacheable,
+    fragment: meta.fragment,
+    lowBitrate: meta.lowBitrate,
+    qualityConfidence: meta.qualityConfidence,
+    source,
+  })
+}
+const takePrefetchHandoff = (musicInfo: { id: string }, requestedQuality: LX.Quality) => {
+  const key = prefetchHandoffKey(musicInfo, requestedQuality)
+  const entry = prefetchHandoffMap.get(key)
+  if (!entry) return null
+  prefetchHandoffMap.delete(key)
+  return Date.now() < entry.validUntil ? entry : null
+}
+
 let lastLicenseModalAt = 0
 const showLicenseModalThrottled = () => {
   const now = Date.now()
@@ -62,7 +148,7 @@ const showLicenseModalThrottled = () => {
   void import('@/navigation').then(({ showLicenseModal }) => { showLicenseModal() }).catch(() => {})
 }
 
-export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSource = true, onToggleSource = () => {}, onQuality = () => {}, onSource = () => {}, onFragment = () => {}, recordPlay = true, context }: {
+export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSource = true, onToggleSource = () => {}, onQuality = () => {}, onSource = () => {}, onFragment = () => {}, recordPlay = true, context, onDeliveryMeta }: {
   musicInfo: LX.Music.MusicInfoOnline
   quality?: LX.Quality
   isRefresh: boolean
@@ -74,6 +160,8 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   recordPlay?: boolean
   /** 健康统计请求上下文（下载取链传 download，避免混入用户取链） */
   context?: HealthContext
+  /** R170/R171：向预取器回报交付元信息（过期时间/验真/是否片段/实际档位），用于按需刷新与内存交接 */
+  onDeliveryMeta?: (meta: MusicDeliveryMeta) => void
 }): Promise<string> => {
   // 离线授权门禁（v1.9.4-b4）：取在线播放链是「这首能不能出声」的唯一出口，
   // 放在最前面是为了连原生平台（kw/kg/tx 等内置 SDK）和 URL 缓存一起挡住——
@@ -91,12 +179,65 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   //   // return Promise.reject(new Error('该歌曲没有可播放的音频'))
   // }
   const targetQuality = quality ?? getPlayQuality(settingState.setting['player.playQuality'], musicInfo)
+  const requestedQuality = targetQuality
   // 一次播放请求一个 traceId；缓存命中也要用它关联后续 playerPlaying。
   const traceId = createHealthTraceId()
   // v1.9.4-b70/R165：URL 缓存严格同档命中——只查当前请求档槽，删除高→低/低→高跨档遍历。
   // 之前请求 flac 被降档写入 128k 槽后，再次选无损会直接命中 128k 缓存，再也不尝试真无损；
   // 反向请求 128k 也可能命中旧 FLAC 槽越档返回。降档结果仍按实际交付档单独存槽，
   // 供用户之后确实选择该档时复用；坏形态或来自已停用健康子源的条目直接清掉并重新取链。
+  // R171：预取内存交接优先于磁盘缓存（单次消费）。覆盖 cacheable=false 的试听片段与“预取刚返回、磁盘还没写完”的竞态；
+  // 实际音质/子源/片段标记按预取时交付结果原样回传，不伪装升档。
+  if (!isRefresh && recordPlay) {
+    const handoff = takePrefetchHandoff(musicInfo, requestedQuality)
+    if (handoff && isPlayableCandidate(handoff.url)) {
+      onQuality(handoff.deliveredQuality, { lowBitrate: handoff.lowBitrate, qualityConfidence: handoff.qualityConfidence })
+      onSource(handoff.source ? { ...handoff.source, fragment: handoff.fragment, lowBitrate: handoff.lowBitrate, qualityConfidence: handoff.qualityConfidence } : null)
+      onFragment(handoff.fragment)
+      const platform = handoff.source?.platform ?? musicInfo.source
+      if (recordPlay) {
+        setPendingPlayback({
+          traceId,
+          musicId: String(musicInfo.id),
+          platform,
+          quality: handoff.deliveredQuality,
+          sourceId: handoff.source?.id,
+        })
+        void recordPlayResult({
+          traceId,
+          platform,
+          quality: handoff.deliveredQuality,
+          ok: true,
+          latencyMs: 0,
+          sourceId: handoff.source?.id,
+          fragment: handoff.fragment,
+          recordPlay: true,
+          recordChain: false,
+          context: context ?? 'user',
+        })
+      }
+      const handoffMeta: MusicDeliveryMeta = {
+        url: handoff.url,
+        requestedQuality,
+        quality: handoff.deliveredQuality,
+        fromCache: true,
+        // R171：保留预取时真实寿命/验真/可缓存标记，供下一曲预取器按同口径滚动刷新或临期重取，不能伪装成长期有效缓存
+        expiresAt: handoff.expiresAt,
+        verified: handoff.verified,
+        cacheable: handoff.cacheable,
+        fragment: handoff.fragment,
+        lowBitrate: handoff.lowBitrate,
+        qualityConfidence: handoff.qualityConfidence,
+        subSource: handoff.source?.id,
+        subSourceName: handoff.source?.name,
+        sourcePlatform: handoff.source?.platform,
+      }
+      onDeliveryMeta?.(handoffMeta)
+      log.diagnose(`[播放诊断] 预取交接命中: 歌=${musicInfo.name} 实际档=${handoff.deliveredQuality} 片段=${handoff.fragment ? '是' : '否'} source=${handoff.source?.id ?? '无'} trace=${traceId}`)
+      return handoff.url
+    }
+  }
+
   let cachedUrl = ''
   let cachedQuality = targetQuality
   let cachedSource: Awaited<ReturnType<typeof getStoreMusicSource>> = null
@@ -167,6 +308,22 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
         context: 'user',
       })
     }
+    onDeliveryMeta?.({
+      url: cachedUrl,
+      requestedQuality,
+      quality: cachedQuality,
+      fromCache: true,
+      expiresAt: 0,
+      // 旧缓存缺少验证标记时按保守处理（unknown），预取器会按未验真节奏滚动刷新，不长期吃旧链
+      verified: cachedQualityConfidence !== 'unknown',
+      cacheable: true,
+      fragment: cachedFragment,
+      lowBitrate: cachedLowBitrate,
+      qualityConfidence: cachedQualityConfidence,
+      subSource: cachedSource?.id,
+      subSourceName: cachedSource?.name,
+      sourcePlatform: cachedSource?.platform,
+    })
     return cachedUrl
   }
 
@@ -188,7 +345,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   // 2.4：一次播放一个 traceId；换源候选复用同一个，串起源侧多次取链事件
   log.diagnose(`[播放诊断] 获取链接开始: 歌=${musicInfo.name} 源=${musicInfo.source} 音质=${targetQuality} 刷新=${isRefresh} trace=${traceId}`)
   // b70 诊断：兜底超时——防止任何链路异常导致 promise 永不 settle（无限 00:00），25s 强制失败并打点
-  const urlPromise = handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache, subSource, subSourceName, sourcePlatform, fragment, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false, requestedQuality = targetQuality, attempts, expiresAt = 0, verified = true, cacheable = true }) => {
+  const urlPromise = handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache, subSource, subSourceName, sourcePlatform, fragment, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false, attempts, expiresAt = 0, verified = true, cacheable = true }) => {
     if (requestSettled) {
       log.diagnose(`[播放诊断] 链接获取晚到成功已丢弃: 歌=${musicInfo.name} 耗时=${Date.now() - startTs}ms trace=${traceId}`)
       return url
@@ -199,6 +356,23 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
       ? { id: subSource || '', name: subSourceName || subSource || '', platform: sourcePlatform || '', fragment, lowBitrate, qualityConfidence }
       : null
     const cacheMeta = { expiresAt, verified, cacheable }
+    const deliveryMeta: MusicDeliveryMeta = {
+      url,
+      requestedQuality,
+      quality: targetQuality,
+      fromCache: isFromCache,
+      expiresAt,
+      verified,
+      cacheable,
+      fragment: fragment === true,
+      lowBitrate,
+      qualityConfidence,
+      subSource,
+      subSourceName,
+      sourcePlatform,
+    }
+    if (!recordPlay) savePrefetchHandoff(musicInfo, deliveryMeta)
+    onDeliveryMeta?.(deliveryMeta)
     if (targetMusicInfo.id != musicInfo.id && !isFromCache) {
       void saveMusicUrl(targetMusicInfo, targetQuality, url, cacheMeta)
       if (source) void saveMusicSource(targetMusicInfo, targetQuality, source)

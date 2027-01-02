@@ -1,3 +1,13 @@
+## [R171 起播即预热 + 滚动保鲜 + 内存交接（b4 切歌仍卡/片段过期修复）] `preloadNextMusic.ts`、`online.ts`、`core/music/index.ts`、`check_playback_flow_repair.js`、文档 - 2027-01-02
+
+对应用户安装 v1.9.5-b4 后反馈「还是卡 1~2 秒，甚至有些直接过期，缓冲几次都播不了」并附播放页截图（《只为见你一面（合唱律动版）》00:02/00:06，「音质 FLAC · 待确认」「音源 酷我音乐 · 溯音酷我 · 试听版」）；对应源仓 v10.19.2。
+
+- **b4 仍卡/过期的根因**：①R170 只能在进度到 1 秒才预热，用户播 2~3 秒就切时源仓 1~2 秒取链尚未返回；②`saveMusicUrl` 是 `void` 异步落盘，预取返回不等于磁盘可读，切歌存在 cache miss 竞态；③`cacheable=false` 的试听片段被 `data.ts` 拒绝落盘，预取虽拿到 URL 却无处交接，下一曲只能重取；④严格同档缓存下预取请求 FLAC 被降档交付 320k 时按 FLAC 槽查不中；⑤只有末尾 10 秒/超 100 秒刷新，未验真 2 分钟短 TTL、URL 自带较短 `expiresAt` 的长曲提前切歌会落空。
+- **App 修复**：`preloadNextMusic.ts` 注册 `playerPlaying` 真正起播即预热（1 秒进度仍兜底），保留 3 秒间隔退避/早段最多 2 次重试/末尾 10 秒补取/`preloadSeq` 代际丢弃；据交付元信息滚动保鲜——按 URL 实际寿命取安全余量 `min(30s,max(5s,life/4))` 且刷新间隔保底 ≥10 秒，未验真 +90 秒、`cacheable=false` +45 秒、其余 100 秒刷新；`online.ts` 新增 `MusicDeliveryMeta`/`onDeliveryMeta` 与单次消费的内存交接区 `prefetchHandoffMap`（最多 8 条，key=`id_请求档`）：预取成功即保存实际交付档/子源/片段/低码率/置信度/`expiresAt`/`verified`/`cacheable`，`expiresAt-now≤5s` 拒绝入区；TTL 上限为片段等不可缓存 60 秒、未验真 2 分钟、已验真 30 分钟并按 `expiresAt-5s` 收敛；不落盘、不放大长期缓存，交接命中不重新取链且不伪装升档；缓存命中分支也回调元信息（`expiresAt=0`、旧缓存无置信度按未验真保守 90 秒刷新）；`core/music/index.ts` 透传 `onDeliveryMeta`。
+- **源仓配合（v10.19.2）**：`fragmentUrlMap` 记录 `parseUrlExpiresAt` 解析的片段直链 `expiresAt`，`classifyFragmentCandidate` 对已知过期且剩余 ≤5 秒的片段按 `expired` 丢弃，`22-chain` 片段兜底交付透传 `expiresAt`，修复源仓把记忆期内已过期签名试听链反复交付导致「缓冲几次都播不了」；`verdict-consolidation` **32/0**（F2 扩充过期/临期/正常三态）。
+- **回归**：`scripts/check_playback_flow_repair.js` PF4 在既有 11 项内追加内存交接断言（`recordPlay:false` 预取 fragment 320k/`cacheable:false`；下一次真实取链 networkCalls 不增、返回实际 320k、`fragment=true`、`source=suyin`、交接元信息保留 `verified=false/cacheable=false`；第三次重新取链=单次消费；`expiresAt=now+1s` 不入交接）；PF10 追加 `playerPlaying` 立即预取不重复、`expiresAt=now+20s` 于 +16s 触发 `isRefresh:true` 临期刷新、`verified=false` 于 +91s 触发 90 秒滚动刷新；脚本仍 **11/0**。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 119.0s**（含 tsc、全量 ESLint、docs/truth/ledger）；`check_playback_flow_repair` **11/0**、`check_truth_gates` 全部一致、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致/0 漂移（1344/实测 1261，3 快速跳过）；`package.json` 底座保持 1.9.5，bN 由 CI 递增。**本地单提交待推送（未收到「推送」）**。
+
 ## [R170 两段式下一曲预取：提前预热 + 末尾按需刷新] `src/core/init/player/preloadNextMusic.ts`、`scripts/check_playback_flow_repair.js`、文档 - 2027-01-02
 
 对应用户反馈「v1.9.5-b3 后一首歌播放几秒手动切下一曲仍偶发卡 1~2 秒」；按用户拍板的稳定方案执行，不放开「未验真链接长期缓存」。

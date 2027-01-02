@@ -148,6 +148,7 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
   const deleted = []
   const disabled = new Set()
   let networkCalls = 0
+  let deliveryOverride = {}
   const qualities = []
   const online = loadTs('src/core/music/online.ts', {
     '@/utils/data': {
@@ -180,7 +181,11 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
           fragment: false,
           qualityConfidence: 'exact',
           requestedQuality: 'flac',
+          expiresAt: 0,
+          verified: true,
+          cacheable: true,
           attempts: [],
+          ...deliveryOverride,
         }
       },
     },
@@ -212,6 +217,36 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     assert.strictEqual(networkCalls, 1)
     assert.deepStrictEqual(qualities, ['flac'])
     assert.strictEqual(seenSource.id, 'suyin')
+    // R171：预取结果内存交接——片段/不可落盘结果也能秒接下一曲，实际档位与片段标记原样回传；单次消费
+    networkCalls = 0; qualities.length = 0
+    deliveryOverride = { url: 'https://net.test/frag.m4a', quality: '320k', fragment: true, cacheable: false, verified: false, expiresAt: 0 }
+    let seenPrefetchMeta = null
+    const prefetchUrl = await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false, recordPlay: false, onDeliveryMeta: m => { seenPrefetchMeta = m } })
+    assert.strictEqual(prefetchUrl, 'https://net.test/frag.m4a')
+    assert.strictEqual(networkCalls, 1)
+    assert.strictEqual(seenPrefetchMeta.requestedQuality, 'flac')
+    assert.strictEqual(seenPrefetchMeta.quality, '320k')
+    let handoffSource = null
+    let handoffFragment = false
+    let handoffMeta = null
+    const handoffUrl = await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false, onQuality: q => qualities.push(q), onSource: s => { handoffSource = s }, onFragment: f => { handoffFragment = f }, onDeliveryMeta: m => { handoffMeta = m } })
+    assert.strictEqual(handoffUrl, 'https://net.test/frag.m4a')
+    assert.strictEqual(networkCalls, 1, '预取交接命中不得重新取链')
+    assert.deepStrictEqual(qualities, ['320k'], '必须回传实际交付档位')
+    assert.strictEqual(handoffFragment, true)
+    assert.strictEqual(handoffSource.id, 'suyin')
+    assert.strictEqual(handoffMeta.verified, false, '交接后必须保留原验真标记，供预取器按未验真节奏刷新')
+    assert.strictEqual(handoffMeta.cacheable, false, '交接后必须保留原可缓存标记，不得伪装长期缓存')
+    const againUrl = await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false })
+    assert.strictEqual(againUrl, 'https://net.test/frag.m4a')
+    assert.strictEqual(networkCalls, 2, '内存交接单次消费，cacheable=false 不得落盘复用')
+    deliveryOverride = { url: 'https://net.test/expire.m4a', expiresAt: Date.now() + 1000 }
+    networkCalls = 0
+    await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false, recordPlay: false })
+    const expiredHandoff = await online.getMusicUrl({ musicInfo, quality: 'flac', isRefresh: false })
+    assert.strictEqual(expiredHandoff, 'https://net.test/expire.m4a')
+    assert.strictEqual(networkCalls, 2, '剩余寿命不足安全边际的预取结果不进入内存交接')
+    deliveryOverride = {}
   })
   run('PF4b 同档命中缓存且旧缓存无置信度旁路时回传 unknown', async() => {
     cache.clear(); disabled.clear(); networkCalls = 0; qualities.length = 0
@@ -468,6 +503,57 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
     await flush(8)
     assert.strictEqual(urlCalls, 1, '早预取未超龄时末尾不应重复请求')
+
+    // B2. R171：playerPlaying 真正起播就触发预热（不等 1 秒进度）；已加载后进度 tick 不重复请求
+    appListeners.musicToggled()
+    urlCalls = 0; calls.length = 0
+    urlImpl = async() => 'https://cdn.test/play.mp3'
+    appListeners.playerPlaying()
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, 'playerPlaying 应立即启动预取')
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, 'playerPlaying 已预取后首秒进度不得重复')
+
+    // B3. R171：交付元信息 expiresAt 临近（30 秒余量）时后台提前刷新；未验真 90 秒滚动刷新
+    appListeners.musicToggled()
+    urlCalls = 0; calls.length = 0
+    urlImpl = async(args) => {
+      args.onDeliveryMeta?.({ expiresAt: Date.now() + 20 * 1000, verified: true, cacheable: true })
+      return 'https://cdn.test/soon.mp3'
+    }
+    appListeners.playerPlaying()
+    await flush(8)
+    assert.strictEqual(urlCalls, 1)
+    const realNow3 = Date.now
+    try {
+      Date.now = () => realNow3() + 16 * 1000
+      stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 5 })
+      await flush(8)
+    } finally {
+      Date.now = realNow3
+    }
+    assert.strictEqual(urlCalls, 2, 'URL 距过期不足安全余量应主动刷新')
+    assert.strictEqual(calls[1].isRefresh, true)
+    appListeners.musicToggled()
+    urlCalls = 0; calls.length = 0
+    urlImpl = async(args) => {
+      args.onDeliveryMeta?.({ expiresAt: 0, verified: false, cacheable: true })
+      return 'https://cdn.test/unverified.mp3'
+    }
+    appListeners.playerPlaying()
+    await flush(8)
+    assert.strictEqual(urlCalls, 1)
+    const realNow2 = Date.now
+    try {
+      Date.now = () => realNow2() + 91 * 1000
+      stateListeners.playProgressChanged({ maxPlayTime: 300, nowPlayTime: 100 })
+      await flush(8)
+    } finally {
+      Date.now = realNow2
+    }
+    assert.strictEqual(urlCalls, 2, '未验真预取超过 90 秒应滚动刷新，避免切歌时已过期')
+    assert.strictEqual(calls[1].isRefresh, true)
 
     // C. 末尾 10 秒：早预取超过 100 秒则强制刷新一次（覆盖未验真 2 分钟短 TTL）
     appListeners.musicToggled()
