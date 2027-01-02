@@ -15,8 +15,8 @@ const tx = {
   hotSearch,
   comment,
 
-  getMusicUrl(songInfo, type, traceId) {
-    return apis('tx').getMusicUrl(songInfo, type, traceId)
+  getMusicUrl(songInfo, type, traceId, opts) {
+    return apis('tx').getMusicUrl(songInfo, type, traceId, opts)
   },
   getLyric(songInfo) {
     // let singer = songInfo.singer.indexOf('、') > -1 ? songInfo.singer.split('、')[0] : songInfo.singer

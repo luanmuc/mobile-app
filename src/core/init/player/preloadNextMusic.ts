@@ -4,6 +4,7 @@ import { checkUrl } from '@/utils/request'
 import { isCached } from '@/plugins/player/utils'
 import { logger } from '@/utils/logger'
 import playerState from '@/store/player/state'
+import { beginNextTrackPreload, finishNextTrackPreload } from '@/core/player/preloadPriority'
 
 // 两段式预取（R170）→ 即时预热 + 保鲜 + 内存交接（R171）：
 // 1. 真正进入 playerPlaying 就立刻预热下一曲（不再等到播放 1 秒后，给源仓取链多留 1 秒余量）；
@@ -106,6 +107,7 @@ const preloadNextMusicUrl = async(curTime: number, forceRefresh: boolean) => {
   const seq = preloadSeq
   preloadMusicInfo.isLoading = true
   preloadMusicInfo.lastAttemptProgress = curTime
+  beginNextTrackPreload()
   logger.info('Player', `preload next music url (${forceRefresh ? 'refresh' : 'warmup'})`)
   try {
     const info = preloadMusicInfo.info ?? await getNextPlayMusicInfo()
@@ -163,6 +165,7 @@ const preloadNextMusicUrl = async(curTime: number, forceRefresh: boolean) => {
     logger.warn('Player', 'preload next music failed: ' + (err instanceof Error ? err.message : String(err)))
   } finally {
     if (seq === preloadSeq) preloadMusicInfo.isLoading = false
+    finishNextTrackPreload()
   }
 }
 

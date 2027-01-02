@@ -15,8 +15,8 @@ const kg = {
   musicSearch,
   hotSearch,
   comment,
-  getMusicUrl(songInfo, type, traceId) {
-    return apis('kg').getMusicUrl(songInfo, type, traceId)
+  getMusicUrl(songInfo, type, traceId, opts) {
+    return apis('kg').getMusicUrl(songInfo, type, traceId, opts)
   },
   getLyric(songInfo) {
     return lyric.getLyric(songInfo)

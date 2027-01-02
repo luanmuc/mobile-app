@@ -132,3 +132,59 @@ export const shouldRetryPlaybackError = (err: unknown): boolean => {
   const code = getPlaybackErrorCode(err)
   return code === 'NETWORK_ERROR' || code === 'SERVER_ERROR'
 }
+
+
+/**
+ * R180：后台升级等可取消取链请求共用的轻量取消信号（不依赖全局 AbortController）。
+ * 结构上兼容 AbortSignal 的 aborted/addEventListener/removeEventListener 子集。
+ */
+export interface PlaybackCancelSignal {
+  readonly aborted: boolean
+  addEventListener: (type: 'abort', listener: () => void, options?: { once?: boolean }) => void
+  removeEventListener: (type: 'abort', listener: () => void) => void
+}
+
+export const PLAYBACK_CANCELED_CODE = 'CANCELED' as const
+
+export const createPlaybackCancelSource = (): { signal: PlaybackCancelSignal, cancel: () => void } => {
+  let aborted = false
+  const listeners = new Map<() => void, () => void>()
+  const signal: PlaybackCancelSignal = {
+    get aborted() { return aborted },
+    addEventListener(_type, listener, options) {
+      if (aborted) {
+        try { listener() } catch {}
+        return
+      }
+      const wrapped = options?.once
+        ? () => { listeners.delete(listener); listener() }
+        : listener
+      listeners.set(listener, wrapped)
+    },
+    removeEventListener(_type, listener) {
+      listeners.delete(listener)
+    },
+  }
+  const cancel = () => {
+    if (aborted) return
+    aborted = true
+    const pending = Array.from(listeners.values())
+    listeners.clear()
+    for (const listener of pending) {
+      try { listener() } catch {}
+    }
+  }
+  return { signal, cancel }
+}
+
+export const createPlaybackCanceledError = (): Error & { code: typeof PLAYBACK_CANCELED_CODE } => {
+  const error = new Error(`${PLAYBACK_CANCELED_CODE}: 请求已取消`) as Error & { code: typeof PLAYBACK_CANCELED_CODE }
+  error.code = PLAYBACK_CANCELED_CODE
+  return error
+}
+
+export const isPlaybackCanceledError = (err: unknown): boolean => getPlaybackErrorCode(err) === PLAYBACK_CANCELED_CODE
+
+export const throwIfPlaybackCanceled = (signal?: PlaybackCancelSignal): void => {
+  if (signal?.aborted) throw createPlaybackCanceledError()
+}

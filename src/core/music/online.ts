@@ -9,7 +9,7 @@ import {
 } from '@/utils/data'
 import { updateListMusics } from '@/core/list'
 import settingState from '@/store/setting/state'
-import { createSourceDisabledError, isPlayableCandidate } from './playbackGuard'
+import { createSourceDisabledError, isPlayableCandidate, throwIfPlaybackCanceled, type PlaybackCancelSignal } from './playbackGuard'
 import { isPlaybackSourceEnabled } from '@/config/sourceAvailability'
 import { isUnlocked } from '@/core/license'
 
@@ -155,7 +155,7 @@ const showLicenseModalThrottled = () => {
   void import('@/navigation').then(({ showLicenseModal }) => { showLicenseModal() }).catch(() => {})
 }
 
-export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSource = true, onToggleSource = () => {}, onQuality = () => {}, onSource = () => {}, onFragment = () => {}, recordPlay = true, context, onDeliveryMeta }: {
+export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSource = true, onToggleSource = () => {}, onQuality = () => {}, onSource = () => {}, onFragment = () => {}, recordPlay = true, context, onDeliveryMeta, waitForExactMs, forUpgrade = false, signal }: {
   musicInfo: LX.Music.MusicInfoOnline
   quality?: LX.Quality
   isRefresh: boolean
@@ -169,7 +169,14 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   context?: HealthContext
   /** R170/R171：向预取器回报交付元信息（过期时间/验真/是否片段/实际档位），用于按需刷新与内存交接 */
   onDeliveryMeta?: (meta: MusicDeliveryMeta) => void
+  /** R179：后台自动升级高音质时传给音源仓的精确档等待窗口（毫秒）；普通播放不传，保持秒播 */
+  waitForExactMs?: number
+  /** R179：后台升级请求不写下一曲预取交接、不重复记 App 侧 preload 账 */
+  forUpgrade?: boolean
+  /** R180：可取消信号（后台升级切歌/停止/暂停时中止并通知源仓 cancelMusicUrl） */
+  signal?: PlaybackCancelSignal
 }): Promise<string> => {
+  throwIfPlaybackCanceled(signal)
   // 离线授权门禁（v1.9.4-b4）：取在线播放链是「这首能不能出声」的唯一出口，
   // 放在最前面是为了连原生平台（kw/kg/tx 等内置 SDK）和 URL 缓存一起挡住——
   // 只在脚本加载处设卡，未授权用户仍能靠内置 SDK 直接播放。
@@ -177,6 +184,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
     showLicenseModalThrottled()
     throw Object.assign(new Error('未授权：本机尚未激活，请到「设置 → 关于 → 本机授权」输入激活码'), { code: 'LICENSE' })
   }
+  throwIfPlaybackCanceled(signal)
   // R89：au 默认关闭。这里先于 URL 缓存/音质降级拦掉，历史/收藏里的 au 曲目不会复用旧链。
   if (!isPlaybackSourceEnabled(musicInfo.source)) throw createSourceDisabledError(musicInfo.source)
   // if (!musicInfo._types[type]) {
@@ -355,7 +363,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
   // 2.4：一次播放一个 traceId；换源候选复用同一个，串起源侧多次取链事件
   log.diagnose(`[播放诊断] 获取链接开始: 歌=${musicInfo.name} 源=${musicInfo.source} 音质=${targetQuality} 刷新=${isRefresh} trace=${traceId}`)
   // b70 诊断：兜底超时——防止任何链路异常导致 promise 永不 settle（无限 00:00），25s 强制失败并打点
-  const urlPromise = handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache, subSource, subSourceName, sourcePlatform, fragment, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false, attempts, expiresAt = 0, verified = true, cacheable = true }) => {
+  const urlPromise = handleGetOnlineMusicUrl({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId, signal, ...(waitForExactMs && waitForExactMs > 0 ? { waitForExactMs } : {}) }).then(({ url, quality: targetQuality, musicInfo: targetMusicInfo, isFromCache, subSource, subSourceName, sourcePlatform, fragment, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false, attempts, expiresAt = 0, verified = true, cacheable = true }) => {
     if (requestSettled) {
       log.diagnose(`[播放诊断] 链接获取晚到成功已丢弃: 歌=${musicInfo.name} 耗时=${Date.now() - startTs}ms trace=${traceId}`)
       return url
@@ -381,7 +389,7 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
       subSourceName,
       sourcePlatform,
     }
-    if (!recordPlay) savePrefetchHandoff(musicInfo, deliveryMeta)
+    if (!recordPlay && !forUpgrade) savePrefetchHandoff(musicInfo, deliveryMeta)
     onDeliveryMeta?.(deliveryMeta)
     // R178：请求档槽位与交付档槽位都写入，并在条目里记录 quality=真实交付档。
     // 这样「设置 flac24bit → 实交付 320k」下一首冷启动请求 flac24bit 能秒命中而不是重跑整条降档链，
@@ -408,18 +416,20 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
         sourceId: subSource,
       })
     }
-    void recordPlayResult({
-      traceId,
-      platform: sourcePlatform || targetMusicInfo.source || musicInfo.source,
-      quality: targetQuality,
-      ok: true,
-      latencyMs: Date.now() - startTs,
-      sourceId: subSource,
-      fragment: fragment === true,
-      attempts,
-      recordPlay,
-      context: healthContext,
-    })
+    if (!forUpgrade) {
+      void recordPlayResult({
+        traceId,
+        platform: sourcePlatform || targetMusicInfo.source || musicInfo.source,
+        quality: targetQuality,
+        ok: true,
+        latencyMs: Date.now() - startTs,
+        sourceId: subSource,
+        fragment: fragment === true,
+        attempts,
+        recordPlay,
+        context: healthContext,
+      })
+    }
     log.diagnose(`[播放诊断] 链接获取成功: 歌=${musicInfo.name} 耗时=${Date.now() - startTs}ms 缓存=${isFromCache} 请求档=${requestedQuality} 实际档=${targetQuality} 子源=${subSourceName || subSource || '无'} 片段=${fragment ? '是' : '否'} 低码率=${lowBitrate ? '是' : '否'} 置信=${qualityConfidence} 起跑档压制=${qualityCeilingApplied ? '是' : '否'} trace=${traceId} attempts=${attempts ? JSON.stringify(attempts) : '无'}`)
     return url
   })
@@ -438,18 +448,20 @@ export const getMusicUrl = async({ musicInfo, quality, isRefresh, allowToggleSou
     // 优先错误对象自带的 sourceId / detail[0].source；都取不到才退回 platform。
     const errAny = err as { code?: string, sourceId?: string, detail?: Array<{ source?: string }> } | null
     const failureSourceId = errAny?.sourceId ?? errAny?.detail?.[0]?.source
-    void recordPlayResult({
-      traceId,
-      platform: musicInfo.source,
-      quality: targetQuality,
-      ok: false,
-      code: errAny?.code ?? (codeMatch ? codeMatch[1] : 'PLAY_FAIL'),
-      latencyMs: Date.now() - startTs,
-      sourceId: failureSourceId,
-      attempts: errAttempts,
-      recordPlay,
-      context: context ?? (recordPlay ? (isRefresh ? 'refresh' : 'user') : 'preload'),
-    })
+    if (!forUpgrade) {
+      void recordPlayResult({
+        traceId,
+        platform: musicInfo.source,
+        quality: targetQuality,
+        ok: false,
+        code: errAny?.code ?? (codeMatch ? codeMatch[1] : 'PLAY_FAIL'),
+        latencyMs: Date.now() - startTs,
+        sourceId: failureSourceId,
+        attempts: errAttempts,
+        recordPlay,
+        context: context ?? (recordPlay ? (isRefresh ? 'refresh' : 'user') : 'preload'),
+      })
+    }
     log.diagnose(`[播放诊断] 链接获取失败: 歌=${musicInfo.name} 错误=${err?.message} trace=${traceId} attempts=${errAttempts ? JSON.stringify(errAttempts) : '无'}`)
     throw err
   })

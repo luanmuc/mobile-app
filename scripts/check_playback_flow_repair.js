@@ -70,6 +70,41 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
   })
 }
 
+// ---------- 1b. R180 取消信号与下一首预热优先级协调 ----------
+{
+  const guard = loadTs('src/core/music/playbackGuard.ts')
+  const priority = loadTs('src/core/player/preloadPriority.ts')
+  run('PF11 R180 取消信号可即时中止并可重复 cancel；预热在飞时升级等待 idle', async() => {
+    const { signal, cancel } = guard.createPlaybackCancelSource()
+    let hits = 0
+    signal.addEventListener('abort', () => { hits++ })
+    assert.strictEqual(signal.aborted, false)
+    cancel(); cancel()
+    assert.strictEqual(signal.aborted, true)
+    assert.strictEqual(hits, 1, '重复 cancel 只触发一次中止回调')
+    assert.throws(() => guard.throwIfPlaybackCanceled(signal), (e) => e && e.code === 'CANCELED')
+    assert.strictEqual(guard.isPlaybackCanceledError({ code: 'CANCELED', message: 'CANCELED: x' }), true)
+
+    assert.strictEqual(priority.isNextTrackPreloadBusy(), false)
+    priority.beginNextTrackPreload()
+    assert.strictEqual(priority.isNextTrackPreloadBusy(), true)
+    let idle = false
+    const waiting = priority.waitForNextTrackPreloadIdle().then(() => { idle = true })
+    await flush(2)
+    assert.strictEqual(idle, false, '预热在飞时后台升级必须继续等待')
+    priority.finishNextTrackPreload()
+    await waiting
+    assert.strictEqual(idle, true, '预热结束后应唤醒后台升级')
+    assert.strictEqual(priority.isNextTrackPreloadBusy(), false)
+    const c1 = priority.getNextTrackPreloadCycle()
+    priority.beginNextTrackPreload(); priority.beginNextTrackPreload()
+    priority.finishNextTrackPreload()
+    assert.strictEqual(priority.isNextTrackPreloadBusy(), true, '并发预热未全部结束仍视为忙')
+    priority.finishNextTrackPreload()
+    assert.ok(priority.getNextTrackPreloadCycle() > c1)
+  })
+}
+
 // ---------- 2. URL 缓存 TTL / 停用清理 ----------
 {
   const store = new Map()

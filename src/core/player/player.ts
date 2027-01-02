@@ -3,7 +3,7 @@ import { withTrackChangeFade, withResumeFade } from '@/core/player/volumeFade'
 import { applyEqualizer } from '@/core/player/equalizer'
 import { syncNotificationRepeatMode } from '@/core/player/repeatMode'
 import { syncLyricButtonByState } from '@/core/desktopLyric'
-import { isInitialized, initial as playerInitial, isEmpty, setPause, setPlay, setResource, setStop, initTrackInfo } from '@/plugins/player'
+import { isInitialized, initial as playerInitial, isEmpty, setPause, setPlay, setResource, setStop, initTrackInfo, getPosition } from '@/plugins/player'
 import { logger } from '@/utils/logger'
 import {
   setStatusText,
@@ -27,6 +27,7 @@ import {
   removeTempPlayList,
 } from '@/core/player/tempPlayList'
 import { getMusicUrl, getPicPath, getLyricInfo } from '@/core/music'
+import type { MusicDeliveryMeta } from '@/core/music/online'
 import { requestMsg } from '@/utils/message'
 import { getRandom } from '@/utils/common'
 import { filterList } from './utils'
@@ -37,7 +38,8 @@ import { addListMusics, removeListMusics } from '@/core/list'
 import { addDislikeInfo } from '@/core/dislikeList'
 import { formatPlayError } from '@/core/music/utils'
 import { isPlaybackSourceEnabled } from '@/config/sourceAvailability'
-import { isRateLimitPlaybackError, shouldRetryPlaybackError } from '@/core/music/playbackGuard'
+import { createPlaybackCancelSource, isRateLimitPlaybackError, shouldRetryPlaybackError } from '@/core/music/playbackGuard'
+import { isNextTrackPreloadBusy, waitForNextTrackPreloadIdle } from '@/core/player/preloadPriority'
 
 // import { checkMusicFileAvailable } from '@renderer/utils/music'
 
@@ -84,10 +86,149 @@ const createGettingUrlId = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
 let urlRequestSeq = 0
 let fetchInFlight = false
 
+// R179：首曲/随机点歌先按秒播窗口拿到可播 URL（可能是降档），起播后后台再向音源仓要精确高音质；
+// 只有当前歌曲仍在播放且拿到更高真实档位时，才用保留进度的资源替换切回，不打断起播。
+const QUALITY_RANK: Record<string, number> = { '128k': 1, '192k': 2, '320k': 3, flac: 4, wav: 5, ape: 5, flac24bit: 6 }
+const qualityRankOf = (quality?: string) => QUALITY_RANK[String(quality ?? '').toLowerCase()] ?? 0
+const UPGRADE_WAIT_MS = 4500
+// R180：起播后 300ms 再发起后台升级（先在 playerPlaying 触发下一首预热；若预热仍在飞则继续让路）。
+const UPGRADE_START_DELAY_MS = 300
+let upgradeTimer: number | null = null
+let upgradeGeneration = 0
+let activeUpgradeCancel: (() => void) | null = null
+interface PendingQualityUpgrade {
+  musicInfo: LX.Music.MusicInfoOnline
+  requestedQuality: LX.Quality
+  deliveredQuality: LX.Quality
+  requestId: number
+}
+let pendingUpgrade: PendingQualityUpgrade | null = null
+const cancelPendingUpgrade = () => {
+  upgradeGeneration++
+  if (upgradeTimer != null) {
+    BackgroundTimer.clearTimeout(upgradeTimer)
+    upgradeTimer = null
+  }
+  if (activeUpgradeCancel) {
+    const cancel = activeUpgradeCancel
+    activeUpgradeCancel = null
+    try { cancel() } catch {}
+  }
+}
+const isOnlineMusicInfo = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem): musicInfo is LX.Music.MusicInfoOnline => {
+  if (!('source' in musicInfo) || (musicInfo as { source?: string }).source === 'local') return false
+  return !('progress' in musicInfo)
+}
+const armUpgradeTimer = (task: PendingQualityUpgrade, delay = UPGRADE_START_DELAY_MS) => {
+  if (upgradeTimer != null) return
+  const generation = upgradeGeneration
+  upgradeTimer = BackgroundTimer.setTimeout(() => {
+    upgradeTimer = null
+    if (generation !== upgradeGeneration || task.requestId !== urlRequestSeq || pendingUpgrade !== task) return
+    if (global.lx.isPlayedStop) return
+    if (!playerState.isPlay) {
+      // 刚恢复播放时 isPlay 可能尚未同步；暂停/切歌会递增代际，因此这里只重挂定时器等状态就绪。
+      armUpgradeTimer(task, 350)
+      return
+    }
+    const current = playerState.playMusicInfo.musicInfo
+    if (!current || current.id !== task.musicInfo.id) return
+    void tryUpgradeMusicQuality(task, generation)
+  }, delay)
+}
+const tryUpgradeMusicQuality = async(task: PendingQualityUpgrade, generation: number) => {
+  let upgradeMeta: MusicDeliveryMeta | null = null
+  const cancelSource = createPlaybackCancelSource()
+  activeUpgradeCancel = cancelSource.cancel
+  const startedAt = Date.now()
+  try {
+    // R180：下一首预热优先——预热请求还在飞时先让路，避免抢源仓单源并发/限流额度；
+    // 切歌/停止/暂停会递增 generation，等待结束后再校验代际，不再发请求。
+    if (isNextTrackPreloadBusy()) {
+      logger.info('Player', `下一首预热进行中，当前歌曲后台升级延后: ${task.musicInfo.name}`)
+      await waitForNextTrackPreloadIdle()
+      if (generation !== upgradeGeneration || task.requestId !== urlRequestSeq) return
+    }
+    if (generation !== upgradeGeneration || task.requestId !== urlRequestSeq) return
+    if (global.lx.isPlayedStop || !playerState.isPlay) return
+    logger.info('Player', `后台升级开始: ${task.musicInfo.name} 目标=${task.requestedQuality} 当前=${task.deliveredQuality}`)
+    const url = await getMusicUrl({
+      musicInfo: task.musicInfo,
+      quality: task.requestedQuality,
+      isRefresh: true,
+      allowToggleSource: false,
+      recordPlay: false,
+      forUpgrade: true,
+      waitForExactMs: UPGRADE_WAIT_MS,
+      signal: cancelSource.signal,
+      onDeliveryMeta(meta) { upgradeMeta = meta },
+    })
+    if (generation !== upgradeGeneration || task.requestId !== urlRequestSeq) return
+    if (pendingUpgrade === task) pendingUpgrade = null
+    if (!url || !upgradeMeta) return
+    if (global.lx.isPlayedStop) return
+    const meta = upgradeMeta as MusicDeliveryMeta
+    if (qualityRankOf(meta.quality) <= qualityRankOf(task.deliveredQuality)) return
+    if (meta.fragment) return
+    const current = playerState.playMusicInfo.musicInfo
+    if (!current || current.id !== task.musicInfo.id) return
+    if (!playerState.isPlay) return
+    const nowPosition = await getPosition().catch(() => 0)
+    if (generation !== upgradeGeneration || task.requestId !== urlRequestSeq) return
+    if (!playerState.isPlay) return
+    const position = nowPosition > 0 ? nowPosition : playerState.progress.nowPlayTime
+    playerActions.setPlayQuality(meta.quality)
+    playerActions.setPlayLowBitrate(meta.lowBitrate)
+    playerActions.setPlayQualityConfidence(meta.qualityConfidence ?? 'unknown')
+    const hasUpgradeSource = (meta.subSource?.length ?? 0) > 0 || (meta.sourcePlatform?.length ?? 0) > 0
+    const upgradeSource = hasUpgradeSource
+      ? { id: meta.subSource ?? '', name: meta.subSourceName ?? meta.subSource ?? '', platform: meta.sourcePlatform ?? '', fragment: meta.fragment, lowBitrate: meta.lowBitrate, qualityConfidence: meta.qualityConfidence }
+      : null
+    playerActions.setPlaySource(upgradeSource)
+    logger.info('Player', `后台自动升级音质: ${task.musicInfo.name} ${task.deliveredQuality} -> ${meta.quality} 耗时=${Date.now() - startedAt}ms`)
+    setResource(task.musicInfo, url, position, true)
+  } catch (err: unknown) {
+    if (generation !== upgradeGeneration || task.requestId !== urlRequestSeq) return
+    if (pendingUpgrade === task) pendingUpgrade = null
+    logger.warn('Player', '后台升级高音质失败(保持当前播放): ' + (err instanceof Error ? err.message : String(err)))
+  } finally {
+    if (activeUpgradeCancel === cancelSource.cancel) activeUpgradeCancel = null
+  }
+}
+const scheduleQualityUpgrade = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, requestId: number, meta: MusicDeliveryMeta) => {
+  cancelPendingUpgrade()
+  pendingUpgrade = null
+  if (!isOnlineMusicInfo(musicInfo)) return
+  if (meta.fragment) return
+  const requestedQuality = meta.requestedQuality
+  const deliveredQuality = meta.quality
+  if (qualityRankOf(requestedQuality) <= qualityRankOf(deliveredQuality)) return
+  const task: PendingQualityUpgrade = { musicInfo, requestedQuality, deliveredQuality, requestId }
+  pendingUpgrade = task
+  armUpgradeTimer(task)
+}
+// 暂停只清定时器不丢任务；恢复播放时若仍是同一首且未取消（切歌/停止会清空）则继续后台升级。
+const resumePendingUpgrade = () => {
+  const task = pendingUpgrade
+  if (!task) return
+  if (task.requestId !== urlRequestSeq || global.lx.isPlayedStop) {
+    pendingUpgrade = null
+    return
+  }
+  const current = playerState.playMusicInfo.musicInfo
+  if (!current || current.id !== task.musicInfo.id) {
+    pendingUpgrade = null
+    return
+  }
+  armUpgradeTimer(task)
+}
+
 const invalidatePendingUrlRequest = () => {
   urlRequestSeq++
   fetchInFlight = false
   if (cancelDelayRetry) cancelDelayRetry()
+  cancelPendingUpgrade()
+  pendingUpgrade = null
   global.lx.gettingUrlId = ''
 }
 
@@ -101,7 +242,7 @@ const cancelPendingUrlRequest = () => {
 }
 
 let cancelDelayRetry: (() => void) | null = null
-const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, requestId = urlRequestSeq): Promise<string | null> => {
+const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, requestId = urlRequestSeq, onDelivery?: (meta: MusicDeliveryMeta) => void): Promise<string | null> => {
   return new Promise<string | null>((resolve, reject) => {
     const time = getRandom(2, 6)
     setStatusText(global.i18n.t('player__getting_url_delay_retry', { time }))
@@ -111,7 +252,7 @@ const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, i
         resolve(null)
         return
       }
-      getMusicPlayUrl(musicInfo, isRefresh, true, requestId).then((result) => {
+      getMusicPlayUrl(musicInfo, isRefresh, true, requestId, onDelivery).then((result) => {
         resolve(result)
       }).catch(async(err: any) => {
         reject(err)
@@ -125,7 +266,7 @@ const delayRetry = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, i
   })
 }
 
-const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false, requestId = urlRequestSeq): Promise<string | null> => {
+const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListItem, isRefresh = false, isRetryed = false, requestId = urlRequestSeq, onDelivery?: (meta: MusicDeliveryMeta) => void): Promise<string | null> => {
   // this.musicInfo.url = await getMusicPlayUrl(targetSong, type)
   setStatusText(global.i18n.t('player__getting_url'))
   addLoadTimeout()
@@ -163,6 +304,7 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
       if (global.lx.isPlayedStop || !isCurrentRequest()) return
       setStatusText(global.i18n.t('toggle_source_try'))
     },
+    onDeliveryMeta: onDelivery,
   }).then(url => {
     clearTimeout(hintTimer)
     if (global.lx.isPlayedStop || !isCurrentRequest()) return null
@@ -193,10 +335,10 @@ const getMusicPlayUrl = async(musicInfo: LX.Music.MusicInfo | LX.Download.ListIt
     // 限流：最多延迟重试一次，避免“服务器繁忙”无限递归。
     if (isRateLimitPlaybackError(err)) {
       if (isRetryed) throw err
-      return delayRetry(musicInfo, isRefresh, requestId)
+      return delayRetry(musicInfo, isRefresh, requestId, onDelivery)
     }
     // 仅网络/服务端瞬时错误立刻再试一次；超时/预算耗尽/确定性失败直接抛给上层。
-    if (!isRetryed && shouldRetryPlaybackError(err)) return getMusicPlayUrl(musicInfo, isRefresh, true, requestId)
+    if (!isRetryed && shouldRetryPlaybackError(err)) return getMusicPlayUrl(musicInfo, isRefresh, true, requestId, onDelivery)
 
     throw err
   })
@@ -212,13 +354,17 @@ export const setMusicUrl = (musicInfo: LX.Music.MusicInfo | LX.Download.ListItem
   if (cancelDelayRetry) cancelDelayRetry()
   const requestId = ++urlRequestSeq
   fetchInFlight = true
+  cancelPendingUpgrade()
+  pendingUpgrade = null
+  let deliveryMeta: MusicDeliveryMeta | null = null
   global.lx.gettingUrlId = createGettingUrlId(musicInfo)
-  void getMusicPlayUrl(musicInfo, isRefresh, false, requestId).then((url) => {
+  void getMusicPlayUrl(musicInfo, isRefresh, false, requestId, (meta) => { deliveryMeta = meta }).then((url) => {
     if (requestId !== urlRequestSeq) return
     if (!url) return
     clearDelayNextTimeout()
     // R165：切换音质重取当前歌曲时保留原进度，并按刷新前是否正在播放决定起播/保持暂停
     setResource(musicInfo, url, playerState.progress.nowPlayTime, resumePlay !== false)
+    if (deliveryMeta && resumePlay !== false) scheduleQualityUpgrade(musicInfo, requestId, deliveryMeta)
   }).catch((err: any) => {
     if (requestId !== urlRequestSeq) return
     // v4.0：音源失败原因友好化（原为 err.message 大段英文技术细节；诊断链走 log.diagnose）
@@ -744,7 +890,9 @@ export const play = () => {
     }
     return
   }
-  void withResumeFade(getFadeMs(), getFadeTargetVolume(), setPlay)
+  void withResumeFade(getFadeMs(), getFadeTargetVolume(), setPlay).then(() => {
+    resumePendingUpgrade()
+  })
 }
 
 /**
@@ -753,6 +901,7 @@ export const play = () => {
 export const pause = async() => {
   clearPlaybackTimers()
   cancelPendingUrlRequest()
+  cancelPendingUpgrade()
   await setPause()
 }
 

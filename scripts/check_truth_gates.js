@@ -379,6 +379,54 @@ try {
   else P('G28', `${ids.length} 套定制主题背景图（播放栏/侧边栏/播放页/设置页）与分界面遮罩浓度、独立主题设置页、主题选择页 ${ids.length + 1} 张缩略图：配置/资源/构建映射/页面接入一致`)
 } catch (e) { S('G28', e.message) }
 
+
+// G29 R179 秒播 + 后台自动升级高音质（首曲先拿可播候选，播放中后台重取精确档并保留进度切回）
+try {
+  const playerTs = rd('src/core/player/player.ts')
+  const onlineTs = rd('src/core/music/online.ts')
+  const musicIndex = rd('src/core/music/index.ts')
+  const musicUtils = rd('src/core/music/utils.ts')
+  const userApi = rd('src/core/init/userApi/index.ts')
+  const kwSdk = rd('src/utils/musicSdk/kw/index.js')
+  const bad = [
+    /UPGRADE_WAIT_MS = 4500/.test(playerTs) ? '' : 'player.ts 缺少后台升级等待窗口 UPGRADE_WAIT_MS=4500',
+    /waitForExactMs: UPGRADE_WAIT_MS/.test(playerTs) && /forUpgrade: true/.test(playerTs) && /allowToggleSource: false/.test(playerTs) ? '' : 'player.ts 后台升级请求未携带 waitForExactMs/forUpgrade/allowToggleSource:false',
+    /scheduleQualityUpgrade/.test(playerTs) && /qualityRankOf\(requestedQuality\) <= qualityRankOf\(deliveredQuality\)/.test(playerTs) ? '' : 'player.ts 未仅在实交付低于请求档时调度后台升级',
+    /setResource\((?:task\.)?musicInfo, url, position, true\)/.test(playerTs) && /playerActions\.setPlayQuality\(meta\.quality\)/.test(playerTs) && /getPosition\(\)/.test(playerTs) ? '' : 'player.ts 后台升级未保留进度替换资源或未同步真实档位标签',
+    /cancelPendingUpgrade\(\)/.test(playerTs) && /generation !== upgradeGeneration \|\| (?:task\.)?requestId !== urlRequestSeq/.test(playerTs) ? '' : 'player.ts 切歌/暂停/停止未取消后台升级或缺少代际校验',
+    /resumePendingUpgrade/.test(playerTs) && /pendingUpgrade/.test(playerTs) && /armUpgradeTimer/.test(playerTs) ? '' : 'player.ts 暂停恢复后未继续挂起同一首歌的后台升级任务',
+    /waitForExactMs/.test(onlineTs) && /forUpgrade = false/.test(onlineTs) && /!recordPlay && !forUpgrade/.test(onlineTs) ? '' : 'online.ts 未隔离后台升级的预取交接/记账',
+    /waitForExactMs/.test(musicIndex) && /waitForExactMs/.test(musicUtils) && /waitForExactMs/.test(userApi) && /getMusicUrl\(songInfo, type, traceId, opts\)/.test(kwSdk) ? '' : '取链链路未透传 waitForExactMs 到音源请求载荷',
+    /waitForExactMs: Number\(opts\.waitForExactMs\)/.test(userApi) ? '' : 'userApi 载荷未透传 waitForExactMs',
+  ].filter(Boolean)
+  if (bad.length) F('G29', bad.join('；'))
+  else P('G29', 'R179 秒播恢复 + 后台高音质自动升级：请求参数透传、仅降档触发、保留进度替换、切歌/暂停代际取消、预取交接隔离')
+} catch (e) { S('G29', e.message) }
+
+// G30 R180 后台升级取消链路 + 下一首预热优先 + 启动延迟 300ms
+try {
+  const playerTs = rd('src/core/player/player.ts')
+  const onlineTs = rd('src/core/music/online.ts')
+  const musicIndex = rd('src/core/music/index.ts')
+  const musicUtils = rd('src/core/music/utils.ts')
+  const preloadTs = rd('src/core/init/player/preloadNextMusic.ts')
+  const priorityTs = rd('src/core/player/preloadPriority.ts')
+  const guardTs = rd('src/core/music/playbackGuard.ts')
+  const bad = [
+    /UPGRADE_START_DELAY_MS = 300/.test(playerTs) && /delay = UPGRADE_START_DELAY_MS/.test(playerTs) ? '' : 'player.ts 后台升级启动延迟未收敛为 300ms 常量',
+    /createPlaybackCancelSource/.test(playerTs) && /signal: cancelSource\.signal/.test(playerTs) && /activeUpgradeCancel/.test(playerTs) && /activeUpgradeCancel = cancelSource\.cancel/.test(playerTs) ? '' : 'player.ts 后台升级未接入可取消信号',
+    /isNextTrackPreloadBusy/.test(playerTs) && /waitForNextTrackPreloadIdle/.test(playerTs) && /下一首预热进行中/.test(playerTs) ? '' : 'player.ts 后台升级未让路给在飞的下一首预热',
+    /beginNextTrackPreload/.test(preloadTs) && /finishNextTrackPreload/.test(preloadTs) ? '' : 'preloadNextMusic.ts 未向预热优先级协调器登记在飞状态',
+    /waitForNextTrackPreloadIdle/.test(priorityTs) && /idleWaiters/.test(priorityTs) && /isNextTrackPreloadBusy/.test(priorityTs) ? '' : 'preloadPriority.ts 缺少预热忙/idle 等待实现',
+    /createPlaybackCancelSource/.test(guardTs) && /createPlaybackCanceledError/.test(guardTs) && /throwIfPlaybackCanceled/.test(guardTs) ? '' : 'playbackGuard.ts 缺少 R180 取消信号/取消错误',
+    /PlaybackCancelSignal/.test(onlineTs) && /throwIfPlaybackCanceled\(signal\)/.test(onlineTs) && /handleGetOnlineMusicUrl\(\{[^}]*signal/s.test(onlineTs) ? '' : 'online.ts 未透传 signal 到取链入口',
+    /signal\?: PlaybackCancelSignal/.test(musicIndex) && /signal\?: PlaybackCancelSignal/.test(musicUtils) ? '' : 'music/index.ts 或 music/utils.ts 未声明 signal 参数',
+    /signal\.addEventListener\('abort', onAbort\)/.test(musicUtils) && /cancelPrimaryRequest\?\.\(\)/.test(musicUtils) && /createPlaybackCanceledError\(\)/.test(musicUtils) ? '' : 'utils.ts 中止信号未联动 canceleFn/返回 CANCELED',
+  ].filter(Boolean)
+  if (bad.length) F('G30', bad.join('；'))
+  else P('G30', 'R180 后台升级取消链路 + 下一首预热优先 + 300ms 启动延迟：App 全链 signal 透传、canceleFn 中止、预热协调器登记完整')
+} catch (e) { S('G30', e.message) }
+
 console.log(red ? `\n❌ 口径门禁：${red} 条不一致` : '\n✅ 口径门禁：全部一致')
 if (require.main === module) process.exit(red ? 1 : 0)
 module.exports = { main: () => red }

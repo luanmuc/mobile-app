@@ -3,6 +3,8 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R180（2027-01-02，本地待推送；音源仓 v10.20.0）**：随机点歌秒播再优化——源仓 `20-race-first` 首批 ID 主源优先、搜索+降档等待 300ms、rank 提升按首候选重算窗口、结算日志，`suyinKuwo` 内层 1 字节 Range 1200ms 预筛，刚验真 exact 缓存 60s 免重探；App 后台升级接入可取消链路（`playbackGuard` 取消源、`music/index→online→utils` 透传 signal、abort 调 `canceleFn` 并返回 `CANCELED`、不落入换源），`preloadPriority` 协调下一首预热优先（升级等预热 idle），`UPGRADE_START_DELAY_MS` 700→300ms 并补开始/耗时日志；`check_truth_gates` 新增 G30、`check_playback_flow_repair` 新增 PF11（13/0）、`check_quality_request_runtime` 新增 P1-CANCEL（13/0）；新增 TS 文件 `src/core/player/preloadPriority.ts`，TS/TSX 523→**524**；台账 6b 1350→**1355**（计数型 543→**544**、非计数型 807→**811**），6c 51 脚本 / 807→**811** 条。回归：`tsc --noEmit`、改动 ESLint、`check_truth_gates`（G11 更新 524 后全一致）、`check_playback_flow_repair` 13/0、`check_quality_request_runtime` 13/0、`npm run preflight`、`check_docs_consistency`、`check_assertion_ledger --quick`；源仓 `r165-quality-flow` 11/0、`npm test` 74 脚本。
+> - **R179（2027-01-02，本地待推送；音源仓 v10.19.4）**：恢复手动随机点歌秒播 + 播放中后台自动升级高音质——源仓 `20-race-first` 撤回 v10.18.0 无限等慢主源，恢复 `raceMatchWaitMs`（600ms）有界窗口；新增可选 `info.waitForExactMs` 后台严格升级参数（≤8s、`strictQuality` 不跨平台、单飞键 `|strict`）；App `player.ts` 起播后 700ms 后台请求精确档（4500ms 窗口），仅降档且仍在播当前歌时用 `getPosition()` 保留进度 `setResource` 替换并同步真实档位/子源/置信度；暂停只清定时器不丢任务、恢复同一首继续升级，切歌/停止/失败静默清空或保持当前播放；`online.ts` 隔离升级请求不写预取交接/不记 preload 账；`core/music/index.ts`→`utils.ts`→平台 SDK→`userApi` 载荷透传 `waitForExactMs`；`check_truth_gates` 新增 G29。回归：源仓 `r165-quality-flow` 7/0、`npm test` 74 脚本；App `tsc --noEmit`、改动 ESLint、`check_truth_gates`、`check_playback_flow_repair` 12/0、`npm run preflight` 57/0 · 77.5s。
 > - **R178（2027-01-02，已推送并发布 v1.9.5-b9；音源仓 v10.19.3）**：试听版回潮 + 首曲卡顿修复与上游播放机制对照审计——`online.ts` 丢弃 `fragment=true` 的预取交接；下载页「下载设置」卡取消空列表 `defaultExpanded`、默认自动收起（点击标题/「展开」才展开）；默认音质恢复 `flac` 并新增 v2.7 迁移（仅修复仍为 R172 强制 flac24bit 的用户）；缓存条目新增 `quality` 真实交付档、`getMusicUrlEntry` 按交付档回传与读子源、`online.ts`/`utils.ts` 双槽写入；新增 `docs/PLAYBACK_MECHANISM_AUDIT.md`（上游 v1.9.5 对照 9 项偏离 + 1 项源仓跨平台错误归因修复）；`check_playback_flow_repair` 11→12 项、G28 增默认音质/下载默认值/v2.7/下载设置默认折叠断言；实测 `npm run preflight` **57/0 · 132.0s**、`check_playback_flow_repair` 12/0、`tsc --noEmit` 通过、`check_truth_gates` 全一致、`check_docs_consistency` 20 篇通过、`check_assertion_ledger --quick` 50 一致/0 漂移（1350/实测 1266，3 快速跳过）；台账合计 1350（计数型 543、非计数型 807），TS/TSX 523、三语 1048、脚本 58 不变。**已推送（`7ff26540`）并发布 v1.9.5-b9**（Build run `53254766644` success，自动版本提交 `b17943ac`，5 个 ABI APK 直链均 HTTP 200）；配套音源仓 v10.19.3 已推送（`b7f5c9d`，签名 manifest `a71f652`，CI run `53253126302` success）。
 > - **R177（2027-01-02，已推送并发布 v1.9.5-b8）**：下一曲预取保持“单目标、不整表预取”，补齐队列/设置变更失效——`preloadNextMusic.ts` 监听 `global.list_event`（overwrite/add/update_position/remove/move/clear/update/remove/data_overwrite）按 `playInfo.playerListId` 命中当前播放列表即重置预取并清随机下一首；监听 `playTempPlayListChanged` 仅稍后播放队首目标变化时重置；“稍后播放”队首不变不打断；`configUpdated` 对 `player.togglePlayMethod` 总是清随机下一首、对 `player.playQuality`/`common.apiSource` 重置预取；handoff 仍按歌曲 id+档位 TTL 消费不整体清空；`check_playback_flow_repair` 仍 11 项（PF10 追加 R177 断言）；实测 `preflight` **57/0（129.4s）**、`check_playback_flow_repair` 11/0、`tsc --noEmit` 通过、改动 ESLint 0 error、`check_truth_gates` 全一致、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致/0 漂移（1348/1264，3 快速跳过）；计数不变（TS/TSX 523、三语 1048、脚本 58）。**已推送（`b72a34a8`）并发布 v1.9.5-b8**（Build run `53241820945` success，自动版本提交 `2ffdcfe9`，5 个 ABI APK 直链均 HTTP 200）。
 > - **R175（2027-01-02，已推送并发布 v1.9.5-b6）**：升级推送与激活码绑定（默认全部拒绝）——新增签名升级策略 `licensing/upgrades.json`（`LXUPG1`，`defaultAllow=false` 强制，默认列表 `allowLicenses/allowDevices` + 单版本 `releases[].allow/deny` 覆盖，优先级：未激活/吊销/过期拒绝 > 全局 deny > 单版本 deny > 默认列表/单版本 allow > 默认拒绝）；App 新增 `src/core/license/upgrade.ts` 拉取验签/缓存/seq 防回滚/门禁，`checkUpdate` 与 `downloadUpdate`/`downloadNewVersion` 双判定，未授权不弹更新并按已是最新处理，启动自动检查等待吊销清单刷新；CLI 新增 `upgrade list|allow|deny|remove|publish`（支持 `--id/--name/--device/--version`，已吊销/过期不可加白，名称展示与幂等），`.github/workflows/release.yml` 将 `licensing/**` 加入 `paths-ignore`；更新 `licensing/README.md`、`docs/LICENSE_SYSTEM.md`、`README.md`、`KNOWN_ISSUES.md`、`AUDIT_PLAN.md`、`STRESS_PLAN.md`、`CUSTOM_CHANGELOG.md`；测试 `selftest` **45/45**（+12 升级策略断言）、`check_license_system` **12/0**（L11 CLI 全流程 + L12 App 接入）、`check_license_stress` **19/0**（LS19 大策略/默认拒绝不可绕过）；TS/TSX 522→**523**（新增 `upgrade.ts`）、三语仍 1048、脚本仍 58、6b 1344→**1348**（计数型 542、非计数型 806）、6c 51 脚本 / 803→**806** 条。
@@ -95,7 +97,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1048 键**、TS/TSX **523 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1350 条 = 计数型 543（文件 523 + 文档 20）+ 非计数型断言 807 条**（6c 逐 ID 实算 51 脚本 / 807 条），算式 `1350 − 543 = 807` 自洽
+> - 硬数字：三语各 **1048 键**、TS/TSX **524 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1355 条 = 计数型 544（文件 524 + 文档 20）+ 非计数型断言 811 条**（6c 逐 ID 实算 51 脚本 / 811 条），算式 `1355 − 544 = 811` 自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -183,7 +185,7 @@
 
 | 定制功能 | 关键位置 | 守的脚本/断言 | 状态 |
 |---|---|---|---|
-| 音质优先播放（请求档/真实标签/下载档/缓存版本/置信度/片段语义） | `core/music/utils.ts`、`online.ts`、`downloadManager.ts`、`utils/data.ts` | `check_quality_request_runtime` 12/0 | ✅ |
+| 音质优先播放（请求档/真实标签/下载档/缓存版本/置信度/片段语义） | `core/music/utils.ts`、`online.ts`、`downloadManager.ts`、`utils/data.ts` | `check_quality_request_runtime` 13/0 | ✅ |
 | 音源健康面板（4 主状态+reason、质量矩阵、趋势数据链、配置、异常、一行 4 按钮 + 导出诊断） | `healthStatus.ts`、`Health.tsx` | `check_health_state_v2` 7/0、`check_health_ui_mapping` 16/0、`check_health_anomaly_v2` 8/0 | ✅ |
 | 音源健康本地诊断（采样加权/失败归因/窗口覆盖/证据展开/脱敏） | `healthDiagnostics.ts`、`healthLog.ts` | `check_health_diagnostics` 60/0、`check_health_diagnostics_deep` 51/0、`check_health_diagnostics_view` 25/0 | ✅ |
 | 音源健康事件链路（eventId 去重/traceId/脱敏） | `healthLog.ts` | `check_health_event_pipeline` 10/0 | ✅ |
@@ -255,11 +257,11 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 
 ### 6b. 全量脚本台账（58 个 `check_*.js`）
 
-> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（51 个脚本 / 801 条，ID 多重集）。
+> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（51 个脚本 / 811 条，ID 多重集）。
 
 | 脚本 | 条数 | 守什么 |
 |---|---:|---|
-| `check_ts_syntax` | 523 文件 | TS/TSX 语法 0 错误 |
+| `check_ts_syntax` | 524 文件 | TS/TSX 语法 0 错误 |
 | `check_health_diagnostics` | 60 | 健康诊断契约（窗口/归因/证据/脱敏） |
 | `check_health_diagnostics_deep` | 51 | 逐分支断言 + 10 万条压力 |
 | `check_health_diagnostics_view` | 25 | 视图模型（折叠/分组/格式化） |
@@ -283,10 +285,10 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_list_overwrite_rollback` | 5 | 歌单全量覆盖：正常路径基线 / 旧 payload 的 defaultList 忽略 / saveListMusics 失败回滚 / saveUserList 失败回滚 / 回滚自身失败时内存仍恢复 |
 | `check_flipper_stub` | 4 | release 空桩：import 全限定名 / 桩目录与 package 对齐 / 旧位置无重复类 / flipper 仅 debug 引入 |
 | `check_playback_cache_guard` | 8 | **v9.1 新增**：URL 缓存三处命中点（`online.ts:70`、`utils.ts:419`、`utils.ts:209`）必须过 `isPlayableCandidate`；判不过要 `deleteMusicUrl` 清缓存；取链结果也过 `classifyUnusableUrl`；**G7 断言 `PlaybackError` 必须清当前歌曲缓存**（否则「命中死链→失败→缓存还在」无限循环）；含负向自检 |
-| `check_playback_flow_repair` | 12 | **2026-12-26 播放全流程审计修复回归（PF1~PF10）+ R165 PF4b + R170 PF10 两段预取 + R178**：错误码/限流/瞬时错误分类（只重试 NETWORK_ERROR/SERVER_ERROR 一次，确定性/超时/预算错误不重试）；URL 缓存带时间戳+高/低档 TTL+旧裸字符串失效；子源停用判定与按子源清缓存；**R165 PF4 改为严格同档（请求 flac 不得命中 320k 槽，重新取链）+ PF4b 旧缓存无置信度旁路时回传 `unknown`**；**R178 PF2 增缓存条目 `quality` 真实交付档断言、PF4 改 fragment 交接丢弃后真实点播重新取链、新增 PF4c 请求档槽位缓存降档结果按实际交付档回传**；停用子源缓存跳过并清理后重取；取链中暂停/切歌取消在途请求且晚到 URL 不起播；失败 5s 定时器可被 pause 清理；首曲 `isPlay=false` 也启动 25s 看门狗、切歌清看门狗；最终错误使用可取消 5s 定时器；**R170 预加载两段式预取（起播 1 秒预热、末尾 10 秒超 100 秒强制刷新、3 秒退避与重试上限、切歌代际丢弃旧结果、抛错释放锁）**；**R177 队列/设置变更重置（当前列表 overwrite/add/update_position/remove/move/clear/update/remove/data_overwrite、稍后播放队首变化、播放模式/音质/平台变化；其他列表不打断；旧代际结果丢弃）** |
+| `check_playback_flow_repair` | 13 | **2026-12-26 播放全流程审计修复回归（PF1~PF10）+ R165 PF4b + R170 PF10 两段预取 + R178**：错误码/限流/瞬时错误分类（只重试 NETWORK_ERROR/SERVER_ERROR 一次，确定性/超时/预算错误不重试）；URL 缓存带时间戳+高/低档 TTL+旧裸字符串失效；子源停用判定与按子源清缓存；**R165 PF4 改为严格同档（请求 flac 不得命中 320k 槽，重新取链）+ PF4b 旧缓存无置信度旁路时回传 `unknown`**；**R178 PF2 增缓存条目 `quality` 真实交付档断言、PF4 改 fragment 交接丢弃后真实点播重新取链、新增 PF4c 请求档槽位缓存降档结果按实际交付档回传**；停用子源缓存跳过并清理后重取；取链中暂停/切歌取消在途请求且晚到 URL 不起播；失败 5s 定时器可被 pause 清理；首曲 `isPlay=false` 也启动 25s 看门狗、切歌清看门狗；最终错误使用可取消 5s 定时器；**R170 预加载两段式预取（起播 1 秒预热、末尾 10 秒超 100 秒强制刷新、3 秒退避与重试上限、切歌代际丢弃旧结果、抛错释放锁）**；**R177 队列/设置变更重置（当前列表 overwrite/add/update_position/remove/move/clear/update/remove/data_overwrite、稍后播放队首变化、播放模式/音质/平台变化；其他列表不打断；旧代际结果丢弃）**；**R180 PF11 取消源幂等/CANCELED 判断/预热忙与等待 idle/并发计数** |
 | `check_log_redaction` | 4 | **v9.1 新增**：禁止裸打错误对象（`console.log(err)` 直出会泄漏带签名 URL）；历史位置冻结在 `scripts/log_redaction_baseline.json`（45 处 / 26 文件），新增即红；含负向自检 |
 | `check_source_platform_label` | 13 | 实际平台优先 / 试听标签 |
-| `check_quality_request_runtime` | 12 | 请求档双裁剪 / 片段缓存回读 |
+| `check_quality_request_runtime` | 13 | 请求档双裁剪 / 片段缓存回读 / R180 P1-CANCEL 中止信号调用 canceleFn 并返回 CANCELED |
 | `check_playback_budget` | 21 | 24s 预算 / attempts |
 | `check_playback_ownership_runtime` | 21 | 所有权交接 |
 | `check_playback_timeout_race` | 1 | 25s 超时后晚到成功不补账；**已接入 CI（2026-11-19）**，同时修复两处脚本自身问题：`require` 无 typescript 回退（依赖路径变化即崩）、未模拟 `./playbackGuard`（`online.ts` 新增该 import 后脚本直接抛「未模拟依赖」） |
@@ -311,10 +313,10 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_docs_consistency` | 20 文档 | 文档真值/死引用 |
 | `check_cross_repo_linkage` | 9（C9 只需 App 文件，其余 8 条需双仓；CI 已注入 `LX_SOURCE_ROOT`，9 条全跑） | 双仓静态联动（22s vs 23s）+ 档位短路强制探路的 App 入口 |
 | `check_cross_repo_health_roundtrip` | 4 | X1~X3 健康态往返（需双仓） |
-| `check_truth_gates` | 15 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** / **G28 主题四类背景图/分界面遮罩/主题设置页** |
+| `check_truth_gates` | 17 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** / **G28 主题四类背景图/分界面遮罩/主题设置页** / **G29 秒播后台升级** / **G30 后台升级取消+预热优先+300ms** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
-### 6c. 断言 ID 台账（51 个脚本 / 807 条，ID 多重集）
+### 6c. 断言 ID 台账（51 个脚本 / 811 条，ID 多重集）
 
 > 6b 只比「条数」，抓不到**数量不变但某条断言被换掉**（把 HS3 换成 HS9、把 D5 改名 D5x）。
 > 本节要的是身份：每个脚本输出的 `✓ ID` / `✅ [ID]` 必须与下表**逐个 ID、逐个次数**相同。
@@ -325,7 +327,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（51 个 / 806 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
-> **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 523）、
+> **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 524）、
 > `check_docs_consistency`（数文档数 19）。它们只受 6b 条数约束。
 >
 > 此前一度把 `check_download_restore_runtime` / `check_media_body` / `check_player_progress_runtime` /
@@ -365,10 +367,10 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_list_overwrite_rollback` | 5 | A1 A2 A3 A4 A5 |
 | `check_flipper_stub` | 4 | F1 F2 F3 F4 |
 | `check_playback_cache_guard` | 8 | G1 G2 G3 G4 G4b G5 G6 G7 |
-| `check_playback_flow_repair` | 12 | PF1 PF2 PF3 PF4 PF4b PF4c PF5 PF6 PF7 PF8 PF9 PF10 |
+| `check_playback_flow_repair` | 13 | PF1 PF2 PF3 PF4 PF4b PF4c PF5 PF6 PF7 PF8 PF9 PF10 PF11 |
 | `check_log_redaction` | 4 | G1 G2 G3 G4 |
 | `check_source_platform_label` | 13 | L1×3 L2×3 L3×2 L4×4 L5 |
-| `check_quality_request_runtime` | 12 | P0-1 P0-10 P0-2 P0-3 P0-4 P0-5 P0-6 P0-7 P0-8 P0-9 P1×2 |
+| `check_quality_request_runtime` | 13 | P0-1 P0-10 P0-2 P0-3 P0-4 P0-5 P0-6 P0-7 P0-8 P0-9 P1×3 |
 | `check_playback_budget` | 21 | P1B-A1 P1B-A2×2 P1B-A3 P1B-A4 P1B-A5×3 P1B-A6 P1C-A1 P1C-A1b P1C-A2 P1C-A3 P1D-A1 P1D-A2 P1D-A3 P1D-A4 P1E-A1 P1E-A2 P1E-A3 P1E-A4 |
 | `check_playback_ownership_runtime` | 21 | P1F-A1 P1F-A2 P1F-A3 P1F-A4 P1F-A6 P1U-E1 P1U-E2 P1U-E3 P1U-E4 P1U-L1 P1U-Q1 P1U-Q2 P1U-Q3 P1U-Y1 P1U-Y2 P1U-Y3 P1U-Y4 P1U-Y5 P1U-Y6 P1U-Y7 P1U-Y8 |
 | `check_playback_timeout_race` | 1 | T1 |
@@ -392,7 +394,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_permissions_flow` | 16 | PRM1 PRM2 PRM3 PRM4 PRM5 PRM6 PRM7 PRM8 PRM9 PRM10 PRM11 PRM12 PRM13 PRM14 PRM15 PRM16 |
 | `check_cross_repo_linkage` | 9 | C1 C2 C3 C4 C5 C6 C7 C8 C9 |
 | `check_cross_repo_health_roundtrip` | 4 | X1 X1b X2 X3 |
-| `check_truth_gates` | 15 | G6 G7×2 G8 G10×2 G11 G12 G18 G20 G21 G22 G23 G27 G28 |
+| `check_truth_gates` | 17 | G6 G7×2 G8 G10×2 G11 G12 G18 G20 G21 G22 G23 G27 G28 G29 G30 |
 
 ## 7. 缺口清单（当前未覆盖）
 
@@ -651,7 +653,7 @@ node scripts/check_health_diagnostics_view.js     # 25/0
 node scripts/check_log_directory.js               # 15/0
 
 # 仓库门禁
-node scripts/check_ts_syntax.js                   # 523 文件 0 错误
+node scripts/check_ts_syntax.js                   # 524 文件 0 错误
 node scripts/check_source_config_contract.js      # 36/0
 node scripts/check_source_platform_label.js       # 9/9
 node node_modules/typescript/bin/tsc --noEmit     # rc=0

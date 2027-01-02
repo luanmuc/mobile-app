@@ -131,7 +131,7 @@ export default async(setting: LX.AppSetting) => {
           for (const action of actions) {
             switch (action) {
               case 'musicUrl':
-                apis[source].getMusicUrl = (songInfo: LX.Music.MusicInfo, type: LX.Quality, traceId?: string) => {
+                apis[source].getMusicUrl = (songInfo: LX.Music.MusicInfo, type: LX.Quality, traceId?: string, opts?: { waitForExactMs?: number }) => {
                   const requestKey = `request__${Math.random().toString().substring(2)}`
                   const cancelId = `cancel__${Date.now().toString(36)}_${++userApiCancelSeq}`
                   let canceled = false
@@ -171,6 +171,7 @@ export default async(setting: LX.AppSetting) => {
                             musicInfo: songInfo,
                             traceId,
                             cancelId,
+                            ...(opts && Number(opts.waitForExactMs) > 0 ? { waitForExactMs: Number(opts.waitForExactMs) } : {}),
                           },
                         },
                         // eslint-disable-next-line @typescript-eslint/promise-function-async

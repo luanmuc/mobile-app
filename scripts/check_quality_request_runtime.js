@@ -218,6 +218,35 @@ run('P1-CACHE 片段缓存命中：缓存里 fragment=true 时，onSource/onFrag
   assert.strictEqual(seenSource?.fragment, true)
 })
 
+run('P1-CANCEL R180 中止信号会调用源请求 canceleFn 并返回 CANCELED，不落入换源兜底', async() => {
+  const guard = loadTs('src/core/music/playbackGuard.ts')
+  let cancelled = 0
+  let rejectRequest = null
+  const { mod } = makeSetup(undefined, { kw: 'source' }, {
+    kw: {
+      getMusicUrl: () => ({
+        promise: new Promise((_resolve, reject) => { rejectRequest = reject }),
+        canceleFn: () => {
+          cancelled++
+          const err = Object.assign(new Error('CANCELED: request canceled'), { code: 'CANCELED' })
+          rejectRequest?.(err)
+        },
+      }),
+    },
+  })
+  const { signal, cancel } = guard.createPlaybackCancelSource()
+  const pending = mod.handleGetOnlineMusicUrl({
+    musicInfo: makeMusicInfo('kw', { flac: true }),
+    isRefresh: true,
+    allowToggleSource: false,
+    onToggleSource: () => {},
+    signal,
+  })
+  cancel()
+  await assert.rejects(pending, (err) => err && err.code === 'CANCELED')
+  assert.strictEqual(cancelled, 1, 'canceleFn 必须被调用一次')
+})
+
 Promise.all(tasks).then(() => {
   console.log(`\n===== P0 音质请求档：${checks} 通过 / ${failures} 失败 =====`)
   if (failures) process.exit(1)

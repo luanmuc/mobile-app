@@ -59,8 +59,8 @@ const kw = {
     })
   },
 
-  getMusicUrl(songInfo, type, traceId) {
-    return apis('kw').getMusicUrl(songInfo, type, traceId)
+  getMusicUrl(songInfo, type, traceId, opts) {
+    return apis('kw').getMusicUrl(songInfo, type, traceId, opts)
   },
 
   getMusicInfo(songInfo) {

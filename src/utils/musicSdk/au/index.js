@@ -15,8 +15,8 @@ const au = {
   songList,
   leaderboard,
   comment: { getHotComment: noImplArgs('NO_COMMENT'), getComment: noImplArgs('NO_COMMENT') },
-  getMusicUrl(songInfo, type, traceId) {
-    return apis('au').getMusicUrl(songInfo, type, traceId)
+  getMusicUrl(songInfo, type, traceId, opts) {
+    return apis('au').getMusicUrl(songInfo, type, traceId, opts)
   },
   // R82 P1：调用方 `src/core/music/utils.ts:699/734` 取的是 `.promise`（httpFetch 形态），
   // 原来直接 return 裸 Promise → `undefined.then` 抛 TypeError（try 只包了赋值，异常外泄）。

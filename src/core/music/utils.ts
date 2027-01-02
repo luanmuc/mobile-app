@@ -36,7 +36,7 @@ import {
   OTHER_SOURCE_CACHE_TTL_MS,
   OTHER_SOURCE_NEGATIVE_TTL_MS,
 } from './otherSourceCache'
-import { classifyUnusableUrl, createSourceDisabledError, isPlayableCandidate, isRateLimitPlaybackError, sanitizeError } from './playbackGuard'
+import { classifyUnusableUrl, createPlaybackCanceledError, createSourceDisabledError, isPlayableCandidate, isRateLimitPlaybackError, sanitizeError, throwIfPlaybackCanceled, type PlaybackCancelSignal } from './playbackGuard'
 import { isPlaybackSourceEnabled } from '@/config/sourceAvailability'
 import { logger, toLogText } from '@/utils/logger'
 
@@ -515,7 +515,7 @@ export const getOnlineOtherSourceMusicUrl = async({ musicInfos, quality, onToggl
 /**
  * 获取在线音乐URL
  */
-export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId, budget, attempts }: {
+export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSource, isRefresh, allowToggleSource, traceId, budget, attempts, waitForExactMs, signal }: {
   musicInfo: LX.Music.MusicInfoOnline
   quality?: LX.Quality
   isRefresh: boolean
@@ -524,6 +524,10 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
   traceId?: string
   budget?: PlaybackBudget
   attempts?: PlaybackAttempt[]
+  /** R179：后台高音质升级专用：传给音源仓的精确档等待窗口（毫秒） */
+  waitForExactMs?: number
+  /** R180：可取消信号（后台升级请求中止时调用 canceleFn 通知源仓） */
+  signal?: PlaybackCancelSignal
 }): Promise<{
   url: string
   musicInfo: LX.Music.MusicInfoOnline
@@ -542,6 +546,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
   requestedQuality?: LX.Quality
   attempts?: PlaybackAttempt[]
 }> => {
+  throwIfPlaybackCanceled(signal)
   // R89：主动下线的源连 URL 缓存都不能读，避免历史缓存把 au 重新带回播放链路。
   if (!isPlaybackSourceEnabled(musicInfo.source)) throw createSourceDisabledError(musicInfo.source)
   const playbackBudget = budget ?? createPlaybackBudget()
@@ -556,6 +561,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
   } else if (!initPromise) {
     throw new Error('source init failed')
   }
+  throwIfPlaybackCanceled(signal)
   // console.log(musicInfo.source)
   const targetQuality = quality ?? getPlayQuality(settingState.setting['player.playQuality'], musicInfo)
   const fallbackOwner = global.lx.fallbackOwners?.[musicInfo.source]
@@ -563,13 +569,29 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
 
   let reqPromise: Promise<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean, expiresAt?: number, verified?: boolean, cacheable?: boolean }>
   let cancelPrimaryRequest: (() => void) | null = null
+  let cleanupAbort: () => void = () => {}
   const primaryStartedAt = Date.now()
   try {
-    const handle = musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), targetQuality, traceId)
+    const handle = musicSdk[musicInfo.source].getMusicUrl(toOldMusicInfo(musicInfo), targetQuality, traceId, waitForExactMs && waitForExactMs > 0 ? { waitForExactMs } : undefined)
     cancelPrimaryRequest = () => { try { handle.canceleFn?.() } catch {} }
     reqPromise = handle.promise
   } catch (err: any) {
     reqPromise = Promise.reject(err)
+  }
+  if (signal) {
+    if (signal.aborted) {
+      try { cancelPrimaryRequest?.() } catch {}
+      throw createPlaybackCanceledError()
+    }
+    let rejectOnAbort: ((err: unknown) => void) | null = null
+    const abortPromise = new Promise<never>((_resolve, reject) => { rejectOnAbort = reject })
+    const onAbort = () => {
+      try { cancelPrimaryRequest?.() } catch {}
+      rejectOnAbort?.(createPlaybackCanceledError())
+    }
+    signal.addEventListener('abort', onAbort)
+    cleanupAbort = () => { signal.removeEventListener('abort', onAbort) }
+    reqPromise = Promise.race([reqPromise, abortPromise])
   }
   return raceWithBudget<{ url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean, expiresAt?: number, verified?: boolean, cacheable?: boolean }>(reqPromise, playbackBudget, playbackAttempts, () => { try { cancelPrimaryRequest?.() } catch {} }).then(({ url, type, subSource = '', subSourceName = '', sourcePlatform = '', fragment = false, lowBitrate = false, qualityConfidence = 'exact', qualityCeilingApplied = false, expiresAt = 0, verified = true, cacheable = true }: { url: string, type: LX.Quality, subSource?: string, subSourceName?: string, sourcePlatform?: string, fragment?: boolean, lowBitrate?: boolean, qualityConfidence?: 'exact' | 'estimated' | 'unknown', qualityCeilingApplied?: boolean, expiresAt?: number, verified?: boolean, cacheable?: boolean }) => {
     /* v9.1：源返回 200 但结果是空串/HTML/JSON 时不会抛异常，旧代码会当成功返回 →
@@ -586,6 +608,10 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
     return { musicInfo, url, quality: type, isFromCache: false, subSource, subSourceName, sourcePlatform, fragment, lowBitrate, qualityConfidence, qualityCeilingApplied, requestedQuality: targetQuality, attempts: playbackAttempts, expiresAt, verified, cacheable }
   }).catch(async(err: any) => {
     playbackAttempts.push({ source: musicInfo.source, platform: musicInfo.source, owner: primaryOwner, stage: 'primary', ok: false, code: classifyPlaybackErrorCode(err), latencyMs: Date.now() - primaryStartedAt, requestedQuality: targetQuality })
+    if (signal?.aborted) {
+      if (err && typeof err === 'object') err.attempts = playbackAttempts
+      throw createPlaybackCanceledError()
+    }
     if (isBudgetExhausted(playbackBudget)) throw createBudgetExhaustedError(playbackAttempts)
     logger.warn('PlaySource', 'toggle source failed: ' + toLogText(sanitizeError(err)))
     // P1：显式 source 所有权的源内部已完成换源，App 不再重复搜索；未声明源保持旧行为。
@@ -634,7 +660,7 @@ export const handleGetOnlineMusicUrl = async({ musicInfo, quality, onToggleSourc
     if (toggledResult) return toggledResult
     if (err && typeof err === 'object') err.attempts = playbackAttempts
     throw err
-  })
+  }).finally(cleanupAbort)
 }
 
 
