@@ -2,16 +2,16 @@
 
 基于洛雪音乐原版 v1.9.2 的定制版构建。本次更新：
 
-- b72a34a8 R177 下一曲预取队列与设置变更重置（保持单目标）
-- 46eef88b docs: 同步 R176 已推送并发布 v1.9.5-b7 状态 [skip ci]
+- 7ff26540 R178 修复试听版回潮与首曲卡顿，补齐播放/下载预设并完成上游播放机制审计
+- 491afa8d docs: 同步 R177 已推送并发布 v1.9.5-b8 状态 [skip ci]
 
 ### File MD5
 ```
-935aa5ef48722ed4e7646127b8bc7071  mobile-app-v1.9.5-b8-arm64-v8a.apk
-3782b487881760385b746d0e7a24ba59  mobile-app-v1.9.5-b8-armeabi-v7a.apk
-c2fcb9611d480becb8d51a992942c8b3  mobile-app-v1.9.5-b8-universal.apk
-6b5d1e18a844e0dabd09ca51f5f05e69  mobile-app-v1.9.5-b8-x86.apk
-0b3d553b59c3bc7cc813891d4bc16f47  mobile-app-v1.9.5-b8-x86_64.apk
+b6ece54574e04969d9f109283876777f  mobile-app-v1.9.5-b9-arm64-v8a.apk
+0293b2695f0ff8d5cbd0fda8dafbb0c7  mobile-app-v1.9.5-b9-armeabi-v7a.apk
+1597465070893192c2ad5c58043f5280  mobile-app-v1.9.5-b9-universal.apk
+eb335879a50a1c8f04f913da825a9ed7  mobile-app-v1.9.5-b9-x86.apk
+9ac54d712f36edede8d6b0a213b961f0  mobile-app-v1.9.5-b9-x86_64.apk
 ```
 
 [软件安装包说明](https://lyswhut.github.io/lx-music-doc/download#%E8%BD%AF%E4%BB%B6%E5%AE%89%E8%A3%85%E5%8C%85%E8%AF%B4%E6%98%8E)
