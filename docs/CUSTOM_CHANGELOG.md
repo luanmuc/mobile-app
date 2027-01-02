@@ -1,3 +1,18 @@
+## [R182 源仓 v10.22.0：身份判定统一与软拒绝记账（App 无代码改动）] `docs/{MUSIC_SOURCE_GUIDE,AUDIT_PLAN,STRESS_PLAN,PLAYBACK_MECHANISM_AUDIT,CUSTOM_CHANGELOG}.md` - 2027-01-02
+
+对应音源仓 **v10.22.0**（本地待推送，与 v10.21.0 合并为同一本地提交）。App 侧无运行时代码改动，随下一次 App 构建自动拉取音源仓 master 生效。
+
+- **源仓联动（v10.22.0）**：按 R181 延伸审计收口 9 条同类误判/误杀——`09-match`/`15-verify` 统一 `evaluateTagIdentity` 口径（繁简 `toSimplified`/受控艺名别名/占位歌手 `isPlaceholderTagArtist`/动态时长容差 `max(10, round(max(a,b)*5%))`、取消专辑硬拒、`PREVIEW_URL_RE` 只查 pathname 并给试听词加词边界、体积容差 `max(3MB,35%)`）；真实标签错配仍拒本条交付但标记 `softMismatch`/`evidence:"weak"`（60s 短记账、不作 definitive；请求档 ceiling 映射 `NETWORK_TIMEOUT` transient 10 分钟）；`29-search.suyinKuwoSearch` 首候选不匹配续试 `n=2/3`（最多 3 条去重）；`08-media` 未知非文本 content-type 交字节嗅探，`08-media-parse` 新增 MP4/OGG 标签与 FLAC block 64 扫描。
+- **验证**：源仓 `r165-quality-flow.js` **27/0**（R182-1~10）、`npm test` 74 脚本 rc=0、`verify-bundle` 8/0、`self-check`/`docs-audit --dry-run`/`manifest:check`/`inventory`/`api-surface`/`host-audit` 通过、`test:stress` S12/0+T14/0+V138/0、`test:mutation --full --strict` 22 killed/0 survived；App 文档同步后跑 `check_docs_consistency` 与跨仓一致性校验。
+
+## [R181 源仓 v10.21.0：通用占位标签不误判错歌 + 搜索精确档 300ms 短窗（App 无代码改动）] `docs/{MUSIC_SOURCE_GUIDE,AUDIT_PLAN,STRESS_PLAN,PLAYBACK_MECHANISM_AUDIT,CUSTOM_CHANGELOG}.md` - 2027-01-02
+
+对应音源仓 **v10.21.0**（本地待推送）。App 侧无运行时代码改动，随下一次 App 构建自动拉取音源仓 master 生效。
+
+- **用户反馈与诊断证据**：v1.9.5-b10 排行榜手动点周深《Something》播放页显示「歌曲信息不匹配」/00:00/「企鹅音乐」；用户导出的 `source_health_diag_20270102_170110.json` trace `app_mye64ym8_0003` 显示 TX flac `suyinKuwo` 1.157s 判 `SONG_MISMATCH`（交付音频自带标签《Track 3》/周深，与请求《Something》不符），随后 320k/128k 预算耗尽、跨平台兜底失败，共 13.1s 失败；同曲实测 FLAC 为 44,062,581B/214.7s/24bit 48kHz/`ARTIST=周深`，仅 `TITLE=Track 3` 为通用占位。
+- **源仓联动（v10.21.0）**：`15-verify.checkDeliveryIdentity` 忽略 `Track N`/`Audio N`/`Song N`/`Title N`/`Audio N`/`Untitled*`/`Unknown*`/`未知…`/`无标题`/`未命名*` 通用占位歌名（仍校验歌手、`identityStrict` 片段与真实错歌名）；`20-race-first` 搜索候选 rank<=1 统一 `min(matchWaitMs, searchDowngradeWaitMs=300ms)` 短窗且从竞速开始计时（搜索源到达已超短窗立即结算）。VM 实网同曲约 1.08s 交付 `flac24bit`/exact（`subSource:suyinKuwo`、`sourcePlatform:kw`、`fallback.tx→kw source-internal`）。
+- **验证**：源仓 `r165-quality-flow.js` **17/0**（R181-1~6）、`npm test` 74 脚本 rc=0、`verify-bundle` 8/0、`self-check`/`docs-audit --dry-run`/`manifest:check`/`inventory`/`api-surface` 通过、`test:stress`、`test:mutation --full --strict` 见源仓 CHANGELOG；App 文档同步后跑 `check_docs_consistency` 与跨仓一致性校验。
+
 ## [R180 随机点歌秒播再优化：后台升级可取消/让路下一首预热、300ms 启动、源仓 v10.20.0 联动] `src/core/music/{playbackGuard.ts,index.ts,online.ts,utils.ts}`、`src/core/player/{player.ts,preloadPriority.ts}`、`src/core/init/player/preloadNextMusic.ts`、`scripts/{check_truth_gates.js,check_playback_flow_repair.js,check_quality_request_runtime.js}`、文档 - 2027-01-02
 
 对应音源仓 **v10.20.0**（已推送，随本版 v1.9.5-b10 发布）。按用户“按你的建议去做”落地 R180 六条优化中的 App 侧部分：让首播更稳、后台升级不打扰首播与下一首预热、取消在途请求。
