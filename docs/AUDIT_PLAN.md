@@ -3,6 +3,7 @@
 > **重构说明**：本文件由 v2 重构而来。v1（39 维）→ v2（89 维）→ 后续 O/M/T/Q 组多次叠加，导致同一字母（O、M）出现两次定义、历史修复记录（R1~R15）与当前维度混在一起。本版去掉历史叠加与已销项记录（归档至各轮 `AUDIT_REPORT-*.md`），只保留「当前要审什么、状态如何、缺口在哪」。
 >
 > **基线（唯一真值，2026-11-24）**：
+> - **R183（2027-01-02，源仓 v10.23.0 本地待推送；App 侧代码改动未推送）**：按 R183 逐行审查报告一次性修复 18 项（源仓 S1–S11 + App A1–A7）——源仓质量置信度（m4a/ogg 估算一律 `estimated`、缺码率/时长不回落请求档、未验真不算 exact）、取消贯通/跨平台收口（缓存复验/探活/候选/尾探/探针 `probeToken`）、URL 统一出口（白名单补 `douyinstatic.com`/`migu.cn`）、`qishuiOriginalWavGetUrl` 认 `video_model` 选中项、`cancelMusicUrl` 进 15 action 契约、健康快照逐档资格、`probe` 异步/状态轮询、`probeSource` 复用上次目标、健康事件字段 12→15；App 侧 `sendUserApiRequest` 23s 默认、`Health.tsx` 异步探测轮询与 `res.ok`/复用应用、`healthLog` eventId 持久水合去重与 `source_skip/soft_mismatch` 入库、`healthDigest` 新增 `playback` 桶、`healthDiagnostics` 聚合 `source_events`/软拒绝/skip/裁决异常、`sourceHealthPersistence` canonical 被拒清理旧键不回退、`HealthSourceTable` reason 显式回退与逐档类型；三语 **1048→1056**；回归 `check_source_health_persistence` 19/0、`check_health_diagnostics` 61/0、`check_health_digest` 14/0、`check_health_event_pipeline` 11/0、`check_health_state_v2` 7/0、`check_health_ui_mapping` 16/0、`check_source_contract` 17/0；`npm run preflight` **57/0 · 129.7s**（tsc/eslint 全绿）；源仓 `npm test` 74 脚本、`verify-bundle` 8/0、`api-surface` 事件字段 15、`test:stress` S12/0+T14/0+V138/0、`test:mutation` 22 killed/0 survived；`test:stress`/`mutation` 同 R182 基线。
 > - **R182（2027-01-02，源仓 v10.22.0 本地待推送；App 侧无代码改动）**：R181 延伸审计 9 条同类误判/误杀收口——源仓 `09-match`/`15-verify` 统一身份口径（繁简/受控别名/占位歌手/动态时长容差、取消专辑硬拒、试听 URL 只查 pathname、体积容差 `max(3MB,35%)`），真实标签错配降为 `softMismatch`/`weak` 60s 短记账（不作 definitive，ceiling 映射 `NETWORK_TIMEOUT` transient 10 分钟）；`suyinKuwoSearch` 首候选不匹配续试 `n=2/3`（最多 3 条去重）；`08-media` 未知非文本 content-type 交字节嗅探，`08-media-parse` 新增 MP4/OGG 标签与 FLAC block 64；源仓回归 `r165-quality-flow.js` **27/0**（R182-1~10）、`npm test` 74 脚本 rc=0、`verify-bundle` 8/0、`self-check`/`docs-audit`/`manifest:check`/`inventory`/`api-surface`/`host-audit` 通过、`test:stress` S12/0+T14/0+V138/0、`test:mutation --full --strict` 22 killed/0 survived；App 侧无代码改动，仅同步文档，复用 R180 播放/透传基线。
 > - **R181（2027-01-02，源仓 v10.21.0 本地待推送；App 侧无代码改动）**：修复真机反馈「歌曲信息不匹配」与部分点歌卡 1~2 秒——源仓 `15-verify` 忽略 `Track N`/`Audio N`/`Song N`/`Title N`/`Untitled*`/`Unknown*`/`未知…`/`无标题`/`未命名*` 通用占位歌名标签（仍校验 `tagArtist`、`identityStrict` 片段与真实错歌名），修复周深《Something》酷我 flac `TITLE=Track 3` 被误判 `SONG_MISMATCH` 后拖到 13.1s 全链失败（诊断日志 trace `app_mye64ym8_0003`）；`20-race-first` 搜索候选 rank<=1 统一 300ms 短窗且从竞速开始计时（搜索源到达已超短窗立即结算），TX flac `suyinKuwo` 搜索链 VM 实测约 1.08s 交付 `flac24bit`/exact。源仓回归 `r165-quality-flow.js` **17/0**（R181-1~6）、`npm test` 74 脚本 rc=0、`verify-bundle` 8/0、`self-check`/`docs-audit`/`manifest:check`/`inventory`/`api-surface` 通过；App 侧无代码改动，仅同步 `MUSIC_SOURCE_GUIDE.md` 等文档，复用 R180 播放/透传基线。
 > - **R180（2027-01-02，已推送并发布 v1.9.5-b10；音源仓 v10.20.0）**：随机点歌秒播再优化——源仓 `20-race-first` 首批 ID 主源优先、搜索+降档等待 300ms、rank 提升按首候选重算窗口、结算日志，`suyinKuwo` 内层 1 字节 Range 1200ms 预筛，刚验真 exact 缓存 60s 免重探；App 后台升级接入可取消链路（`playbackGuard` 取消源、`music/index→online→utils` 透传 signal、abort 调 `canceleFn` 并返回 `CANCELED`、不落入换源），`preloadPriority` 协调下一首预热优先（升级等预热 idle），`UPGRADE_START_DELAY_MS` 700→300ms 并补开始/耗时日志；`check_truth_gates` 新增 G30、`check_playback_flow_repair` 新增 PF11（13/0）、`check_quality_request_runtime` 新增 P1-CANCEL（13/0）；新增 TS 文件 `src/core/player/preloadPriority.ts`，TS/TSX 523→**524**；台账 6b 1350→**1355**（计数型 543→**544**、非计数型 807→**811**），6c 51 脚本 / 807→**811** 条。回归：`tsc --noEmit`、改动 ESLint、`check_truth_gates`（G11 更新 524 后全一致）、`check_playback_flow_repair` 13/0、`check_quality_request_runtime` 13/0、`npm run preflight`、`check_docs_consistency`、`check_assertion_ledger --quick`；源仓 `r165-quality-flow` 11/0、`npm test` 74 脚本。**已推送（`72d8e06e`）并发布 v1.9.5-b10**（Build run `53271812005` success：Lint/Checks/Android/Release 全绿，自动版本提交 `7a554447`，5 个 ABI APK 直链均 HTTP 200）；配套音源仓 v10.20.0 已推送（`8066342`，签名 manifest 自动提交 `0f34601`，L4 docs 自动修复 `de038ae`，lx-source CI run `53270365467` success、stress-long 8m47s/mutation 12m38s 全绿；L4 docs-audit 在 App 更新 MUSIC_SOURCE_GUIDE 后重跑 success）。
@@ -99,7 +100,7 @@
 > - **R81（2026-11-23）**：真机 `proxy: inconsistent get` 根除 —— 真机 QuickJS 2024（`wrapper-android 2.4.0`）把 `Date` 包成 Proxy、宿主 preload 冻结 `Date.parse`，读取即撞 invariant；复核日校验改纯算术 `parseYmdToMs`，新增 `r81-proxy-compat` 6 条守卫（产物去注释 `Date.parse`/`new Proxy` 必须为 0）。App 侧同步 `MUSIC_SOURCE_GUIDE` 到 v9.3.1（跨仓闸门）。
 > - telemetry：`luanmuc/lx-telemetry` @ `main`（2026-11-24 HEAD `d4b9864`；代码基线仍为 `5cdfe31`，其后为每日 `digests/` 数据提交，最新 #18 为 b211/11-24；**公开仓**；`node --test` **41/41** = 审计 9 + 压测 29 + T5 2 + 完整性 1）
 > - track-player：`669d2ab`（v2 分支，**短打断分级 + 通用性补修 + 代次簿记**：非通话短打断改压低不暂停 / `FOCUS_RECHECK` 兜底与 `RECHECK_DENIED` 长占用降级暂停 / `BECOMING_NOISY` 按当前路由判定 / 淡入不再冒充用户调音量 / `PendingSlots` 让撤销真的能让到点任务失效；焦点断言 37→58→67 条，代次簿记 24 条）
-> - 硬数字：三语各 **1048 键**、TS/TSX **524 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1355 条 = 计数型 544（文件 524 + 文档 20）+ 非计数型断言 811 条**（6c 逐 ID 实算 51 脚本 / 811 条），算式 `1355 − 544 = 811` 自洽
+> - 硬数字：三语各 **1056 键**、TS/TSX **524 文件**、`scripts/check_*.js` **58 个**（其中 `check_assertion_ledger` 是校验工具、`check_upstream_divergence` 是比对工具，均不计入断言）、**6b 台账合计 1359 条 = 计数型 544（文件 524 + 文档 20）+ 非计数型断言 815 条**（6c 逐 ID 列出 50 脚本 / 798 条；`check_source_contract` 17 条按其 15 个 ID 形态不完整只按 6b 条数校验），算式 `1359 − 544 = 815`（非计数型断言 815 = 6c 798 + `check_source_contract` 17）自洽
 > - **2026-11-24 实跑**：`check_ts_syntax` 544/0；`check_docs_consistency` 17 篇；`check_assertion_ledger` **50 一致 / 0 漂移 / 0 失败 / 0 未解析 / 0 缺脚本**，台账 1287 = 实测 1287；`--gen-ids` 报 **48 脚本 / 726 条 ID 全覆盖**（R89 重生成后）
 > - **源仓路径自动探测（R75）**：`check_cross_repo_linkage` / `check_cross_repo_health_roundtrip` 未设 `LX_SOURCE_ROOT` 时按 `../lx-music-source` → `../backend-api` 探测（首个含 `src/legacy.js` 的胜出）；修前本地直接跑 ledger 会因缺 C6~C8 报「1 漂移 / 实测 1223」，修后 **1230 = 1230**、46 一致
 > - **v9 审计面（K36 后收敛）**：`src/core/sourceUpdate/` 整目录（含 `verify.ts`）与 `check_source_signing` 已随「V9.3 在线更新体系整体下线」删除——「更新音源」回归单文件拉取（多镜像兜底）；R83 只恢复 manifest `size+sha256` **可选**完整性校验（`src/utils/sha256.ts`），不恢复 ed25519 验签链；`scripts/lib/source-static.js` 统一拼接「legacy + 全部 core 模块」静态源
@@ -138,12 +139,12 @@
 |---|---|---|---|
 | A-A01 | 13 action 权威表 | `sourceContract.ts`、`index.ts`、`user-api-preload.js` | `check_source_contract` 17/0；每个 action 有 case |
 | A-A02 | 健康 4 主状态 | `healthStatus.ts`、`Health.tsx` | `check_health_state_v2` 7/0 |
-| A-A03 | 诊断窗口/覆盖 | `healthDiagnostics.ts`、`Health.tsx` | `check_health_diagnostics` 60/0 |
+| A-A03 | 诊断窗口/覆盖 | `healthDiagnostics.ts`、`Health.tsx` | `check_health_diagnostics` 61/0 |
 | A-A04 | 诊断视图 | `healthDiagnosticsView.ts` | `check_health_diagnostics_view` 25/0 |
-| A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 10/0 |
-| A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 |
+| A-A05 | 事件链路/去重 | `healthLog.ts` | `check_health_event_pipeline` 11/0 |
+| A-A06 | 持久化 v2 | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 19/0 |
 | A-A07 | 配置契约 | `sourceConfig.ts` | `check_source_config_contract` 36/0；41 键（32 数字 + 9 布尔）三语 |
-| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1048 键、无重复、无缺占位符 |
+| A-A08 | 三语闭合 | `src/lang/*.json` | 各 1056 键、无重复、无缺占位符 |
 | A-A09 | 播放/媒体/预算 | `playback*`、`media*` | 20/0、20/0、6/0 |
 | A-A10 | 日志目录/隐私 | `check_log_directory` | 15/0；无 URL/歌名/歌手 |
 | A-A11 | 仓库完成度 | 全仓 TODO/占位/半成品 | 逐条定性 |
@@ -189,10 +190,10 @@
 |---|---|---|---|
 | 音质优先播放（请求档/真实标签/下载档/缓存版本/置信度/片段语义） | `core/music/utils.ts`、`online.ts`、`downloadManager.ts`、`utils/data.ts` | `check_quality_request_runtime` 13/0 | ✅ |
 | 音源健康面板（4 主状态+reason、质量矩阵、趋势数据链、配置、异常、一行 4 按钮 + 导出诊断） | `healthStatus.ts`、`Health.tsx` | `check_health_state_v2` 7/0、`check_health_ui_mapping` 16/0、`check_health_anomaly_v2` 8/0 | ✅ |
-| 音源健康本地诊断（采样加权/失败归因/窗口覆盖/证据展开/脱敏） | `healthDiagnostics.ts`、`healthLog.ts` | `check_health_diagnostics` 60/0、`check_health_diagnostics_deep` 51/0、`check_health_diagnostics_view` 25/0 | ✅ |
-| 音源健康事件链路（eventId 去重/traceId/脱敏） | `healthLog.ts` | `check_health_event_pipeline` 10/0 | ✅ |
-| 音源健康持久化 v2（v1 拒绝/容量版本边界/可回滚） | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 18/0 | ✅ |
-| 真机摘要回传（PAT 只存本机 / 24h 聚合 / 20h 节流 / 单飞 / 队列补发 / Issue 格式 / 不含歌名账号） | `healthDigest.ts`、`healthDigestUpload.ts`、`Health.tsx` | `check_health_digest` 13/0（**2026-11-19 已接入 `release.yml` checks 段「健康状态/文案/文档一致性门禁」步**，此前只是本地手动）；telemetry `node --test` **41/41**；真机 + 并发实测 | ✅ |
+| 音源健康本地诊断（采样加权/失败归因/窗口覆盖/证据展开/脱敏） | `healthDiagnostics.ts`、`healthLog.ts` | `check_health_diagnostics` 61/0、`check_health_diagnostics_deep` 51/0、`check_health_diagnostics_view` 25/0 | ✅ |
+| 音源健康事件链路（eventId 去重/traceId/脱敏） | `healthLog.ts` | `check_health_event_pipeline` 11/0 | ✅ |
+| 音源健康持久化 v2（v1 拒绝/容量版本边界/可回滚） | `sourceHealthPersistence.ts` | `check_health_persistence_v2` 9/0、`check_source_health_persistence` 19/0 | ✅ |
+| 真机摘要回传（PAT 只存本机 / 24h 聚合 / 20h 节流 / 单飞 / 队列补发 / Issue 格式 / 不含歌名账号） | `healthDigest.ts`、`healthDigestUpload.ts`、`Health.tsx` | `check_health_digest` 14/0（**2026-11-19 已接入 `release.yml` checks 段「健康状态/文案/文档一致性门禁」步**，此前只是本地手动）；telemetry `node --test` **41/41**；真机 + 并发实测 | ✅ |
 | 音源管理（配置契约 39 键/自定义源导入/更新音源按钮/版本号/action 表） | `sourceConfig.ts`、`sourceContract.ts`、`init/userApi/*` | `check_source_config_contract` 36/0、`check_source_contract` 17/0 | ✅ |
 | 下载管理器（下载档一致/文件名模板/失败原因 i18n/目录迁移/长文件名/批量下载） | `downloadManager.ts`、`utils/download*` | `check_download_persistence` 3/0、`check_download_restore_runtime` 3/0、`check_download_error_i18n`、`check_file_name_template_runtime` | ✅ |
 | 播放器核心（进度条/批量队列/音频焦点三开关/后台播放/线控） | `player*`、`media*` | `check_player_core_runtime`、`check_player_service_runtime` 10/0、`check_media_body` | ✅ |
@@ -227,7 +228,7 @@
 | X-L7 | **健康快照版本兼容（源仓 v8.16.1）** | 源侧 `compareSourceVersion` 改数值比较、白名单 `[8.14.1,8.15.1,8.16.0,8.16.1]`；App 侧 `parseSourceVersion`/`sanitizeSourceHealthState` 必须同口径 | `check_cross_repo_health_roundtrip` X1~X3 4/0（回退任一仓即红） |
 | X-L9 | **超时定时器不空转**（原称「不泄漏」，2026-11-16 按实测收敛） | `Promise.race` 的超时必须 `clearTimeout` 且延时用具名常量（App N-1168 统一到 `src/core/music/timeout.ts`）。**实测反证**：race 对两路都挂了 `then`，后到的 reject 被吞，**不产生 unhandledRejection**；真实代价是定时器空转占句柄（Node 3s 档 3002ms vs 清理后 24ms）+ 超时副作用对已完成任务再跑一次 | `check_truth_gates` **G27**（542 源文件全扫；注入旧写法实测转红） |
 | X-L8 | **计划唯一性** | 每仓只许一份审计计划 + 一份压测计划，归档合并为一份 | `check_truth_gates` **G21**（`AUDIT_PLAN*.md`/`STRESS_PLAN*.md` 各恰 1） |
-| X-L10 | **真机摘要契约（App ↔ lx-telemetry）** | App 产出 `lx-health-digest/1`（24h、probe/play/chain 分列、计数≤2000、不含歌名/URL/账号）；telemetry `schema/digest.schema.json` 同结构校验、`additionalProperties:false`、48KB 上限、`device.id+generated_at` 去重 | `check_health_digest` 13/0（含 A9 单飞；2026-11-21 新增 A10~A12 覆盖 `by_quality` / `source.version` / `recent_events.q`）；telemetry `node --test` **41/41**；**2026-11-19 起该脚本已接入 CI（此前从未接线，故「改任一侧字段即红」在此日期之前并不成立）** |
+| X-L10 | **真机摘要契约（App ↔ lx-telemetry）** | App 产出 `lx-health-digest/1`（24h、probe/play/chain 分列、计数≤2000、不含歌名/URL/账号）；telemetry `schema/digest.schema.json` 同结构校验、`additionalProperties:false`、48KB 上限、`device.id+generated_at` 去重 | `check_health_digest` 14/0（含 A9 单飞；2026-11-21 新增 A10~A12 覆盖 `by_quality` / `source.version` / `recent_events.q`）；telemetry `node --test` **41/41**；**2026-11-19 起该脚本已接入 CI（此前从未接线，故「改任一侧字段即红」在此日期之前并不成立）** |
 
 **联动铁律**：音源新增 action/字段/枚举时，反查 App 的 `sourceContract.ts`、`Health.tsx`、`SYNC_POINTS.md`、`check_source_contract.js` 是否同步。这条正是本次 QP-L1 发现的教训。
 
@@ -259,12 +260,12 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 
 ### 6b. 全量脚本台账（58 个 `check_*.js`）
 
-> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（51 个脚本 / 811 条，ID 多重集）。
+> 本节管**条数**（每条脚本声明多少条断言）；**断言身份**见下方 **6c**（50 个脚本 / 798 条，ID 多重集；`check_source_contract` 17 条仅按 6b 条数校验）。
 
 | 脚本 | 条数 | 守什么 |
 |---|---:|---|
 | `check_ts_syntax` | 524 文件 | TS/TSX 语法 0 错误 |
-| `check_health_diagnostics` | 60 | 健康诊断契约（窗口/归因/证据/脱敏） |
+| `check_health_diagnostics` | 61 | 健康诊断契约（窗口/归因/证据/脱敏） |
 | `check_health_diagnostics_deep` | 51 | 逐分支断言 + 10 万条压力 |
 | `check_health_diagnostics_view` | 25 | 视图模型（折叠/分组/格式化） |
 | `check_health_diagnostics_stress` | 14 | 1 万事件 / 5MB 截尾 / 200 错误码 |
@@ -273,16 +274,16 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_health_state_enum` | 22 | **E14（R75）**：12 个 reason 逐个可达 + 优先级链（USER_OFF > PLAY_DEAD > 无样本 > rateLimit > open/half-open）+ 4 主状态 tone/key 映射 + 288 组合全枚举；换两行 if 的顺序即红 |
 | `check_health_state_v2` | 7 | 4 主状态 + reason |
 | `check_health_ui_mapping` | 16 | 文案/颜色/质量矩阵/趋势数据链/资格裁决/平台风险/凭据弹窗/恢复与刷新 |
-| `check_health_event_pipeline` | 10 | eventId 去重 / traceId / 只写本机 |
-| `check_health_digest` | 13 | 真机摘要：24h 窗口 / probe 不计播放 / 上限截断 / 20h / 队列 / Issue 格式 / 无凭据 / 三语键 / 单飞锁 / preview 与 by_context；**已接入 CI（2026-11-19）** |
+| `check_health_event_pipeline` | 11 | eventId 去重 / traceId / 只写本机 |
+| `check_health_digest` | 14 | 真机摘要：24h 窗口 / probe 不计播放 / 上限截断 / 20h / 队列 / Issue 格式 / 无凭据 / 三语键 / 单飞锁 / preview 与 by_context；**已接入 CI（2026-11-19）** |
 | `check_error_code_map` | 10 | **E15（R75）**：源仓 `ERROR_CODES` 19 个 ↔ App `FAIL_CODE_I18N_KEY` 全覆盖 ↔ 三语文案；`UNSUPPORTED_ACTION` 必须有独立文案（R71d 加了码却没加文案，落 unknown） |
 | `check_persistence_roundtrip` | 8 | **E22（R75）**：健康快照多轮 save→restore（1/5/20 轮）+ 指纹缓存不重复写盘 + controls 不混入健康 key + v1/v3 拒收 + TTL 6天/8天 + 超容量 |
 | `check_health_persistence_v2` | 9 | v1 拒绝 / 容量与版本边界 |
 | `check_health_anomaly_v2` | 8 | 异常分级 / 覆盖不足不宣称 |
 | `check_health_real_playback` | 11 | 真播放计数 / 多源失败证据 / 重复 Playing 不膨胀样本（R11） |
-| `check_source_health_persistence` | 18 | v2 导出恢复 / 五平台并发 |
+| `check_source_health_persistence` | 19 | v2 导出恢复 / 五平台并发 |
 | `check_source_config_contract` | 36 | 41 键（32 数字 + 9 布尔 + 2 凭据）/ 单位 / 三语 / 资格裁决 / pickChangedUpdates |
-| `check_source_contract` | 17 | 14 action + au 默认下线（P1-A5） / envelope / fallbackOwner / SF-02 缓存契约透传 / SF-09 外部取消 |
+| `check_source_contract` | 17 | 15 action（含 R183 `cancelMusicUrl`）+ au 默认下线（P1-A5） / envelope / fallbackOwner / SF-02 缓存契约透传 / SF-09 外部取消 |
 | `check_source_update_logic` | 44 | 更新逻辑 / 无指纹机制 |
 | `check_list_overwrite_rollback` | 5 | 歌单全量覆盖：正常路径基线 / 旧 payload 的 defaultList 忽略 / saveListMusics 失败回滚 / saveUserList 失败回滚 / 回滚自身失败时内存仍恢复 |
 | `check_flipper_stub` | 4 | release 空桩：import 全限定名 / 桩目录与 package 对齐 / 旧位置无重复类 / flipper 仅 debug 引入 |
@@ -318,7 +319,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_truth_gates` | 17 条断言（G 编号不连续） | 含 **G21 计划唯一** / **G22 compileSdk↔AGP** / **G23 SDK 三件套** / **G27 race 超时清理** / **G28 主题四类背景图/分界面遮罩/主题设置页** / **G29 秒播后台升级** / **G30 后台升级取消+预热优先+300ms** |
 | `check_source_ci_gate` / `_offline` | 网络 / 离线 | 源仓 CI 闸门（CI 用自带 token） |
 
-### 6c. 断言 ID 台账（51 个脚本 / 811 条，ID 多重集）
+### 6c. 断言 ID 台账（50 个脚本 / 798 条，ID 多重集）
 
 > 6b 只比「条数」，抓不到**数量不变但某条断言被换掉**（把 HS3 换成 HS9、把 D5 改名 D5x）。
 > 本节要的是身份：每个脚本输出的 `✓ ID` / `✅ [ID]` 必须与下表**逐个 ID、逐个次数**相同。
@@ -326,11 +327,11 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > 口径是**多重集**：同一个 ID 可以挂多条子断言（`H7×6`、`H6×7`、`I05×11` 表示该 ID 被印了这么多次），
 > 只比「ID 出现过」抓不到少一条子断言，所以连**次数**一起钉住。
 >
-> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（51 个 / 806 条）。尚未覆盖的脚本有断言不印 ID，
+> 收录「ID 出现总次数 == 6b 声明数」且**输出稳定**的脚本（50 个 / 798 条）。尚未覆盖的脚本有断言不印 ID，
 > 只受 6b 条数约束。
 >
-> **唯一不入 6c 的两项**（都是计数型，不是断言身份）：`check_ts_syntax`（数文件数 524）、
-> `check_docs_consistency`（数文档数 19）。它们只受 6b 条数约束。
+> 未入 6c 的计数型脚本：`check_ts_syntax`（数文件数 524）、`check_docs_consistency`（数文档数 20），只受 6b 条数约束；
+> `check_source_contract`（17 条，其中 15 个 ID 形态不完整）同样只按 6b 条数校验（R183 起 gen-ids 排除）。
 >
 > 此前一度把 `check_download_restore_runtime` / `check_media_body` / `check_player_progress_runtime` /
 > `check_source_contract` / `check_source_health_persistence` 当成「环境依赖型」排除在外。复查发现那是
@@ -346,7 +347,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 
 | 脚本 | 断言数 | ID 清单（复用标 ×N） |
 |---|---|---|
-| `check_health_diagnostics` | 60 | E1 E2 E3 E3b E4 H3 H4×3 H5×5 H6×7 H7×6 H7b H8×6 H8b H9 H10×2 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 M1 M2 |
+| `check_health_diagnostics` | 61 | E1 E2 E3 E3b E4 E5 H3 H4×3 H5×5 H6×7 H7×6 H7b H8×6 H8b H9 H10×2 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 M1 M2 |
 | `check_health_diagnostics_deep` | 51 | D1×2 D2 D3 D4 D5 D6 D7 D8 D9 D10 D11 D12 D13 D14 D15 D16 D17 D18 D19 D20 D21 D22 D23 D24 D25 D26 D27 E1 E2 E3 E4 E5 E6 E7 E8 E9 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 G1 G2 G3 |
 | `check_health_diagnostics_view` | 25 | V1 V2 V3 V4 V5 V6 V7 V8 V9 V10 V11 V12 V13 V14 V15 V16 V17 V18 V19 V20 V21 V22 V23 V24 V25 |
 | `check_health_diagnostics_stress` | 14 | U1×2 U2 U3 U4 U5 U6 U7×2 U8 U9 U10 U11 U12 |
@@ -355,16 +356,15 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | `check_health_state_enum` | 22 | E14-01 E14-02 E14-03 E14-04 E14-05 E14-06 E14-07 E14-08 E14-09 E14-10 E14-11 E14-12 E14-13 E14-14 E14-15 E14-16 E14-17 E14-18 E14-19 E14-20 E14-21 E14-22 |
 | `check_health_state_v2` | 7 | S1 S2 S3 S4 S5 S7 S8 |
 | `check_health_ui_mapping` | 16 | U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 U12 U13 U14 U15 U16 |
-| `check_health_event_pipeline` | 10 | E1 E2 E3 E4 E5 E6 E7 E8 E9 E10 |
-| `check_health_digest` | 13 | A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 |
+| `check_health_event_pipeline` | 11 | E1 E2 E3 E4 E5 E6 E7 E8 E9 E10 E11 |
+| `check_health_digest` | 14 | A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 A14 |
 | `check_error_code_map` | 10 | EC01 EC02 EC03 EC04 EC05 EC06 EC07 EC08 EC09 EC10 |
 | `check_persistence_roundtrip` | 8 | E22-01 E22-02 E22-03 E22-04 E22-05 E22-06 E22-07 E22-08 |
 | `check_health_persistence_v2` | 9 | Q1 Q2 Q3 Q4 Q5 Q6 Q7 Q8 Q9 |
 | `check_health_anomaly_v2` | 8 | A1 A2 A3 A4 A5 A6 A7 A8 |
 | `check_health_real_playback` | 11 | R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 |
-| `check_source_health_persistence` | 18 | A7×2 A7b A7c A8 A9×3 A9b A10 A11 A12 A13 B1 B2 B3 B4 G5-A1 |
+| `check_source_health_persistence` | 19 | A7×2 A7b A7c A8 A9×3 A9b A10 A11 A12 A13 B1 B2 B3 B4 B4b G5-A1 |
 | `check_source_config_contract` | 36 | SC01 SC02 SC03 SC04 SC05 SC06 SC07 SC08 SC09 SC10 SC11 SC12 SC13 SC14 SC15 SC16 SC17 SC18 SC19 SC20 SC21 SC22 SC23 SC24 SC25 SC26 SC27 SC28 SC29 SC30 SC31 SC32 SC33 SC34 SC35 SC36 |
-| `check_source_contract` | 17 | P0-A1 P0-A2 P0-A3 P0-A4×4 P0-A5 P0-A6 P0-A7 P1-A1 P1-A2 P1-A3 P1-A4 P1-A5 SF-02 SF-09 |
 | `check_source_update_logic` | 44 | U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 U11 U12 U13 U14 U15 U16 U17 U18 U19 U20 U22 U23 U24 U25 U26 U27 U28 U29 U30 U31 U32 U33 U34 U35 U36 U37 U38 U39 U40 U41 U42 U43 U44 U45 |
 | `check_list_overwrite_rollback` | 5 | A1 A2 A3 A4 A5 |
 | `check_flipper_stub` | 4 | F1 F2 F3 F4 |
@@ -440,7 +440,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 > **定位**：本节是主计划 §3b「音源健康本地诊断」一行的**深度展开**（当前 91 条断言口径：深度 51 / 视图 25 / 日志目录 15），不是并列的第二份审计计划。主计划管「审什么 / 缺口在哪」，本文件管「健康诊断这一域的逐分支断言怎么验」。
 >
 > 审计对象：App 仓 `lx-music-mobile`，本地诊断闭环（`healthLog.ts` / `healthDiagnostics.ts` / `online.ts` 失败归因 / `Health.tsx` / 三语文案 / 文档与 workflow）。
-> 本轮基线：历史起点 `a02db1af`；2026-11-15 HDM-3 本地基线：App `check_health_diagnostics` 60/0、`check_health_real_playback` 10/0（新增 R7/R8）、`check_health_persistence_v2` 9/0（Q5 改为 controls 永久）；源仓 `health-persistence-v2` P1~P9 全绿（P7 未知源跳过、P9 controls-only 去 TTL）。历史基线 `785af658` + `8adce795` 为 54/0 / 51/0 / 14/0 / 23/0 / 15/0。
+> 本轮基线：历史起点 `a02db1af`；2026-11-15 HDM-3 本地基线：App `check_health_diagnostics` 61/0、`check_health_real_playback` 10/0（新增 R7/R8）、`check_health_persistence_v2` 9/0（Q5 改为 controls 永久）；源仓 `health-persistence-v2` P1~P9 全绿（P7 未知源跳过、P9 controls-only 去 TTL）。历史基线 `785af658` + `8adce795` 为 54/0 / 51/0 / 14/0 / 23/0 / 15/0。
 >
 > **2026-11-15 HDM-3 口径变更**：健康数据分 L0/L1/L2。L0 用户控制意图永久、无 TTL、跨 sourceVersion；L1 健康元数据 7 天 TTL 且绑 sourceVersion；L2 事件 7 天滚动。事件新增 `context`（`user/preload/refresh/download/probe/legacy`）与 `playback_start`。`chain_result` 是 URL 获取尝试，`play_result` 是播放请求/URL 就绪，`playback_start` 是播放器真实起播；`cache_hit` 单列，`probe_result` 独立。用户取链/播放请求/实际起播/预加载/legacy 分块统计，异常只吃 `user` 取链；旧无 context 的 `chain_result` 只计数、不参与异常。v1 不迁移、不兼容。
 > 原则：不是「跑一遍不崩」，而是逐分支验证统计口径、窗口语义、异常规则、隐私边界和大数据行为。
@@ -502,7 +502,7 @@ npm run preflight:all      # 再追加源仓 build-source/self-check/docs-audit/
 | --- | --- | --- |
 | `src/core/music/online.ts` | 失败分支 `sourceId = err.sourceId ?? err.detail[0].source` | H15 源码切片 + 本计划 §6 未覆盖项 |
 | `Health.tsx` | 20000 读取上限、truncated、复制摘要、分享失败回退、样本展开；最近异常窗口按“可信度→总体→错误码→其他线索”分层并默认折叠，展示逻辑收敛到 `healthDiagnosticsView`；finding/reason 走本地化 | H14/H18/H19/H27/H29 + 视图 25 条 |
-| `src/lang/*.json` | `health_copy_report` / `health_copy_done` 以及 17 个 `health_diag_*` 三语；诊断 finding 32 键 + reason 12 键 | `check_docs_consistency` 17 篇、三语各 1048 键 |
+| `src/lang/*.json` | `health_copy_report` / `health_copy_done` 以及 17 个 `health_diag_*` 三语；诊断 finding 32 键 + reason 12 键 | `check_docs_consistency` 17 篇、三语各 1056 键 |
 | `docs/AGENTS.md` 等 | 31→41 条（H22/H23 锁趋势单一来源/日志死 API，H24~H26 锁无基线不报新码/同码不重复/未加权样本提示，H27 锁窗口分层与折叠，H28 锁公共目录优先/私有日志回迁/目录逐级重建/任一分类写日志时补齐四类固定日志，H29 锁缓存命中独立计数）、采样/覆盖/证据口径 | `check_docs_consistency`、`docs-audit --dry-run` |
 
 ### 3. 断言矩阵（51 条）

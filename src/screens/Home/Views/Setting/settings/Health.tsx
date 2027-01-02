@@ -249,8 +249,19 @@ export default memo(() => {
     if (!apply) return
     setProbeInfo(t('health_probing'))
     try {
-      const { promise } = querier()
-      const res = await promise as { running?: boolean, doneAt?: number | string, active?: unknown[], sleeping?: unknown[] } | null
+      interface ProbeStatus { ok?: boolean, async?: boolean, running?: boolean, doneAt?: number | string, active?: unknown[], sleeping?: unknown[] }
+      // R183-A1：新源支持异步探测协议——先发起（info.async）立即返回，再轮询 statusOnly 直到结束；
+      // 避免整轮多源探测超过旧 23s 请求超时被 App 误判失败、源侧却仍在跑。旧源同步返回 running:false，直接兼容。
+      let res = await querier({ async: true }).promise as ProbeStatus | null
+      if (res?.async === true && res.running) {
+        let polls = 0
+        while (res?.running && polls < 150) {
+          await new Promise<void>(resolve => setTimeout(resolve, 1000))
+          if (isUnmountedRef.current) return
+          polls++
+          res = await querier({ statusOnly: true }).promise as ProbeStatus | null
+        }
+      }
       if (res?.running) {
         setProbeInfo(t('health_probe_running'))
       } else if (res) {
@@ -357,6 +368,14 @@ export default memo(() => {
       const { promise } = querier(id, { apply: false })
       const res: any = await promise
       if (isUnmountedRef.current) return
+      // R183-A2：源返回业务拒绝（如 source-not-probeable）时不弹「应用结果」确认——
+      // 没探测到任何目标，apply 只会再触发一次完整探测/无意义操作。
+      if (res && res.ok === false) {
+        const reason = String(res.reason || res.code || 'UNKNOWN')
+        setProbeInfo(`${name ?? id}: ${reason}`)
+        setProbingId('')
+        return
+      }
       const outcome = res?.outcome || 'UNKNOWN'
       setProbeInfo(`${name ?? id}: ${outcome}`)
       // R71：确认弹窗期间不占 probingId。原先 setProbingId(id) 在弹窗之前，
@@ -369,9 +388,14 @@ export default memo(() => {
       if (isUnmountedRef.current) return
       if (apply) {
         setProbingId(id)
-        const applied: any = await querier(id, { apply: true }).promise
+        // R183-A2：apply 时带 reuseLast 复用刚拿到的探测结果，不重复跑一轮网络探测。
+        const applied: any = await querier(id, { apply: true, reuseLast: true }).promise
         if (isUnmountedRef.current) return
-        setProbeInfo(`${name ?? id}: ${applied?.outcome || outcome} · ${t('health_probe_apply_button')}`)
+        if (applied && applied.ok === false) {
+          setProbeInfo(`${name ?? id}: ${String(applied.reason || applied.code || 'UNKNOWN')}`)
+        } else {
+          setProbeInfo(`${name ?? id}: ${applied?.outcome || outcome} · ${t('health_probe_apply_button')}`)
+        }
         // 应用探测结果会改动源健康/启用状态，立即刷新快照，不等 30s 轮询
         await loadHealth(true)
       }

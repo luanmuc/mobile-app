@@ -64,7 +64,7 @@ export default async(setting: LX.AppSetting) => {
     error.code = code
     return error
   }
-  const sendUserApiRequest = async(data: LX.UserApi.UserApiRequestParams) => {
+  const sendUserApiRequest = async(data: LX.UserApi.UserApiRequestParams, timeoutMs = 23_000) => {
     const handleApiUpdate = () => {
       const target = userApiRequestMap.get(data.requestKey)
       if (!target) return
@@ -81,7 +81,7 @@ export default async(setting: LX.AppSetting) => {
           if (!target) return
           userApiRequestMap.delete(data.requestKey)
           target.reject(createUserApiError('NETWORK_TIMEOUT', 'request timeout'))
-        }, 23_000),
+        }, timeoutMs),
       })
       sendAction('request', data)
     }).finally(() => {
@@ -337,9 +337,14 @@ export default async(setting: LX.AppSetting) => {
                 }
                 break
               case 'probe':
-                // v4.0：手动触发一轮健康探测（并发 ~6s；探测中返回 running:true 不排队）
-                apis[source].probe = () => {
+                // R183-A1：探测请求支持异步协议——info.async=true 立即返回 running:true，
+                // info.statusOnly=true 只读进度；旧源忽略 info 仍走同步，因此同步/异步两代都能用。
+                // 整轮探测可能超过默认 23s（多源×多档×冷启动），这里给探测单独放宽请求超时。
+                apis[source].probe = (options?: { async?: boolean, statusOnly?: boolean }) => {
                   const requestKey = `request__${Math.random().toString().substring(2)}`
+                  const info: Record<string, unknown> = {}
+                  if (options?.async === true) info.async = true
+                  if (options?.statusOnly === true) info.statusOnly = true
                   return {
                     canceleFn() {
                       // userApiRequestCancel(requestKey)
@@ -349,9 +354,9 @@ export default async(setting: LX.AppSetting) => {
                       data: {
                         source,
                         action: 'probe',
-                        info: {},
+                        info,
                       },
-                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    }, 45_000)).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `probe 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -360,7 +365,8 @@ export default async(setting: LX.AppSetting) => {
                 break
               case 'probeSource':
                 // v8.14：单源探测。默认只读（apply=false），不改变健康状态；显式 apply=true 才落账。
-                apis[source].probeSource = (id: string, options?: { apply?: boolean }) => {
+                // R183-A2：apply=true + reuseLast=true 复用同一 id 的上次探测结果落账，不再重跑整轮网络探测。
+                apis[source].probeSource = (id: string, options?: { apply?: boolean, reuseLast?: boolean }) => {
                   const requestKey = `request__${Math.random().toString().substring(2)}`
                   return {
                     canceleFn() {
@@ -371,9 +377,9 @@ export default async(setting: LX.AppSetting) => {
                       data: {
                         source,
                         action: 'probeSource',
-                        info: { id, apply: options?.apply === true },
+                        info: { id, apply: options?.apply === true, reuseLast: options?.reuseLast === true },
                       },
-                    })).then(res => unwrapSourceResult(res.data)).catch(async err => {
+                    }, 45_000)).then(res => unwrapSourceResult(res.data)).catch(async err => {
                       logger.warn('userApi', `probeSource 失败: ${String(err?.message ?? err)}`)
                       return Promise.reject(err)
                     }),
@@ -511,6 +517,25 @@ export default async(setting: LX.AppSetting) => {
                       code: typeof err?.code === 'string' ? err.code : undefined,
                       reason: String(err?.message || err),
                     })),
+                  }
+                }
+                break
+              case 'cancelMusicUrl':
+                // R183-S8：源侧已声明 cancelMusicUrl；App 侧补齐对应 API，供取消链路统一走白名单内动作。
+                apis[source].cancelMusicUrl = (cancelId: string) => {
+                  return {
+                    canceleFn() { /* 控制动作无需再取消 */ },
+                    promise: Promise.resolve().then(() => {
+                      try {
+                        sendAction('request', {
+                          requestKey: `cancel_req__${cancelId || Math.random().toString().substring(2)}`,
+                          data: { source, action: 'cancelMusicUrl', info: { cancelId } },
+                        })
+                        return { ok: true }
+                      } catch (e: any) {
+                        return { ok: false, reason: String(e?.message || e) }
+                      }
+                    }),
                   }
                 }
                 break

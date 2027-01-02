@@ -22,6 +22,7 @@ export const SOURCE_ACTIONS = [
   'exportHealthState',
   'restoreHealthState',
   'forceQualityProbe',
+  'cancelMusicUrl',
 ] as const
 
 export type SourceAction = typeof SOURCE_ACTIONS[number]

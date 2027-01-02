@@ -12,6 +12,7 @@
 export interface HealthEventLike {
   ts: number
   traceId?: string
+  eventId?: string
   event: string
   sourceId?: string
   platform?: string
@@ -23,8 +24,20 @@ export interface HealthEventLike {
   sampleWeight?: number
   // 片段交付标记（播放成功但只有试听片段）；缺省即完整交付。
   fragment?: boolean
+  // R183-A5：源侧软拒绝/裁决证据（只含枚举与码，不含歌名/URL）。
+  softMismatch?: boolean
+  mismatchKind?: string
+  admission?: string
   sourceEvents?: unknown[]
   context?: 'user' | 'preload' | 'refresh' | 'download' | 'probe' | 'legacy'
+}
+
+export interface HealthSourceEventAggregate {
+  total: number
+  counts: Record<string, number>
+  skips: Array<{ reason: string, count: number }>
+  softMismatches: Array<{ code: string, mismatchKind: string, count: number }>
+  admissions: Array<{ verdict: string, count: number, ok: number, failed: number }>
 }
 
 export interface HealthWindowStats {
@@ -151,6 +164,8 @@ export interface HealthReport {
   findings: HealthFinding[]
   recommendations: string[]
   traceIds: string[]
+  // R183-A5：source_events 嵌套事件（source_skip/软拒绝/admission）聚合；不进取链成功率分母，防重复记账。
+  sourceEvents: HealthSourceEventAggregate
 }
 
 // F08/F58：证据包上限。只保留最近事件，日志尾部截断，快照递归脱敏。
@@ -179,7 +194,7 @@ export interface HealthEvidencePackage {
   manifest: HealthEvidenceManifest
   report: HealthReport
   events: HealthEventLike[]
-  attempts: Array<{ traceId?: string, sourceId?: string, ok?: boolean, code?: string, latencyMs?: number }>
+  attempts: Array<{ traceId?: string, sourceId?: string, event?: string, ok?: boolean, code?: string, latencyMs?: number, softMismatch?: boolean, mismatchKind?: string, admission?: string }>
   appVersion?: string
   sourceVersion?: string
   snapshot: HealthSnapshotLike
@@ -345,6 +360,172 @@ const samplesOf = (list: HealthEventLike[], limit = 5): HealthFindingSample[] =>
   code: e.code != null ? String(e.code) : undefined,
   latencyMs: Number.isFinite(Number(e.latencyMs)) ? Math.round(Number(e.latencyMs)) : undefined,
 }))
+
+interface SourceEventRow {
+  ts: number
+  traceId?: string
+  eventId?: string
+  event: string
+  sourceId?: string
+  quality?: string
+  ok?: boolean
+  code?: string
+  reason?: string
+  softMismatch?: boolean
+  mismatchKind?: string
+  admission?: string
+}
+
+// R183-A5：把 source_events 包装里的嵌套事件摊平成行，并与本地已摄取的 source_skip/soft_mismatch 合并去重。
+// 嵌套行只用于 sourceEvents 聚合/专项异常，不并入 chain 窗口——同一播放的 chain_result 已有独立账本。
+export const collectSourceEventRows = (events: HealthEventLike[]): SourceEventRow[] => {
+  const rows: SourceEventRow[] = []
+  const seen = new Set<string>()
+  const push = (row: SourceEventRow) => {
+    if (!row?.event) return
+    const key = row.eventId
+      ? `id:${row.eventId}|${row.traceId ?? ''}|${row.event}|${row.sourceId ?? ''}`
+      : `c:${row.ts}|${row.traceId ?? ''}|${row.event}|${row.sourceId ?? ''}|${row.quality ?? ''}|${row.code ?? ''}|${row.reason ?? ''}`
+    if (seen.has(key)) return
+    seen.add(key)
+    rows.push(row)
+  }
+  for (const e of Array.isArray(events) ? events : []) {
+    if (!e || typeof e !== 'object') continue
+    if (e.event === 'source_skip' || e.event === 'soft_mismatch') {
+      push({
+        ts: e.ts,
+        traceId: e.traceId,
+        eventId: e.eventId,
+        event: e.event === 'soft_mismatch' ? 'source_result' : 'source_skip',
+        sourceId: e.sourceId,
+        quality: e.quality,
+        ok: e.event === 'source_skip' ? undefined : e.ok,
+        code: e.code,
+        reason: e.reason,
+        softMismatch: e.event === 'soft_mismatch' ? true : e.softMismatch,
+        mismatchKind: e.mismatchKind,
+        admission: e.admission,
+      })
+      continue
+    }
+    if (e.event !== 'source_events' || !Array.isArray(e.sourceEvents)) continue
+    for (const raw of e.sourceEvents) {
+      if (!raw || typeof raw !== 'object') continue
+      const r = raw as Record<string, unknown>
+      const ev = typeof r.event === 'string' ? r.event : ''
+      if (!ev) continue
+      const rawTs = Number(r.ts)
+      const ts = Number.isFinite(rawTs) && rawTs > 0 ? rawTs : e.ts
+      push({
+        ts,
+        traceId: typeof r.traceId === 'string' && r.traceId ? r.traceId : e.traceId,
+        eventId: typeof r.eventId === 'string' ? r.eventId : undefined,
+        event: ev === 'soft_mismatch' ? 'source_result' : ev,
+        sourceId: typeof r.sourceId === 'string' ? r.sourceId : undefined,
+        quality: typeof r.quality === 'string' ? r.quality : undefined,
+        ok: typeof r.ok === 'boolean' ? r.ok : undefined,
+        code: typeof r.code === 'string' ? r.code : undefined,
+        reason: typeof r.reason === 'string' ? r.reason : undefined,
+        softMismatch: r.softMismatch === true ? true : undefined,
+        mismatchKind: typeof r.mismatchKind === 'string' ? r.mismatchKind : undefined,
+        admission: typeof r.admission === 'string' ? r.admission : undefined,
+      })
+    }
+  }
+  return rows
+}
+
+export const aggregateSourceEvents = (rows: SourceEventRow[]): HealthSourceEventAggregate => {
+  const counts: Record<string, number> = {}
+  const skipMap = new Map<string, number>()
+  const softMap = new Map<string, { code: string, mismatchKind: string, count: number }>()
+  const admMap = new Map<string, { verdict: string, count: number, ok: number, failed: number }>()
+  for (const r of rows) {
+    counts[r.event] = (counts[r.event] ?? 0) + 1
+    if (r.event === 'source_skip') {
+      const reason = r.reason ?? 'unknown'
+      skipMap.set(reason, (skipMap.get(reason) ?? 0) + 1)
+    }
+    if (r.softMismatch === true) {
+      const code = r.code ?? 'UNKNOWN'
+      const kind = r.mismatchKind ?? ''
+      const key = `${code}|${kind}`
+      const hit = softMap.get(key) ?? { code, mismatchKind: kind, count: 0 }
+      hit.count++
+      softMap.set(key, hit)
+    }
+    if (r.admission) {
+      const hit = admMap.get(r.admission) ?? { verdict: r.admission, count: 0, ok: 0, failed: 0 }
+      hit.count++
+      if (r.ok === true) hit.ok++
+      else if (r.ok === false) hit.failed++
+      admMap.set(r.admission, hit)
+    }
+  }
+  return {
+    total: rows.length,
+    counts,
+    skips: Array.from(skipMap.entries()).map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)).slice(0, 8),
+    softMismatches: Array.from(softMap.values()).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code)).slice(0, 8),
+    admissions: Array.from(admMap.values()).sort((a, b) => b.count - a.count || a.verdict.localeCompare(b.verdict)).slice(0, 8),
+  }
+}
+
+const detectSourceEventFindings = (events: HealthEventLike[], now: number): HealthFinding[] => {
+  const rows = collectSourceEventRows(events).filter(r => inWindow(r, now, DAY))
+  if (!rows.length) return []
+  const out: HealthFinding[] = []
+  const skipRows = rows.filter(r => r.event === 'source_skip')
+  if (skipRows.length >= 3) {
+    const agg = aggregateSourceEvents(skipRows)
+    const top = agg.skips[0]
+    if (top) {
+      out.push({
+        id: 'source_skip_cluster',
+        level: 'info',
+        title: `近 24h 源侧跳过 ${skipRows.length} 次，主要 ${top.reason}×${top.count}`,
+        detail: '源侧因资格/熔断/限流/预览冷却等被跳过，不是取链失败，不能据此关闭音源。',
+        evidence: agg.skips.map(s => `${s.reason}×${s.count}`).join('、'),
+        suggestion: '若同一原因长期占主导，检查对应源的熔断/冷却与资格配置；正常换源跳过可忽略。',
+        i18n: {
+          titleKey: 'health_finding_source_skip_title',
+          titleParams: { total: skipRows.length, reason: top.reason, count: top.count },
+          detailKey: 'health_finding_source_skip_detail',
+          evidenceKey: 'health_finding_source_skip_evidence',
+          evidenceParams: { reasons: agg.skips.map(s => `${s.reason}×${s.count}`).join(', ') },
+          suggestionKey: 'health_finding_source_skip_suggestion',
+        },
+        traceIds: trimTrace(skipRows.map(r => String(r.traceId ?? ''))),
+      })
+    }
+  }
+  const softRows = rows.filter(r => r.softMismatch === true)
+  if (softRows.length >= 1) {
+    const agg = aggregateSourceEvents(softRows)
+    const top = agg.softMismatches[0]
+    if (top) {
+      out.push({
+        id: 'soft_mismatch',
+        level: 'info',
+        title: `近 24h 识别到软拒绝 ${softRows.length} 次（${top.code}${top.mismatchKind ? `/${top.mismatchKind}` : ''}）`,
+        detail: '源返回的音频元信息与请求歌曲相似度不足时被标记软拒绝；软拒绝可继续尝试但可能降低匹配质量。',
+        evidence: agg.softMismatches.map(s => `${s.code}${s.mismatchKind ? `/${s.mismatchKind}` : ''}×${s.count}`).join('、'),
+        suggestion: '若集中在某源，核对歌曲元信息（歌名/歌手/时长）是否缺失或被改写；不要仅凭软拒绝关闭源。',
+        i18n: {
+          titleKey: 'health_finding_soft_mismatch_title',
+          titleParams: { count: softRows.length, code: top.code, kind: top.mismatchKind || '' },
+          detailKey: 'health_finding_soft_mismatch_detail',
+          evidenceKey: 'health_finding_soft_mismatch_evidence',
+          evidenceParams: { items: agg.softMismatches.map(s => `${s.code}${s.mismatchKind ? `/${s.mismatchKind}` : ''}×${s.count}`).join(', ') },
+          suggestionKey: 'health_finding_soft_mismatch_suggestion',
+        },
+        traceIds: trimTrace(softRows.map(r => String(r.traceId ?? ''))),
+      })
+    }
+  }
+  return out
+}
 
 export const detectHealthAnomalies = (input: {
   events: HealthEventLike[]
@@ -616,6 +797,7 @@ export const detectHealthAnomalies = (input: {
     }
   }
 
+  findings.push(...detectSourceEventFindings(events, now))
   return findings.slice(0, 12)
 }
 
@@ -639,6 +821,8 @@ export const buildHealthReport = (input: {
   const safe = normalized.events
   const legacyMigrated = normalized.migrated
   const agg = aggregateHealthEvents(safe, now)
+  const sourceEventRows = collectSourceEventRows(safe)
+  const sourceEvents = aggregateSourceEvents(sourceEventRows)
   const findings = detectHealthAnomalies({ events: safe, snapshot: input.snapshot, trend: input.trend, now })
   const timestamps = safe.map(e => e.ts)
   const oldestTs = timestamps.length ? Math.min(...timestamps) : null
@@ -671,6 +855,12 @@ export const buildHealthReport = (input: {
   const playbackNote = playback24.total ? `；实际起播近 24 小时 ${playback24.total} 次` : ''
   const probeNote = probe24.total ? `；探测近 24 小时 ${probe24.total} 次、成功 ${probe24.ok}（${pct(probe24.successRate)}）` : ''
   const preloadNote = preload24.total ? `；后台预加载取链 ${preload24.total} 次、成功 ${preload24.ok}（${pct(preload24.successRate)}，不计入用户异常）` : ''
+  const skipTotal = sourceEvents.skips.reduce((sum, s) => sum + s.count, 0)
+  const softTotal = sourceEvents.softMismatches.reduce((sum, s) => sum + s.count, 0)
+  const admText = sourceEvents.admissions.length ? `；裁决分布 ${sourceEvents.admissions.map(a => `${a.verdict}×${a.count}`).join('、')}` : ''
+  const sourceEventNote = sourceEvents.total
+    ? `；源侧事件 ${sourceEvents.total} 条（跳过 ${skipTotal} 次${sourceEvents.skips[0] ? `，主要 ${sourceEvents.skips[0].reason}×${sourceEvents.skips[0].count}` : ''}；软拒绝 ${softTotal} 次${admText}）`
+    : ''
   const legacyNote = legacyMigrated || legacyChain
     ? `${legacyMigrated ? `；${legacyMigrated} 条旧口径取链已按 traceId 回填为用户取链` : ''}${legacyChain ? `；${legacyChain} 条无法判定来源的旧记录仅计数、不参与异常判断` : ''}`
     : ''
@@ -687,10 +877,10 @@ export const buildHealthReport = (input: {
     ? ''
     : ` 本地日志仅覆盖最近 ${spanText(coverage.coveredMs)}，7 天结论仅供参考。`
   const summary = h24.total
-    ? `取链近 1 小时约 ${h1.total} 次、成功 ${h1.ok} 次（${pct(h1.successRate)}）；近 24 小时约 ${h24.total} 次、成功 ${h24.ok} 次（${pct(h24.successRate)}）${playNote}${playbackNote}${probeNote}${preloadNote}${legacyNote}；${cacheNote}${weightingNote}发现 ${findings.length} 项异常/线索。${coverageNote}`
+    ? `取链近 1 小时约 ${h1.total} 次、成功 ${h1.ok} 次（${pct(h1.successRate)}）；近 24 小时约 ${h24.total} 次、成功 ${h24.ok} 次（${pct(h24.successRate)}）${playNote}${playbackNote}${probeNote}${preloadNote}${sourceEventNote}${legacyNote}；${cacheNote}${weightingNote}发现 ${findings.length} 项异常/线索。${coverageNote}`
     : cacheHits.h24
-      ? `近 24 小时没有本地用户取链记录，缓存命中 ${cacheHits.h24} 次；${playSentence}${preloadNote ? preloadNote.slice(1) + '；' : ''}要判断音源健康，播放一首未缓存的歌，或到音源健康页点一次探测。${coverageNote}`
-      : `近 24 小时还没有本地用户取链记录。${playSentence}${preloadNote ? preloadNote.slice(1) + '；' : ''}播放一首未缓存的歌，或到音源健康页点一次探测，再回来导出。${coverageNote}`
+      ? `近 24 小时没有本地用户取链记录，缓存命中 ${cacheHits.h24} 次；${playSentence}${preloadNote ? preloadNote.slice(1) + '；' : ''}${sourceEventNote ? sourceEventNote.slice(1) + '；' : ''}要判断音源健康，播放一首未缓存的歌，或到音源健康页点一次探测。${coverageNote}`
+      : `近 24 小时还没有本地用户取链记录。${playSentence}${preloadNote ? preloadNote.slice(1) + '；' : ''}${sourceEventNote ? sourceEventNote.slice(1) + '；' : ''}播放一首未缓存的歌，或到音源健康页点一次探测，再回来导出。${coverageNote}`
   const traceIds = trimTrace(findings.flatMap(f => f.traceIds))
   const recommendations = Array.from(new Set(findings.map(f => f.suggestion).filter(Boolean))).slice(0, 6)
   return {
@@ -713,6 +903,7 @@ export const buildHealthReport = (input: {
     findings,
     recommendations,
     traceIds,
+    sourceEvents,
   }
 }
 
@@ -776,13 +967,17 @@ export const buildEvidencePackage = (input: {
     for (const raw of e.sourceEvents) {
       if (attempts.length >= 50) break
       if (!raw || typeof raw !== 'object') continue
-      const row = raw as { source?: unknown, sourceId?: unknown, ok?: unknown, code?: unknown, latencyMs?: unknown }
+      const row = raw as { event?: unknown, source?: unknown, sourceId?: unknown, ok?: unknown, code?: unknown, latencyMs?: unknown, softMismatch?: unknown, mismatchKind?: unknown, admission?: unknown }
       attempts.push({
         traceId: e.traceId,
         sourceId: row.sourceId != null ? String(row.sourceId) : row.source != null ? String(row.source) : undefined,
+        event: row.event != null ? String(row.event) : undefined,
         ok: typeof row.ok === 'boolean' ? row.ok : undefined,
         code: row.code != null ? String(row.code) : undefined,
         latencyMs: Number.isFinite(Number(row.latencyMs)) ? Math.round(Number(row.latencyMs)) : undefined,
+        softMismatch: row.softMismatch === true ? true : undefined,
+        mismatchKind: row.mismatchKind != null ? String(row.mismatchKind) : undefined,
+        admission: row.admission != null ? String(row.admission) : undefined,
       })
     }
   }

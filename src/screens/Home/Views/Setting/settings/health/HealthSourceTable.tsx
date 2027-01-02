@@ -48,7 +48,10 @@ export default function HealthSourceTable(props: HealthSourceTableProps) {
                   const status = classifyHealthMainState(item, sampled)
                   const stateText = tt(status.key)
                   // reason 本地化展示；原始技术码保留在无障碍标签/诊断包，排障时可追溯。
-                  const reasonText = tt(`health_reason_${status.reason}`) || status.reason
+                  // R183-A7：tt 对缺失 key 可能返回空串或原 key，必须显式判定后再回落原始 code。
+                  const reasonKey = `health_reason_${status.reason}`
+                  const reasonTranslated = tt(reasonKey)
+                  const reasonText = reasonTranslated && reasonTranslated !== reasonKey ? reasonTranslated : status.reason
                   const shortQualities = item.qualityShortCircuit
                     ? Object.entries(item.qualityShortCircuit).filter(([, v]) => v).map(([q]) => q.toUpperCase())
                     : []

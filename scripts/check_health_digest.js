@@ -158,6 +158,18 @@ check('A13 片段试听不计入 play，单列 preview；chain 按 context 拆�
   assert(d.chain.by_context.preload.total === 1 && d.chain.by_context.user.ok === 0 && d.chain.by_context.refresh.ok === 1, 'chain by_context 错：' + JSON.stringify(d.chain.by_context))
 })
 
+check('A14 R183-A4 playback_start 单列 playback 桶，不污染 play/chain', () => {
+  const d = D.buildDigest([
+    ev({ event: 'playback_start', ok: true, quality: 'flac' }),
+    ev({ event: 'playback_start', ok: true, quality: 'flac' }),
+    ev({ event: 'play_result', ok: true, quality: 'flac' }),
+  ], meta)
+  assert(d.playback.total === 2 && d.playback.ok === 2, 'playback 桶计数不符：' + JSON.stringify(d.playback))
+  assert(d.playback.by_source.suyinKuwo.total === 2 && d.playback.by_quality.flac.total === 2, 'playback by_source/by_quality 不符：' + JSON.stringify(d.playback))
+  assert(d.play.total === 1, 'play 桶不应混入 playback_start：' + JSON.stringify(d.play))
+  assert(d.chain.total === 0, 'chain 桶不应混入 playback_start')
+})
+
 console.log(`\n摘要契约：${passed} 通过 / ${failures.length} 失败`)
 if (require.main === module) process.exit(failures.length ? 1 : 0)
 module.exports = { failures }

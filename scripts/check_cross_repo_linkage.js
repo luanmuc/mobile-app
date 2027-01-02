@@ -99,7 +99,7 @@ if (fs.existsSync(path.join(sourceRoot, 'src', 'legacy.js'))) {
   const s = readSourceAll()
   check('C6 源仓预算耗尽独立错误码且不再冒充 NETWORK_TIMEOUT', hasCode(s, flexRe('BUDGET_EXHAUSTED')) && !/ERROR_CODES\.NETWORK_TIMEOUT[^\n]*预算耗尽/.test(s), 'legacy.js')
   check('C7 源仓预算不 bump resolveDead', /BUDGET:\s*\{[^}]*resolveDead:\s*false/.test(s), 'legacy.js')
-  check('C8 源仓跨平台最坏 22s 在 App 桥 23s 内', hasCode(s, flexRe('BUDGET_TOTAL_HARD_LIMIT_MS = 16000')) && hasCode(s, flexRe('resolveColdStartTimeout')) && hasCode(read('src/core/init/userApi/index.ts'), flexRe('}, 23_000),')), 'legacy.js + userApi/index.ts')
+  check('C8 源仓跨平台最坏 22s 在 App 桥 23s 内', hasCode(s, flexRe('BUDGET_TOTAL_HARD_LIMIT_MS = 16000')) && hasCode(s, flexRe('resolveColdStartTimeout')) && hasCode(read('src/core/init/userApi/index.ts'), flexRe('timeoutMs = 23_000')), 'legacy.js + userApi/index.ts')
 } else {
   // A12-004：原实现只打一行「跳过」，汇总仍写「N 通过 / 0 失败」——把「没测」记成「通过」，
   // 与 docs/AUDIT_PLAN.md 宣称的「回退任一仓即红」不符。现在：

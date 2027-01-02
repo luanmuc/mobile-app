@@ -2,6 +2,7 @@
 
 > **重构说明**：原版 S1~S13 与后补 S16~S19 割裂、S3 条数 24/23 不一致。本版整合为一张表，统一基线、统一纪律，并补音质政策联动压测。
 >
+> **R183 变更（2027-01-02，源仓 v10.23.0 本地待推送；App 侧代码改动未推送）**：R183 全文件审查 18 项修复（S1–S11 + A1–A7）——压测关注：①质量置信度：m4a/ogg 估算码率 `estimated`、缺码率/时长 `deliveredQuality=""` 不回落请求档、未验真/unknown/降档 `exactQuality=false`，App 不把 unknown 标签当精确档；②取消：缓存复验/跨平台探活/候选/尾探/探针全链透传 token，取消即 `CANCELED` 且不吞不清缓存、不覆盖主链失败码，快速连切不拖满 3s+8s 复验；③URL 出口统一 normalize+assert（仅 `douyinstatic.com`/`migu.cn` 等已知 CDN 升级 HTTPS，`kxwa.top`/`dpdns.org` 白名单保留）；④健康：`probe` 异步/轮询不占 23s 桥超时、全部探测最多 150s 轮询；`probeSource` `reuseLast` 单源复测不再重复整轮网络探测；快照逐档资格 `eligible=true` 只要任一支持档可走；⑤事件：`source_skip`/软拒绝/`admission` 进入报告与证据包（嵌套 `source_events` 不重复计 chain 成功率），三语 8 个新异常 key，dashboard 摘要 `playback` 桶单列 `playback_start`；⑥canonical 被拒清理旧键不回退；压测面：App `npm run preflight` **57/0 · 129.7s**（tsc/eslint/truth gates/docs 全绿）、`check_source_health_persistence` 19/0、`check_health_diagnostics` 61/0、`check_health_digest` 14/0、`check_health_event_pipeline` 11/0、`check_health_state_v2` 7/0、`check_health_ui_mapping` 16/0、`check_source_contract` 17/0；源仓 `npm test` 74 脚本、`verify-bundle` 8/0、`api-surface`（事件字段 15）、`test:stress` **S12/0 + T14/0 + V138/0**、`test:mutation --full --strict` **22 killed / 0 survived**；三语 1048→**1056**。
 > **R182 变更（2027-01-02，源仓 v10.22.0 本地待推送；App 侧无代码改动）**：身份判定统一与软拒绝记账——压测关注：①占位歌手/繁简/别名、取消专辑硬拒、动态时长容差放行正确交付，真实标签错配本轮拒但仅 60s 软记账（不压成 6h definitive）；②`suyinKuwoSearch` 首候选不匹配续试 `n=2/3`（最多 3 条去重）；③试听 URL query 含 `preview/test/sample` 不再误杀；④MP4/OGG 标签与 FLAC block 64 扫描、未知非文本 content-type 放行；⑤App 无改动，真机验收沿用 R180 Playback 流程；源仓压测 `npm test` 74 脚本、`r165-quality-flow.js` 27/0、`verify-bundle` 8/0、`self-check`、`docs-audit`、`test:stress` S12/0+T14/0+V138/0、`test:mutation --full --strict` 22 killed/0 survived。
 > **R181 变更（2027-01-02，源仓 v10.21.0 本地待推送；App 侧无代码改动）**：占位标签不误判错歌 + 搜索精确档 300ms 短窗（从竞速开始计时，超短窗立即结算）——压测关注：①排行榜随机点周深《Something》不再 `SONG_MISMATCH`，TX flac 经 `suyinKuwo` 搜索兜底约 1.1s 起播（此前 13.1s 失败）；②`Track 3`+错歌手/真实错歌名/片段仍被拒；③搜索候选 300ms 短窗内 ID 精确源仍可反超；④App 无改动，真机验收沿用 R180 Playback 流程；源仓压测 `npm test` 74 脚本、`verify-bundle` 8/0、`test:stress`、`test:mutation --full --strict`。
 > **R180 变更（2027-01-02，已推送并发布 v1.9.5-b10；音源仓 v10.20.0）**：随机点歌秒播再优化——源仓首批 ID 主源优先、搜索+降档等待 300ms、rank 提升按首候选重算窗口、刚验真 exact 缓存 60s 免重探；App 后台升级可取消（signal 全链透传、abort 调 `canceleFn` 返回 CANCELED、不落入换源）、下一首预热优先（升级等预热 idle）、启动延迟 700→300ms 与耗时日志。压测面：`check_truth_gates`（G30）、`check_playback_flow_repair` **13/0**（PF11）、`check_quality_request_runtime` **13/0**（P1-CANCEL）、`tsc --noEmit`（524 TS/TSX）、改动 ESLint、`npm run preflight`、`check_docs_consistency`、`check_assertion_ledger --quick`（6b 1355 / 6c 811）；源仓 `npm test` 74 脚本、`r165-quality-flow` **11/0**、`verify-bundle` 8/0、`self-check`、`docs-audit`、`test:stress`、`test:mutation`。真机验收：① 播放列表随机点歌首播等待继续收紧（搜索降档 300ms 窗口，ID 精确主源有 600ms 窗口仍可反超）；② 起播后约 300ms 才发起后台升级；下一首预热在飞时升级延后、不抢源仓并发；③ 切歌/暂停/停止立即取消在飞升级请求，源仓收到 `cancelMusicUrl`，晚到结果不串歌；④ 首播拿降档后前 60s 内重复取同曲命中刚验真 exact 缓存不再做 32KB 复验，超 60s/未验真/unknown 仍复验；⑤ 随机点歌首播仍尊重真实交付档与试听拦截。
@@ -119,12 +120,12 @@
 | S5 | 状态分类重构 | `check_health_status_refactor.js` | 19 | 手动/自动/休眠/播放摘除、288 结构全枚举、**业务否定分流（HS15~HS19，R71d 起）** | 19/0 |
 | S6 | 4 主状态+reason | `check_health_state_v2.js` | 7 | 4 主状态、reason、UI 消费 | 7/0 |
 | S7 | UI 映射 | `check_health_ui_mapping.js` | 16 | 文案/颜色、质量矩阵、三语、资格裁决、平台风险、凭据弹窗 | 16/0 |
-| S8 | 事件链路 | `check_health_event_pipeline.js` | 10 | eventId 去重、traceId、脱敏 | 10/0 |
+| S8 | 事件链路 | `check_health_event_pipeline.js` | 11 | eventId 去重/持久水合、traceId、脱敏、source_skip/软拒绝 | 11/0 |
 | S9 | 持久化 v2 | `check_health_persistence_v2.js` | 9 | v1 拒绝、容量/版本边界 | 9/0 |
 | S10 | 异常聚合 | `check_health_anomaly_v2.js` | 8 | 异常分级、错误码分组 | 8/0 |
 | S11 | 配置契约 | `check_source_config_contract.js` | 36 | 41 键、数字/布尔边界、资格裁决、pickChangedUpdates | 36/0 |
-| S12 | 音源契约 | `check_source_contract.js` | 17 | **14 action + au 默认下线 + SF-02/SF-09**、v2 envelope、fallbackOwner | 17/0 |
-| S13 | 源健康持久化 | `check_source_health_persistence.js` | 18 | v2 导出/恢复、拒绝敏感字段、限流三字段 | 18/0 |
+| S12 | 音源契约 | `check_source_contract.js` | 17 | **15 action（含 cancelMusicUrl）+ au 默认下线 + SF-02/SF-09**、v2 envelope、fallbackOwner | 17/0 |
+| S13 | 源健康持久化 | `check_source_health_persistence.js` | 19 | v2 导出/恢复、拒绝敏感字段、限流三字段、canonical 拒收不回退 | 19/0 |
 | S16 | 请求档矩阵 | `check_quality_request_runtime.js` | 12 | 自定义源/内置源双裁剪、片段缓存回读 | 12/0 |
 | S17 | 播放预算失败段 | `check_playback_budget.js` | 21 | 24s 预算、attempts 落盘、失败段不丢档 | 21/0 |
 | S18 | 片段/下载/播放服务 | `check_source_platform_label`、`check_player_service_runtime`、`check_download_persistence`、`check_download_restore_runtime` | 13+10+3+3 | 试听标签、片段不回报成功、恢复不丢任务 | 各 0 失败 |

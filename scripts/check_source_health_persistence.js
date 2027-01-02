@@ -249,6 +249,25 @@ check('B4 健康态携带 controls 时不走合并恢复', async() => {
   assert(r.restored === 1 && called && !called.controls, 'v2 健康态必须剥离 controls')
 })
 
+check('B4b R183-A6 canonical 被拒时不回退旧平台键复活旧状态', async() => {
+  const st = fakeStorage()
+  const legacy = mkState(); legacy.sourceVersion = '8.0.0'
+  await st.saveData(mod.sourceHealthStateKey('suyinKuwo'), legacy)
+  const future = mkState(); future.sourceVersion = '9.9.9'
+  await st.saveData(mod.HEALTH_STATE_CANONICAL_KEY, future)
+  assert(await mod.readSourceHealthState(st, 'suyinKuwo', '8.13.1', NOW) === null, 'canonical 未来版本被拒时不得回退旧平台键')
+  assert(!st.map.has(mod.HEALTH_STATE_CANONICAL_KEY), '被拒 canonical 应清理')
+  assert(!st.map.has(mod.sourceHealthStateKey('suyinKuwo')), 'canonical 被拒后旧平台键应一并清理，避免下次回退复活')
+  // 清理失败（canonical 删不掉）时仍不得回退 legacy
+  const st2 = fakeStorage()
+  await st2.saveData(mod.sourceHealthStateKey('suyinKuwo'), legacy)
+  await st2.saveData(mod.HEALTH_STATE_CANONICAL_KEY, future)
+  const rawRemove = st2.removeData
+  st2.removeData = async k => { if (k === mod.HEALTH_STATE_CANONICAL_KEY) throw new Error('remove fail'); return rawRemove(k) }
+  assert(await mod.readSourceHealthState(st2, 'suyinKuwo', '8.13.1', NOW) === null, 'canonical 清理失败时仍不得回退')
+  assert(await mod.readSourceHealthState(st2, 'suyinKuwo', '8.13.1', NOW) === null, '重复读取仍不得回退旧平台键')
+})
+
 setTimeout(() => {
   console.log(`\n${passed} passed, ${failures.length} failed`)
   if (failures.length) process.exit(1)

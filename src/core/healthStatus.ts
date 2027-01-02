@@ -52,7 +52,17 @@ export interface HealthStatusItem {
   eligible?: boolean
   eligibilityReason?: string | null
   eligibilityCode?: string | null
-  platformEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null }>
+  platformEligibility?: Record<string, {
+    eligible?: boolean
+    reason?: string | null
+    code?: string | null
+    untilMs?: number | null
+    eligibleQualities?: string[]
+    blockedQualities?: Array<{ platform?: string, quality: string, reason?: string | null, code?: string | null, untilMs?: number | null }>
+    qualityEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null, untilMs?: number | null }>
+  }>
+  eligibleQualities?: string[]
+  qualityEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null, untilMs?: number | null }>
 }
 
 export interface HealthMainResult {

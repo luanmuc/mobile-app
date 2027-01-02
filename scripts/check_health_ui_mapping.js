@@ -66,7 +66,8 @@ check('U2 每个主状态都有 tone，页面四色分支完整', () => {
 check('U3 表格胶囊显示主状态 + 本地化 reason 两行', () => {
   assert(ui.includes('classifyHealthMainState(item, sampled)'), '行内未用主状态分类')
   // eslint-disable-next-line no-template-curly-in-string
-  assert(ui.includes('const reasonText = tt(`health_reason_${status.reason}`)'), 'reason 未走 i18n')
+  assert(ui.includes('const reasonKey = `health_reason_${status.reason}`') && ui.includes('const reasonTranslated = tt(reasonKey)'), 'reason 未走 i18n')
+  assert(ui.includes('reasonTranslated && reasonTranslated !== reasonKey ? reasonTranslated : status.reason'), '缺 reason 缺失 key 回退原始技术码')
   assert(ui.includes('{reasonText}'), '未显示本地化 reason')
   // eslint-disable-next-line no-template-curly-in-string
   assert(ui.includes('accessibilityLabel={`${reasonText} (${status.reason})`}'), 'raw reason 未保留在无障碍标签')

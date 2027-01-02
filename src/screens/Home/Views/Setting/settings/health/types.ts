@@ -46,7 +46,19 @@ export interface HealthItem {
   eligible?: boolean
   eligibilityReason?: string | null
   eligibilityCode?: string | null
-  platformEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null }>
+  platformEligibility?: Record<string, {
+    eligible?: boolean
+    reason?: string | null
+    code?: string | null
+    untilMs?: number | null
+    eligibleQualities?: string[]
+    blockedQualities?: Array<{ platform?: string, quality: string, reason?: string | null, code?: string | null, untilMs?: number | null }>
+    qualityEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null, untilMs?: number | null }>
+  }>
+  // R183-S9 快照逐档资格：源可用但个别档位短路时用于行内提示（qualityShortCircuit 仍保留兼容）。
+  eligibleQualities?: string[]
+  blockedQualities?: Array<{ platform?: string, quality: string, reason?: string | null, code?: string | null, untilMs?: number | null }>
+  qualityEligibility?: Record<string, { eligible?: boolean, reason?: string | null, code?: string | null, untilMs?: number | null }>
   offReason?: string | null
   userEnabled?: boolean
   autoOff?: boolean

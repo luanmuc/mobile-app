@@ -53,15 +53,21 @@ export interface PlayResultInput {
 export interface HealthLogEntry {
   ts: number
   traceId?: string
+  eventId?: string
   event: string
   platform?: string
   quality?: string
   sourceId?: string
   ok?: boolean
   code?: string
+  reason?: string
   latencyMs?: number
   sampleWeight?: number
   fragment?: boolean
+  // R183-A5：源事件里的软拒绝/admission 证据，供诊断报告聚合（不含歌名/URL）。
+  softMismatch?: boolean
+  mismatchKind?: string
+  admission?: string
   sourceEvents?: unknown[]
   attempts?: PlayAttempt[]
   context?: HealthContext
@@ -444,7 +450,7 @@ const fetchSourceEvents = async(traceId: string): Promise<unknown[]> => {
 
 // F56：源事件落盘前再过一遍白名单。源侧本身已裁剪，但旧版本/异常源仍可能带 URL、
 // 歌名或任意字段；App 不能把“源侧应该干净”当成安全边界。
-const SOURCE_EVENT_FIELDS = ['ts', 'seq', 'eventId', 'traceId', 'event', 'sourceId', 'platform', 'quality', 'ok', 'code', 'latencyMs', 'reason', 'from', 'to', 'context']
+const SOURCE_EVENT_FIELDS = ['ts', 'seq', 'eventId', 'traceId', 'event', 'sourceId', 'platform', 'quality', 'ok', 'code', 'latencyMs', 'reason', 'from', 'to', 'context', 'softMismatch', 'mismatchKind', 'admission']
 const clipHealthText = (v: unknown, max = 64): string => String(v ?? '').slice(0, max)
 export const sanitizeSourceEvents = (events: unknown): unknown[] => {
   if (!Array.isArray(events)) return []
@@ -454,7 +460,7 @@ export const sanitizeSourceEvents = (events: unknown): unknown[] => {
     const out: Record<string, unknown> = {}
     for (const k of SOURCE_EVENT_FIELDS) {
       if (e[k] === undefined) continue
-      if (k === 'ok') {
+      if (k === 'ok' || k === 'softMismatch') {
         if (typeof e[k] === 'boolean') out[k] = e[k]
       } else if (k === 'ts' || k === 'seq') {
         const n = Number(e[k])
@@ -551,27 +557,65 @@ export const recordPlayResult = async(input: PlayResultInput): Promise<void> => 
 
 
 const seenProbeEventKeys = new Set<string>()
+let probeEventKeysHydrated = false
+
+// R183-A3：源侧 eventId 只在单个源进程内递增，进程重启/音源重载后可能从头复现；
+// 去重键里必须混入 traceId/event/sourceId，避免新事件被旧 eventId 误吞。
+const probeEventKey = (e: { eventId?: unknown, ts?: unknown, traceId?: unknown, sourceId?: unknown, quality?: unknown, event?: unknown, code?: unknown }): string => {
+  const eventId = typeof e.eventId === 'string' && e.eventId ? e.eventId : ''
+  if (eventId) return `id:${eventId}|${String(e.traceId || '')}|${String(e.event || '')}|${String(e.sourceId || '')}`
+  return `c:${String(e.ts || '')}|${String(e.traceId || '')}|${String(e.sourceId || '')}|${String(e.quality || '')}|${String(e.event || '')}|${String(e.code || '')}`
+}
+
+export const hydrateSeenProbeEventKeys = (entries: HealthLogEntry[]): void => {
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry || typeof entry !== 'object' || !entry.event) continue
+    if (entry.event === 'probe_result' || entry.event === 'health_transition' || entry.event === 'source_skip' || entry.event === 'soft_mismatch') {
+      seenProbeEventKeys.add(probeEventKey(entry))
+      if (seenProbeEventKeys.size > 4000) seenProbeEventKeys.delete(seenProbeEventKeys.values().next().value!)
+    }
+  }
+}
+
+const ensureProbeEventKeysHydrated = async(): Promise<void> => {
+  if (probeEventKeysHydrated) return
+  probeEventKeysHydrated = true
+  try {
+    hydrateSeenProbeEventKeys(await readRecentHealthEvents(800))
+  } catch {}
+}
+
 export const recordProbeEvents = async(events: unknown[]): Promise<number> => {
+  await ensureProbeEventKeysHydrated()
   let written = 0
   for (const raw of events) {
     if (!raw || typeof raw !== 'object') continue
     const e = raw as Record<string, unknown>
-    const event = String(e.event || '')
-    if (event !== 'probe_result' && event !== 'health_transition') continue
-    // F32：源仓已给 eventId；旧源没有时退回复合键，保证升级期不重复落盘。
-    const key = String(e.eventId || `${String(e.ts || '')}|${String(e.traceId || '')}|${String(e.sourceId || '')}|${String(e.quality || '')}|${event}|${String(e.code || '')}`)
+    const srcEvent = String(e.event || '')
+    let event = ''
+    if (srcEvent === 'probe_result' || srcEvent === 'health_transition' || srcEvent === 'source_skip') event = srcEvent
+    else if (srcEvent === 'source_result' && e.softMismatch === true) event = 'soft_mismatch'
+    if (!event) continue
+    // F32/R183-A3：优先 eventId（配合 traceId/event/sourceId 防跨进程 eventId 重用），旧源退回稳定复合键。
+    const key = probeEventKey({ ...e, event })
     if (seenProbeEventKeys.has(key)) continue
     seenProbeEventKeys.add(key)
-    if (seenProbeEventKeys.size > 1000) seenProbeEventKeys.delete(seenProbeEventKeys.values().next().value!)
+    if (seenProbeEventKeys.size > 4000) seenProbeEventKeys.delete(seenProbeEventKeys.values().next().value!)
     const entry: HealthLogEntry = {
       ts: Number(e.ts) || Date.now(),
       traceId: typeof e.traceId === 'string' ? e.traceId : undefined,
+      eventId: typeof e.eventId === 'string' ? e.eventId : undefined,
       event,
       sourceId: typeof e.sourceId === 'string' ? e.sourceId : undefined,
+      platform: typeof e.platform === 'string' ? e.platform : undefined,
       quality: typeof e.quality === 'string' ? e.quality : undefined,
       ok: typeof e.ok === 'boolean' ? e.ok : undefined,
       code: typeof e.code === 'string' ? e.code : undefined,
+      reason: typeof e.reason === 'string' ? e.reason.slice(0, 48) : undefined,
       latencyMs: typeof e.latencyMs === 'number' ? e.latencyMs : undefined,
+      softMismatch: e.softMismatch === true ? true : undefined,
+      mismatchKind: typeof e.mismatchKind === 'string' ? e.mismatchKind.slice(0, 48) : undefined,
+      admission: typeof e.admission === 'string' ? e.admission.slice(0, 24) : undefined,
     }
     await appendHealthEvent(entry)
     written++

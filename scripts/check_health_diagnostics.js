@@ -778,6 +778,40 @@ const memoryFs = () => {
     })
   }
 
+  check('E5 R183-A5 source_events 软拒绝/skip/admission 聚合进报告与证据包（不重复计成功率）', () => {
+    const now = Date.now()
+    const events = [
+      {
+        ts: now - 2000,
+        traceId: 't-soft',
+        event: 'source_events',
+        sourceEvents: [
+          { ts: now - 2100, eventId: 'evt-1', event: 'source_skip', sourceId: 'suyinKuwo', platform: 'kw', quality: 'flac', reason: 'breaker' },
+          { ts: now - 2200, eventId: 'evt-2', event: 'source_result', sourceId: 'suyinKuwo', platform: 'kw', quality: 'flac', ok: false, code: 'MISMATCH', softMismatch: true, mismatchKind: 'title', admission: 'SOFT', latencyMs: 12 },
+          { ts: now - 2300, eventId: 'evt-3', event: 'source_result', sourceId: 'suyinKuwo', platform: 'kw', quality: '320k', ok: true, code: '', admission: 'PASS' },
+        ],
+      },
+      { ts: now - 500, traceId: 't-soft', eventId: 'evt-2', event: 'soft_mismatch', sourceId: 'suyinKuwo', quality: 'flac', ok: false, code: 'MISMATCH', softMismatch: true, mismatchKind: 'title', admission: 'SOFT' },
+      { ts: now - 400, traceId: 't-skip-2', event: 'source_skip', sourceId: 'xinghaiBackend', quality: '128k', reason: 'breaker' },
+      { ts: now - 300, traceId: 't-skip-3', event: 'source_skip', sourceId: 'xinghaiBackend', quality: '128k', reason: 'rate-limit' },
+    ]
+    const rows = diag.collectSourceEventRows(events)
+    assert(rows.length === 5, `嵌套+顶层应去重为 5 行，实际 ${rows.length}`)
+    const report = diag.buildHealthReport({ events, now })
+    assert(report.windows.h24.total === 0, 'source_events 嵌套行不得计入取链成功率分母（防双记账）')
+    assert(report.sourceEvents.total === 5, `sourceEvents.total 不符：${report.sourceEvents.total}`)
+    assert(report.sourceEvents.skips.find(x => x.reason === 'breaker').count === 2, `skip 聚合不符：${JSON.stringify(report.sourceEvents.skips)}`)
+    assert(report.sourceEvents.softMismatches[0].code === 'MISMATCH' && report.sourceEvents.softMismatches[0].mismatchKind === 'title', '软拒绝聚合不符')
+    assert(report.sourceEvents.admissions.some(a => a.verdict === 'PASS' && a.ok === 1), 'admission PASS 聚合不符')
+    assert(report.summary.includes('源侧事件 5 条'), `摘要缺源侧事件说明：${report.summary}`)
+    assert(report.findings.some(f => f.id === 'soft_mismatch'), '缺软拒绝异常规则')
+    assert(report.findings.some(f => f.id === 'source_skip_cluster'), '缺 skip 聚合异常规则')
+    const pkg = diag.buildEvidencePackage({ report, events, snapshot: {}, trend: [] })
+    const soft = pkg.attempts.find(a => a.softMismatch === true)
+    assert(soft && soft.mismatchKind === 'title' && soft.admission === 'SOFT' && soft.event === 'source_result', `证据包 attempts 缺软拒绝字段：${JSON.stringify(pkg.attempts)}`)
+    assert(pkg.attempts.some(a => a.event === 'source_skip'), '证据包 attempts 缺 source_skip')
+  })
+
   console.log(`\n===== 健康诊断契约汇总：${passed} 通过 / ${failures.length} 失败 =====`)
   if (failures.length) {
     console.log('失败项：')

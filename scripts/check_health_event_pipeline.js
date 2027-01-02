@@ -197,6 +197,25 @@ check('E10 事件流水线只写本机：无上传调用口', async() => {
   assert(src.includes('只落本地，不上传'), '缺少本地-only 注释契约')
 })
 
+check('E11 R183-A3/A5 source_skip/软拒绝入库、持久化 eventId 水合去重且防跨进程 eventId 复用误吞', async() => {
+  reset()
+  const skip = { ts: Date.now(), eventId: 'evt-9', traceId: 'trace9', event: 'source_skip', sourceId: 'suyinKuwo', quality: '128k', reason: 'breaker' }
+  assert(await hlog.recordProbeEvents([skip]) === 1, 'source_skip 应入库')
+  assert(await hlog.recordProbeEvents([skip]) === 0, '重复 source_skip 应去重')
+  const soft = { ...skip, eventId: 'evt-10', event: 'source_result', ok: false, code: 'MISMATCH', softMismatch: true, mismatchKind: 'title', admission: 'SOFT' }
+  assert(await hlog.recordProbeEvents([soft]) === 1, '软拒绝 source_result 应转为 soft_mismatch 入库')
+  const storedSoft = allEntries().find(e => e.event === 'soft_mismatch')
+  assert(storedSoft && storedSoft.eventId === 'evt-10' && storedSoft.mismatchKind === 'title' && storedSoft.admission === 'SOFT', `soft_mismatch 字段缺失：${JSON.stringify(storedSoft)}`)
+  // 源进程重启 eventId 从头复现，但 trace/event/source 变了，必须当成新事件而非误吞
+  assert(await hlog.recordProbeEvents([{ ...skip, traceId: 'trace10' }]) === 1, 'eventId 复用但 traceId 不同不应被误吞')
+  // 模拟启动水合：从已落盘 entry 重建去重键
+  reset()
+  assert(await hlog.recordProbeEvents([{ ...soft, traceId: 'trace-hydrate', eventId: 'evt-hydrate' }]) === 1, '水合样本首次应写入')
+  const saved = allEntries().find(e => e.eventId === 'evt-hydrate')
+  hlog.hydrateSeenProbeEventKeys([saved])
+  assert(await hlog.recordProbeEvents([{ ...soft, traceId: 'trace-hydrate', eventId: 'evt-hydrate' }]) === 0, '水合后的 eventId 应持久去重')
+})
+
 ;(async() => {
   for (const t of tests) {
     try { await t.fn(); passed++; console.log(`✓ ${t.name}`) } catch (e) { failures.push(`${t.name} — ${e.message}`); console.log(`✗ ${t.name} — ${e.message}`) }

@@ -217,15 +217,16 @@ const removeLegacyKeys = async(storage: HealthStorage): Promise<void> => {
   }
 }
 
-const readCanonical = async(storage: HealthStorage, sourceVersion: string, now: number): Promise<HealthState | null> => {
+// R183-A6：返回「是否曾存在 canonical」——canonical 存在但被拒（未来版本/TTL/损坏）时，
+// 它是唯一权威快照，不允许再回退到旧平台键把已被取代的旧状态复活。
+const readCanonical = async(storage: HealthStorage, sourceVersion: string, now: number): Promise<{ state: HealthState | null, present: boolean }> => {
   let raw: unknown = null
-  try { raw = await storage.getData<HealthState>(HEALTH_STATE_CANONICAL_KEY) } catch (e) { return null }
+  try { raw = await storage.getData<HealthState>(HEALTH_STATE_CANONICAL_KEY) } catch (e) { return { state: null, present: false } }
+  if (raw === null || raw === undefined) return { state: null, present: false }
   const result = sanitizeSourceHealthState(raw, { sourceVersion, now })
-  if (result.ok) return result.state!
-  if (raw !== null && raw !== undefined) {
-    try { await storage.removeData(HEALTH_STATE_CANONICAL_KEY) } catch (e) { /* 忽略清理失败 */ }
-  }
-  return null
+  if (result.ok) return { state: result.state!, present: true }
+  try { await storage.removeData(HEALTH_STATE_CANONICAL_KEY) } catch (e) { /* 忽略清理失败；下次读仍按 present 拒绝，不回退 */ }
+  return { state: null, present: true }
 }
 
 export const readSourceHealthControls = async(storage: HealthStorage, now = Date.now()): Promise<HealthControlState | null> => {
@@ -254,7 +255,14 @@ export const writeSourceHealthControls = async(storage: HealthStorage, state: He
 
 export const readSourceHealthState = async(storage: HealthStorage, sourceId: string, sourceVersion: string, now = Date.now()): Promise<HealthState | null> => {
   const canonical = await readCanonical(storage, sourceVersion, now)
-  if (canonical) return canonical
+  if (canonical.state) return canonical.state
+  if (canonical.present) {
+    // 旧平台键已被 canonical 取代：canonical 被拒时一并清理（含当前 sourceId 的旧键），
+    // 避免下次 canonical 已删后回退复活已被取代的旧状态。
+    try { await storage.removeData(sourceHealthStateKey(sourceId)) } catch (e) { /* 忽略清理失败 */ }
+    try { await removeLegacyKeys(storage) } catch (e) { /* 忽略清理失败 */ }
+    return null
+  }
   const key = sourceHealthStateKey(sourceId)
   let raw: unknown = null
   try {

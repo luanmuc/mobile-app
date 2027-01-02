@@ -59,6 +59,8 @@ export interface HealthDigest {
   window_hours: number
   probe: DigestBucket
   play: DigestBucket
+  /** R183-A4：播放器真实起播计数（playback_start），与取链/播放请求分开看 */
+  playback: DigestBucket
   /** 片段/试听交付：不计入 play 成功率，避免 12 秒试听把真机成功率抬高 */
   preview: DigestBucket
   chain: {
@@ -94,6 +96,7 @@ export const buildDigest = (events: DigestEvent[], meta: DigestMeta): HealthDige
 
   const probe: DigestBucket = { total: 0, ok: 0, by_source: {}, by_quality: {} }
   const play: DigestBucket = { total: 0, ok: 0, by_source: {}, by_quality: {} }
+  const playback: DigestBucket = { total: 0, ok: 0, by_source: {}, by_quality: {} }
   const preview: DigestBucket = { total: 0, ok: 0, by_source: {}, by_quality: {} }
   const chain: HealthDigest['chain'] = { total: 0, ok: 0, failures: [], by_context: {} }
 
@@ -116,6 +119,10 @@ export const buildDigest = (events: DigestEvent[], meta: DigestMeta): HealthDige
       play.total++
       if (e.ok) play.ok++
       count(play, src, e.quality, !!e.ok)
+    } else if (e.event === 'playback_start') {
+      playback.total++
+      if (e.ok) playback.ok++
+      count(playback, src, e.quality, !!e.ok)
     } else if (e.event === 'chain_result') {
       chain.total++
       if (e.ok) chain.ok++
@@ -174,6 +181,7 @@ export const buildDigest = (events: DigestEvent[], meta: DigestMeta): HealthDige
     window_hours: DIGEST_WINDOW_HOURS,
     probe,
     play,
+    playback,
     preview,
     chain,
     recent_events: failures,
