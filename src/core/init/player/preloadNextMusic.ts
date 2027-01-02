@@ -3,6 +3,7 @@ import { getNextPlayMusicInfo, resetRandomNextMusicInfo } from '@/core/player/pl
 import { checkUrl } from '@/utils/request'
 import { isCached } from '@/plugins/player/utils'
 import { logger } from '@/utils/logger'
+import playerState from '@/store/player/state'
 
 // 两段式预取（R170）→ 即时预热 + 保鲜 + 内存交接（R171）：
 // 1. 真正进入 playerPlaying 就立刻预热下一曲（不再等到播放 1 秒后，给源仓取链多留 1 秒余量）；
@@ -11,6 +12,9 @@ import { logger } from '@/utils/logger'
 //    避免“歌放久了，下一曲链接还没切就过期”；末尾 10 秒再做一次保底检查；
 // 4. 预取得到的链接由 online.ts 写入内存交接区（单次消费、同样按 TTL 过期），切歌时直接命中，
 //    包括 cacheable=false 的试听片段；磁盘缓存规则不变（不长期缓存未验真/片段）。
+// 5. R177：明确只预取“下一首”这一目标，不滚动整张播放列表（整表预取会浪费源仓额度、远端链接
+//    提前过期并增加 HEAD 探针成本）；但队列内容/身份变化（TEMP 覆盖、增删改序/清空、删列表）
+//    或音质/平台设置变化时，立即重置预取状态与随机下一首选择，由后续进度 tick 重新计算目标。
 const PRELOAD_EARLY_SEC = 1
 const PRELOAD_TAIL_SEC = 10
 const PRELOAD_MIN_INTERVAL_SEC = 3
@@ -65,6 +69,15 @@ const applyDeliveryMeta = (meta: PreloadDeliveryMeta | null | undefined) => {
   preloadMusicInfo.loadedExpiresAt = Number(meta?.expiresAt) || 0
   preloadMusicInfo.loadedVerified = meta?.verified !== false
   preloadMusicInfo.loadedCacheable = meta?.cacheable !== false
+}
+const isCurrentPlayList = (listId: string | null | undefined) => {
+  return !!listId && playerState.playInfo.playerListId === listId
+}
+const resetPreloadForQueueChanged = () => {
+  // 队列变化后旧的随机下一首先行失效，避免继续指向旧队列/旧顺序里的歌
+  resetRandomNextMusicInfo()
+  resetPreloadInfo()
+  logger.info('Player', 'preload state reset: queue changed')
 }
 const getRefreshAt = () => {
   if (!preloadMusicInfo.loaded || !preloadMusicInfo.loadedAt) return 0
@@ -165,11 +178,14 @@ export default () => {
     void preloadNextMusicUrl(0, false)
   }
 
-  const handleConfigUpdated: typeof global.state_event.configUpdated = (keys, settings) => {
-    if (!keys.includes('player.togglePlayMethod')) return
-    if (!preloadMusicInfo.info || preloadMusicInfo.info.isTempPlay) return
-    resetRandomNextMusicInfo()
-    resetPreloadInfo()
+  const handleConfigUpdated: typeof global.state_event.configUpdated = (keys) => {
+    const playMethodChanged = keys.includes('player.togglePlayMethod')
+    const prefetchSettingChanged = keys.includes('player.playQuality') || keys.includes('common.apiSource')
+    // 播放模式变化总要让随机预选失效（即使预取尚未建立）；预取器仅在当前不是稍后播放时才需重建
+    if (playMethodChanged) resetRandomNextMusicInfo()
+    if (prefetchSettingChanged || (playMethodChanged && preloadMusicInfo.info && !preloadMusicInfo.info.isTempPlay)) {
+      resetPreloadInfo()
+    }
   }
 
   const handlePlayProgressChanged: typeof global.state_event.playProgressChanged = (progress) => {
@@ -212,8 +228,49 @@ export default () => {
     void preloadNextMusicUrl(currentTime, false)
   }
 
+  // R177：队列内容/身份变化时重置下一首预取；只在事件命中当前播放列表时处理，
+  // 避免修改其他歌单造成无谓重取。handoff 仍按歌曲 id+档位保存并在各自 TTL 内消费，
+  // 同列表被分页完整结果覆盖时，已预热且仍有效的下一首链接仍可直接命中。
+  const handleCurrentListChanged = async(listId?: string | null) => {
+    if (isCurrentPlayList(listId)) resetPreloadForQueueChanged()
+  }
+  const handleAnyCurrentListChanged = async(listIds: Array<string | null | undefined>) => {
+    const currentListId = playerState.playInfo.playerListId
+    if (currentListId && listIds.includes(currentListId)) resetPreloadForQueueChanged()
+  }
+
+  // 稍后播放列表优先于普通队列决定下一首；只在“队首目标歌曲”变化时重置，避免普通切歌清空空的
+  // 稍后播放列表也触发无谓重置（该事件会与 musicToggled 同批异步派发）。
+  let lastTempPlayTargetId = playerState.tempPlayList?.[0]?.musicInfo?.id ?? null
+  const handleTempPlayListChanged: typeof global.state_event.playTempPlayListChanged = (tempPlayList) => {
+    const nextTargetId = tempPlayList?.[0]?.musicInfo?.id ?? null
+    if (nextTargetId === lastTempPlayTargetId) return
+    lastTempPlayTargetId = nextTargetId
+    resetPreloadInfo()
+  }
+
   global.app_event.on('musicToggled', handleSetPlayInfo)
   global.app_event.on('playerPlaying', handlePlayerPlaying)
   global.state_event.on('configUpdated', handleConfigUpdated)
   global.state_event.on('playProgressChanged', handlePlayProgressChanged)
+  global.state_event.on('playTempPlayListChanged', handleTempPlayListChanged)
+  global.list_event.on('list_music_overwrite', handleCurrentListChanged)
+  global.list_event.on('list_music_add', handleCurrentListChanged)
+  global.list_event.on('list_music_update_position', handleCurrentListChanged)
+  global.list_event.on('list_music_remove', handleCurrentListChanged)
+  global.list_event.on('list_music_move', async(fromId, toId) => {
+    await handleAnyCurrentListChanged([fromId, toId])
+  })
+  global.list_event.on('list_music_clear', async(ids) => {
+    await handleAnyCurrentListChanged(ids)
+  })
+  global.list_event.on('list_music_update', async(infos) => {
+    await handleAnyCurrentListChanged(infos.map(({ id }) => id))
+  })
+  global.list_event.on('list_remove', async(ids) => {
+    await handleAnyCurrentListChanged(ids)
+  })
+  global.list_event.on('list_data_overwrite', async() => {
+    if (playerState.playInfo.playerListId) resetPreloadForQueueChanged()
+  })
 }

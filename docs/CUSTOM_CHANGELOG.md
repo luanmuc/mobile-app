@@ -1,3 +1,10 @@
+## [R177 下一曲预取队列/设置变更重置（保持单目标，不做整表预取）] `src/core/init/player/preloadNextMusic.ts`、`scripts/check_playback_flow_repair.js`、文档 - 2027-01-02
+
+- 用户要求按核对后的建议落地：明确只保留“当前歌前台取链 + 实际下一首单目标预热”，不按整表滚动预取；补齐队列变更后旧预取目标/在途结果失效的问题。
+- **实现**：订阅 `global.list_event` 的当前播放列表变更（`list_music_overwrite/add/update_position/remove/move/clear/update/remove` 与 `list_data_overwrite`），命中 `playerState.playInfo.playerListId` 时重置预取器（`preloadSeq++` 丢弃迟到结果）并调用 `resetRandomNextMusicInfo()` 使随机下一首重新选择；修改其他歌单不打断当前预取；监听 `playTempPlayListChanged`，仅在稍后播放队首目标歌曲变化时重置；`configUpdated` 在 `player.togglePlayMethod` 变化时总是清随机下一首、在 `player.playQuality`/`common.apiSource` 变化时重置预取以按新档位/平台重取；handoff 仍按歌曲 id+档位与自身 TTL 单次消费，不因 TEMP 覆盖整体清空，同列表覆盖时已预热的有效下一首仍可直接命中；不改变现有缓存 TTL、HEAD 探针范围，也不新增整表/深度预取。
+- **回归**：`scripts/check_playback_flow_repair.js` 仍 11 项（PF10 在既有项内追加 R177 断言：其他列表覆盖不打断当前预取、当前列表覆盖后旧迟到结果丢弃并在下一 tick 按新队列重建、当前列表改序重置、音质设置变化重置、稍后播放队首变化重置且队首不变不打断）；计数不变（TS/TSX 523、三语 1048、脚本 58）。
+- **验证**：`npm run preflight` **57 通过 / 0 失败 · 129.4s**；`check_playback_flow_repair` **11/0**；`tsc --noEmit` 通过、改动 ESLint 0 error；`check_truth_gates` 全一致、`check_docs_consistency` 19 篇通过、`check_assertion_ledger --quick` 50 一致/0 漂移（1348/实测 1264，3 快速跳过）。**本地提交未推送**（用户未说推送，不触发 CI 构建/发版）。
+
 ## [R176 签发激活码默认同时生成二维码] `scripts/license/lx-license.mjs`、`scripts/check_license_system.js`、文档 - 2027-01-02
 
 - 用户反馈签发激活码时没有同时给二维码：`issue` 此前仅显式传 `--qr` 才生成二维码。

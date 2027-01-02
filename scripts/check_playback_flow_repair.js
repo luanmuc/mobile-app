@@ -50,7 +50,7 @@ const checks = []
 const run = (name, fn) => checks.push({
   name,
   fn,
-  globals: { lx: global.lx, app_event: global.app_event, state_event: global.state_event, i18n: global.i18n },
+  globals: { lx: global.lx, app_event: global.app_event, state_event: global.state_event, list_event: global.list_event, i18n: global.i18n },
 })
 const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(resolve => setImmediate(resolve)) }
 
@@ -467,8 +467,11 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
   const nextMusic = { musicInfo: { id: 'n1', name: '下一首', singer: 'x', source: 'kw' }, listId: 'list1', isTempPlay: false }
   const appListeners = {}
   const stateListeners = {}
+  const listListeners = {}
+  const playerState = { playInfo: { playerListId: 'list1' } }
   global.app_event = { on: (n, f) => { appListeners[n] = f } }
   global.state_event = { on: (n, f) => { stateListeners[n] = f }, off: () => {} }
+  global.list_event = { on: (n, f) => { listListeners[n] = f } }
   global.lx = {}
   const initPreload = loadTs('src/core/init/player/preloadNextMusic.ts', {
     '@/core/music': { getMusicUrl: async(args) => { urlCalls++; calls.push(args); return urlImpl(args) } },
@@ -476,9 +479,10 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     '@/utils/request': { checkUrl: async() => { checkUrlCalls++ } },
     '@/plugins/player/utils': { isCached: async() => false },
     '@/utils/logger': { logger: { info: () => {}, warn: () => {} } },
+    '@/store/player/state': { __esModule: true, default: playerState },
   })
   initPreload.default ? initPreload.default() : initPreload()
-  run('PF10 两段预取：起播预热、末尾按需刷新、失败退避与切歌代际', async() => {
+  run('PF10 两段预取：起播预热、末尾按需刷新、失败退避、切歌代际与 R177 队列/设置变更重置', async() => {
     // A. 末尾触发抛错后释放锁；切歌重置后下一轮仍可预加载
     stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 195 })
     await flush(8)
@@ -615,6 +619,65 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
     resolveOld('https://cdn.test/old.mp3')
     await flush(8)
     assert.strictEqual(checkUrlCalls, 1, '切歌后旧预取结果必须被代际丢弃')
+
+    // F. R177：只重置当前播放列表的变更；其他列表修改不打断当前下一首预取
+    appListeners.musicToggled()
+    playerState.playInfo.playerListId = 'list1'
+    // eslint-disable-next-line require-atomic-updates
+    urlCalls = 0; calls.length = 0; checkUrlCalls = 0
+    let resolveOtherQueue
+    urlImpl = () => new Promise(resolve => { resolveOtherQueue = resolve })
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(4)
+    assert.strictEqual(urlCalls, 1)
+    await listListeners.list_music_overwrite('other_list', [])
+    await flush(4)
+    resolveOtherQueue('https://cdn.test/other.mp3')
+    await flush(8)
+    assert.strictEqual(checkUrlCalls, 1, '修改其他列表不应重置当前播放列表的下一首预取')
+
+    // G. 当前列表被完整结果覆盖（TEMP setTempList）：重置并丢弃迟到旧结果，下一 tick 按新队列重建
+    appListeners.musicToggled()
+    // eslint-disable-next-line require-atomic-updates
+    urlCalls = 0; calls.length = 0; checkUrlCalls = 0
+    let resolveOldQueue
+    urlImpl = () => new Promise(resolve => { resolveOldQueue = resolve })
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 1 })
+    await flush(4)
+    assert.strictEqual(urlCalls, 1)
+    nextMusic.musicInfo = { ...nextMusic.musicInfo, id: 'n2' }
+    await listListeners.list_music_overwrite('list1', [])
+    urlImpl = async() => 'https://cdn.test/newqueue.mp3'
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 2 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 2, '当前列表覆盖后应以新队列重新预取下一首')
+    resolveOldQueue('https://cdn.test/oldqueue.mp3')
+    await flush(8)
+    assert.strictEqual(checkUrlCalls, 1, '队列变更前发出的旧预取结果必须被代际丢弃')
+
+    // H. 当前列表改序 / 音质设置变化同样重置；切回目标后仍可重新预热
+    // eslint-disable-next-line require-atomic-updates
+    urlCalls = 0; calls.length = 0; urlImpl = async() => 'https://cdn.test/reorder.mp3'
+    await listListeners.list_music_update_position('list1', 0, ['n2'])
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 2.5 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '当前列表改序后应重置并重新预热下一首')
+    urlCalls = 0; calls.length = 0; urlImpl = async() => 'https://cdn.test/quality.mp3'
+    stateListeners.configUpdated(['player.playQuality'], {})
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 3 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '切换音质设置后应重置下一首预取（按新档位重取）')
+
+    // I. 稍后播放队首变化会改变实际下一首来源，需要重置；队首没变的事件不打断已完成的预取
+    urlCalls = 0; calls.length = 0; urlImpl = async() => 'https://cdn.test/temp-first.mp3'
+    stateListeners.playTempPlayListChanged([{ musicInfo: { id: 'temp1' }, listId: null, isTempPlay: true }])
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 4 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '稍后播放队首变化后应重置并预取新的下一首')
+    stateListeners.playTempPlayListChanged([{ musicInfo: { id: 'temp1' }, listId: null, isTempPlay: true }])
+    stateListeners.playProgressChanged({ maxPlayTime: 200, nowPlayTime: 5 })
+    await flush(8)
+    assert.strictEqual(urlCalls, 1, '稍后播放队首未变时不应打断已完成的预取')
   })
 }
 
@@ -622,7 +685,7 @@ const flush = async(n = 4) => { for (let i = 0; i < n; i++) await new Promise(re
   let failed = 0
   console.log('===== 播放全流程修复回归 =====')
   for (const c of checks) {
-    const prev = { lx: global.lx, app_event: global.app_event, state_event: global.state_event, i18n: global.i18n }
+    const prev = { lx: global.lx, app_event: global.app_event, state_event: global.state_event, list_event: global.list_event, i18n: global.i18n }
     Object.assign(global, c.globals)
     try {
       await c.fn()
